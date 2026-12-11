@@ -14,7 +14,7 @@
 
 Keep your anime and manga library organized in one quiet desktop workspace — **automatic episode detection in desktop media players, live local folder tracking, MyAnimeList two-way sync, seasonal discovery, and built-in nyaa.si torrent handoff with live qBittorrent progress.**
 
-[**⬇ Download Installer (`v1.0.0`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable EXE**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
+[**⬇ Download Installer (`v1.0.0`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable ZIP**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
 
 </div>
 
@@ -71,6 +71,8 @@ Beryl runs entirely on your machine with no hosted backend server:
 | **Artwork Cache** | `%LocalAppData%\Beryl\cache\` | Locally cached cover posters and banners; inspectable and clearable from Settings. |
 | **OAuth Tokens** | `%LocalAppData%\Beryl\tokens\` *(Windows DPAPI)* | MyAnimeList OAuth 2.0 PKCE tokens are encrypted with Windows DPAPI (bound to your Windows account), never stored in plain text. |
 
+In the **Portable ZIP**, all three (`data.db`, `cache/`, `tokens/`) are stored right inside the portable folder's `data/` directory beside `beryl.exe`.
+
 Network access is used only when syncing with MyAnimeList, fetching catalog/metadata (MAL, AniList GraphQL, Jikan), searching `nyaa.si`, talking to your local qBittorrent WebUI, or checking GitHub Releases for updates.
 
 > [!NOTE]
@@ -94,7 +96,7 @@ Beryl works out of the box with Windows' default magnet handler, or you can conn
 Download the latest Windows x64 build from [**GitHub Releases**](https://github.com/ChradorV2/Beryl/releases/latest):
 
 - **Windows Installer *(Recommended)*:** `Beryl_1.0.0_x64-setup.exe` (NSIS) or `Beryl_1.0.0_x64_en-US.msi`
-- **Portable Executable:** `beryl.exe` — run directly from any folder
+- **Portable ZIP:** `Beryl_1.0.0_x64-portable.zip` — extract anywhere and run `beryl.exe` (stores database, artwork cache, and tokens inside its own `data/` folder)
 
 To update later, open **Settings**, click **Check for Updates**, and click **Update Client** when a new release is available.
 

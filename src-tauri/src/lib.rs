@@ -139,7 +139,23 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
+fn resolve_portable_data_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+    let portable_data = exe_dir.join("data");
+    if portable_data.is_dir() || exe_dir.join("portable.txt").is_file() {
+        return Some(portable_data);
+    }
+    None
+}
+
 fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            if let Some(portable_dir) = resolve_portable_data_dir(exe_dir) {
+                return Ok(portable_dir);
+            }
+        }
+    }
+
     let base = if let Ok(local_data) = app.path().local_data_dir() {
         Some(local_data)
     } else if let Some(env_local) = std::env::var_os("LOCALAPPDATA") {
@@ -300,4 +316,30 @@ fn spawn_startup_tasks(app: AppHandle, state: AppState) {
             let _ = commands::run_library_scan_with_events(&app, &state).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_portable_data_dir_triggers_on_data_folder_or_marker_file() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(resolve_portable_data_dir(dir.path()), None);
+
+        std::fs::write(dir.path().join("portable.txt"), "portable").unwrap();
+        assert_eq!(
+            resolve_portable_data_dir(dir.path()),
+            Some(dir.path().join("data"))
+        );
+
+        std::fs::remove_file(dir.path().join("portable.txt")).unwrap();
+        assert_eq!(resolve_portable_data_dir(dir.path()), None);
+
+        std::fs::create_dir(dir.path().join("data")).unwrap();
+        assert_eq!(
+            resolve_portable_data_dir(dir.path()),
+            Some(dir.path().join("data"))
+        );
+    }
 }
