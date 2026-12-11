@@ -1,0 +1,365 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AnimeDetailPayload,
+  AnimeEntry,
+  AnimeListUpdatedPayload,
+  AnimeOverride,
+  AnimePatch,
+  AnimeStatus,
+  AppSettings,
+  AuthStatusMap,
+  CacheStats,
+  CatalogAnime,
+  CatalogManga,
+  DiscoverMangaQuery,
+  DiscoverQuery,
+  HistoryEvent,
+  LibraryStats,
+  MangaEntry,
+  MangaPatch,
+  MangaStats,
+  MangaStatus,
+  PlaybackState,
+  PublicMalImportSummary,
+  QBitControlAction,
+  QBitTorrentInfo,
+  RecommendedAnime,
+  RecommendedManga,
+  RelatedMediaItem,
+  ScanReport,
+  SeasonQuery,
+  ServiceAuthStatus,
+  ServiceKind,
+  SyncStatusPayload,
+  SyncSummary,
+  TopAnimeCategory,
+  TopMangaCategory,
+  TorrentDetail,
+  TorrentItem,
+  TorrentQuery,
+  TorrentSearchResponse,
+  UpdateCheckResult,
+  UpdateInstallResult,
+} from "./types";
+
+export const TAURI_EVENTS = {
+  PLAYBACK_STATE_CHANGED: "playback-state-changed",
+  ANIME_LIST_UPDATED: "anime-list-updated",
+  MANGA_LIST_UPDATED: "manga-list-updated",
+  SYNC_STATUS_CHANGED: "sync-status-changed",
+  LIBRARY_SCAN_COMPLETE: "library-scan-complete",
+} as const;
+
+export { convertFileSrc };
+
+export const tauriApi = {
+  getAnimeList(status?: AnimeStatus | null): Promise<AnimeEntry[]> {
+    return invoke<AnimeEntry[]>("get_anime_list", { status: status ?? null });
+  },
+
+  getAnimeDetail(animeId: number): Promise<AnimeDetailPayload> {
+    return invoke<AnimeDetailPayload>("get_anime_detail", { animeId });
+  },
+
+  resolveAnimeBanner(animeId: number): Promise<string | null> {
+    return invoke<string | null>("resolve_anime_banner", { animeId });
+  },
+
+  updateAnimeEntry(animeId: number, patch: AnimePatch): Promise<AnimeEntry> {
+    return invoke<AnimeEntry>("update_anime_entry", { animeId, patch });
+  },
+
+  addAnimeToList(catalogItem: CatalogAnime, status: AnimeStatus): Promise<AnimeEntry> {
+    return invoke<AnimeEntry>("add_anime_to_list", { catalogItem, status });
+  },
+
+  deleteAnimeEntry(animeId: number): Promise<void> {
+    return invoke<void>("delete_anime_entry", { animeId });
+  },
+
+  openAnimeFolder(animeId: number): Promise<void> {
+    return invoke<void>("open_anime_folder", { animeId });
+  },
+
+  getRelatedTitles(
+    mediaType: "anime" | "manga",
+    malId: number,
+  ): Promise<RelatedMediaItem[]> {
+    return invoke<RelatedMediaItem[]>("get_related_titles", { mediaType, malId });
+  },
+
+  resolveCatalogSynopsis(
+    mediaType: "anime" | "manga",
+    malId: number,
+  ): Promise<string | null> {
+    return invoke<string | null>("resolve_catalog_synopsis", { mediaType, malId });
+  },
+
+  setAnimeOverride(overrideData: AnimeOverride): Promise<void> {
+    return invoke<void>("set_anime_override", { overrideData });
+  },
+
+  playLocalEpisode(filePath: string): Promise<void> {
+    return invoke<void>("play_local_episode", { filePath });
+  },
+
+  getPlaybackState(): Promise<PlaybackState | null> {
+    return invoke<PlaybackState | null>("get_playback_state");
+  },
+
+  commitPlaybackNow(): Promise<PlaybackState | null> {
+    return invoke<PlaybackState | null>("commit_playback_now");
+  },
+
+  dismissPlayback(): Promise<void> {
+    return invoke<void>("dismiss_playback");
+  },
+
+  rescanLibrary(): Promise<ScanReport> {
+    return invoke<ScanReport>("rescan_library");
+  },
+
+  syncNow(): Promise<SyncSummary> {
+    return invoke<SyncSummary>("sync_now");
+  },
+
+  startMalAuth(clientId: string): Promise<ServiceAuthStatus> {
+    return invoke<ServiceAuthStatus>("start_mal_auth", { clientId });
+  },
+
+  // TEMPORARY TESTING HELPER — remove once official MAL OAuth Client ID is live.
+  importPublicMalProfile(username: string): Promise<PublicMalImportSummary> {
+    return invoke<PublicMalImportSummary>("import_public_mal_profile", { username });
+  },
+
+  getAnilistAuthUrl(clientId: string): Promise<string> {
+    return invoke<string>("get_anilist_auth_url", { clientId });
+  },
+
+  saveAnilistToken(token: string): Promise<ServiceAuthStatus> {
+    return invoke<ServiceAuthStatus>("save_anilist_token", { token });
+  },
+
+  loginKitsu(username: string, password: string): Promise<ServiceAuthStatus> {
+    return invoke<ServiceAuthStatus>("login_kitsu", { username, password });
+  },
+
+  logoutService(service: ServiceKind): Promise<AuthStatusMap> {
+    return invoke<AuthStatusMap>("logout_service", { service });
+  },
+
+  getAuthStatus(): Promise<AuthStatusMap> {
+    return invoke<AuthStatusMap>("get_auth_status");
+  },
+
+  searchCatalog(query: string): Promise<CatalogAnime[]> {
+    return invoke<CatalogAnime[]>("search_catalog", { query });
+  },
+
+  fetchSeason(query: SeasonQuery): Promise<CatalogAnime[]> {
+    return invoke<CatalogAnime[]>("fetch_season", { query });
+  },
+
+  discoverCatalog(query: DiscoverQuery): Promise<CatalogAnime[]> {
+    return invoke<CatalogAnime[]>("discover_catalog", { query });
+  },
+
+  fetchTopAnime(category: TopAnimeCategory): Promise<CatalogAnime[]> {
+    return invoke<CatalogAnime[]>("fetch_top_anime", { category });
+  },
+
+  getRecommendationsForUser(limit?: number | null): Promise<RecommendedAnime[]> {
+    return invoke<RecommendedAnime[]>("get_recommendations_for_user", {
+      limit: limit ?? null,
+    });
+  },
+
+  getSimilarAnime(animeId: number, limit?: number | null): Promise<RecommendedAnime[]> {
+    return invoke<RecommendedAnime[]>("get_similar_anime", {
+      animeId,
+      limit: limit ?? null,
+    });
+  },
+
+  searchNyaa(query: TorrentQuery): Promise<TorrentItem[]> {
+    return invoke<TorrentItem[]>("search_nyaa", { query });
+  },
+
+  searchNyaaPaged(query: TorrentQuery): Promise<TorrentSearchResponse> {
+    return invoke<TorrentSearchResponse>("search_nyaa_paged", { query });
+  },
+
+  handoffTorrent(kind: string, target: string): Promise<void> {
+    return invoke<void>("handoff_torrent", { kind, target });
+  },
+
+  getQbittorrentDownloads(): Promise<QBitTorrentInfo[]> {
+    return invoke<QBitTorrentInfo[]>("get_qbittorrent_downloads");
+  },
+
+  controlQbittorrentTorrent(
+    hash: string,
+    action: QBitControlAction,
+    deleteFiles = false,
+  ): Promise<void> {
+    return invoke<void>("control_qbittorrent_torrent", { hash, action, deleteFiles });
+  },
+
+  getHistory(limit?: number | null): Promise<HistoryEvent[]> {
+    return invoke<HistoryEvent[]>("get_history", { limit: limit ?? null });
+  },
+
+  getStatistics(): Promise<LibraryStats> {
+    return invoke<LibraryStats>("get_statistics");
+  },
+
+  getMangaStatistics(): Promise<MangaStats> {
+    return invoke<MangaStats>("get_manga_statistics");
+  },
+
+  getSettings(): Promise<AppSettings> {
+    return invoke<AppSettings>("get_settings");
+  },
+
+  saveSettings(settings: AppSettings): Promise<void> {
+    return invoke<void>("save_settings", { settings });
+  },
+
+  getCachedImage(url: string): Promise<string | null> {
+    return invoke<string | null>("get_cached_image", { url });
+  },
+
+  getCacheStats(): Promise<CacheStats> {
+    return invoke<CacheStats>("get_cache_stats");
+  },
+
+  clearImageCache(): Promise<void> {
+    return invoke<void>("clear_image_cache");
+  },
+
+  getMangaList(status?: MangaStatus | null): Promise<MangaEntry[]> {
+    return invoke<MangaEntry[]>("get_manga_list", { status: status ?? null });
+  },
+
+  updateMangaEntry(mangaId: number, patch: MangaPatch): Promise<MangaEntry> {
+    return invoke<MangaEntry>("update_manga_entry", { mangaId, patch });
+  },
+
+  addMangaToList(catalogItem: CatalogManga, status: MangaStatus): Promise<MangaEntry> {
+    return invoke<MangaEntry>("add_manga_to_list", { catalogItem, status });
+  },
+
+  deleteMangaEntry(mangaId: number): Promise<void> {
+    return invoke<void>("delete_manga_entry", { mangaId });
+  },
+
+  searchMangaCatalog(query: string): Promise<CatalogManga[]> {
+    return invoke<CatalogManga[]>("search_manga_catalog", { query });
+  },
+
+  syncMangaNow(): Promise<SyncSummary> {
+    return invoke<SyncSummary>("sync_manga_now");
+  },
+
+  // TEMPORARY TESTING HELPER — remove once official MAL OAuth Client ID is live.
+  importPublicMalMangaProfile(username: string): Promise<PublicMalImportSummary> {
+    return invoke<PublicMalImportSummary>("import_public_mal_manga_profile", { username });
+  },
+
+  fetchTorrentDetail(viewUrl: string): Promise<TorrentDetail> {
+    return invoke<TorrentDetail>("fetch_torrent_detail", { viewUrl });
+  },
+
+  openExternalUrl(url: string): Promise<void> {
+    return invoke<void>("open_external_url", { url });
+  },
+
+  sendRecognitionNotification(title: string, body: string, muted: boolean): Promise<void> {
+    return invoke<void>("send_recognition_notification", { title, body, muted });
+  },
+
+  getAppVersion(): Promise<string> {
+    return invoke<string>("get_app_version");
+  },
+
+  checkForUpdates(repoOverride?: string | null): Promise<UpdateCheckResult> {
+    return invoke<UpdateCheckResult>("check_for_updates", {
+      repoOverride: repoOverride ?? null,
+    });
+  },
+
+  installUpdate(downloadUrl: string, assetName: string): Promise<UpdateInstallResult> {
+    return invoke<UpdateInstallResult>("install_update", {
+      downloadUrl,
+      assetName,
+    });
+  },
+
+  resolveAnimeSynopsis(animeId: number): Promise<string | null> {
+    return invoke<string | null>("resolve_anime_synopsis", { animeId });
+  },
+
+  resolveMangaSynopsis(mangaId: number): Promise<string | null> {
+    return invoke<string | null>("resolve_manga_synopsis", { mangaId });
+  },
+
+  discoverMangaCatalog(query: DiscoverMangaQuery): Promise<CatalogManga[]> {
+    return invoke<CatalogManga[]>("discover_manga_catalog", { query });
+  },
+
+  fetchTopManga(category: TopMangaCategory): Promise<CatalogManga[]> {
+    return invoke<CatalogManga[]>("fetch_top_manga", { category });
+  },
+
+  getMangaRecommendationsForUser(limit?: number | null): Promise<RecommendedManga[]> {
+    return invoke<RecommendedManga[]>("get_manga_recommendations_for_user", {
+      limit: limit ?? null,
+    });
+  },
+
+  getSimilarManga(mangaId: number, limit?: number | null): Promise<RecommendedManga[]> {
+    return invoke<RecommendedManga[]>("get_similar_manga", {
+      mangaId,
+      limit: limit ?? null,
+    });
+  },
+};
+
+export const tauriEvents = {
+  onPlaybackStateChanged(
+    handler: (payload: PlaybackState | null) => void,
+  ): Promise<UnlistenFn> {
+    return listen<PlaybackState | null>(TAURI_EVENTS.PLAYBACK_STATE_CHANGED, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onAnimeListUpdated(
+    handler: (payload: AnimeListUpdatedPayload) => void,
+  ): Promise<UnlistenFn> {
+    return listen<AnimeListUpdatedPayload>(TAURI_EVENTS.ANIME_LIST_UPDATED, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onMangaListUpdated(
+    handler: (payload: AnimeListUpdatedPayload) => void,
+  ): Promise<UnlistenFn> {
+    return listen<AnimeListUpdatedPayload>(TAURI_EVENTS.MANGA_LIST_UPDATED, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onSyncStatusChanged(handler: (payload: SyncStatusPayload) => void): Promise<UnlistenFn> {
+    return listen<SyncStatusPayload>(TAURI_EVENTS.SYNC_STATUS_CHANGED, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onLibraryScanComplete(handler: (payload: ScanReport) => void): Promise<UnlistenFn> {
+    return listen<ScanReport>(TAURI_EVENTS.LIBRARY_SCAN_COMPLETE, (event) => {
+      handler(event.payload);
+    });
+  },
+};

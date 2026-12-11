@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sidebar: #0f0f10;
+  --color-canvas: #141415;
+  --color-surface: #19191b;
+  --color-raised: #232325;
+  --color-raised-hover: #2b2b2e;
+  --color-accent: #38a3b8;
+  --color-accent-ink: #5cc2d6;
+  --color-secondary: #7289da;
+  --color-secondary-ink: #94a7eb;
+  --color-positive: #4cc38a;
+  --color-warning: #d9a14a;
+  --color-negative: #e5484d;
+  --color-text-primary: #ededed;
+  --color-text-secondary: #a1a1a6;
+  --color-text-muted: #85858b;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+:root {
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #141415;
+    color: #ededed;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+
+  select {
+    line-height: 1.25;
+  }
+
+  select option {
+    background-color: #19191b;
+    color: #ededed;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-timing-function: var(--ease-ui);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(237, 237, 237, 0.16) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(237, 237, 237, 0.14);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(237, 237, 237, 0.26);
+  }
+}
+
+.poster-shimmer {
+  background-color: #1f1f22;
+}
