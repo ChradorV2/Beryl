@@ -3255,7 +3255,8 @@ pub async fn check_for_updates(
         .trim_start_matches(['v', 'V'])
         .to_string();
     let update_available = is_newer_version(&current_version, &latest_version);
-    let selected_asset = select_windows_release_asset(&release.assets);
+    let selected_asset =
+        select_windows_release_asset_for_mode(&release.assets, crate::is_running_portable());
 
     Ok(UpdateCheckResult {
         current_version,
@@ -3323,12 +3324,12 @@ pub async fn install_update(
         .await
         .map_err(|err| format!("Failed to save downloaded update: {err}"))?;
 
-    open::that_detached(&dest_path)
-        .map_err(|err| format!("Downloaded update, but failed to launch installer: {err}"))?;
+    launch_windows_update(&dest_path, &safe_name)
+        .map_err(|err| format!("Downloaded update, but failed to launch updater: {err}"))?;
 
     let app_for_exit = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(350)).await;
         app_for_exit.exit(0);
     });
 
@@ -3381,11 +3382,26 @@ fn is_newer_version(current: &str, latest: &str) -> bool {
     }
 }
 
-fn select_windows_release_asset(assets: &[GitHubReleaseAsset]) -> Option<GitHubReleaseAsset> {
+fn select_windows_release_asset_for_mode(
+    assets: &[GitHubReleaseAsset],
+    portable: bool,
+) -> Option<GitHubReleaseAsset> {
     let mut best: Option<(u8, &GitHubReleaseAsset)> = None;
     for asset in assets {
         let lower = asset.name.to_ascii_lowercase();
-        let rank = if lower.ends_with("-setup.exe") || lower.ends_with("_setup.exe") {
+        let rank = if portable {
+            if lower.ends_with("-portable.zip") || lower.ends_with("_portable.zip") {
+                Some(4)
+            } else if lower.ends_with("-setup.exe") || lower.ends_with("_setup.exe") {
+                Some(3)
+            } else if lower.ends_with(".msi") {
+                Some(2)
+            } else if lower.ends_with(".exe") {
+                Some(1)
+            } else {
+                None
+            }
+        } else if lower.ends_with("-setup.exe") || lower.ends_with("_setup.exe") {
             Some(3)
         } else if lower.ends_with(".msi") {
             Some(2)
@@ -3401,6 +3417,131 @@ fn select_windows_release_asset(assets: &[GitHubReleaseAsset]) -> Option<GitHubR
         }
     }
     best.map(|(_, a)| a.clone())
+}
+
+#[cfg(test)]
+fn select_windows_release_asset(assets: &[GitHubReleaseAsset]) -> Option<GitHubReleaseAsset> {
+    select_windows_release_asset_for_mode(assets, false)
+}
+
+fn build_windows_installer_launch_args(
+    dest_path: &std::path::Path,
+    safe_name: &str,
+) -> (String, Vec<String>) {
+    let lower = safe_name.to_ascii_lowercase();
+    if lower.ends_with("-setup.exe") || lower.ends_with("_setup.exe") {
+        // Tauri NSIS passive in-place update: skips wizard/uninstall prompts and relaunches Beryl.
+        (
+            dest_path.to_string_lossy().to_string(),
+            vec![
+                "/P".to_string(),
+                "/R".to_string(),
+                "/UPDATE".to_string(),
+            ],
+        )
+    } else if lower.ends_with(".msi") {
+        (
+            "msiexec.exe".to_string(),
+            vec![
+                "/i".to_string(),
+                dest_path.to_string_lossy().to_string(),
+                "/qb".to_string(),
+            ],
+        )
+    } else {
+        (dest_path.to_string_lossy().to_string(), Vec::new())
+    }
+}
+
+fn launch_windows_update(dest_path: &std::path::Path, safe_name: &str) -> Result<(), anyhow::Error> {
+    let lower = safe_name.to_ascii_lowercase();
+    if lower.ends_with("-portable.zip") || lower.ends_with("_portable.zip") {
+        return launch_portable_zip_self_update(dest_path);
+    }
+
+    let (program, args) = build_windows_installer_launch_args(dest_path, safe_name);
+    let mut cmd = std::process::Command::new(&program);
+    cmd.args(&args);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        cmd.creation_flags(DETACHED_PROCESS);
+    }
+    cmd.spawn()
+        .with_context(|| format!("Failed to spawn updater `{program}`"))?;
+    Ok(())
+}
+
+fn launch_portable_zip_self_update(zip_path: &std::path::Path) -> Result<(), anyhow::Error> {
+    let exe_path = std::env::current_exe().context("Failed to locate running Beryl executable")?;
+    let target_dir = exe_path
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("Failed to determine Beryl install directory"))?;
+    let current_pid = std::process::id();
+
+    let script_path = std::env::temp_dir().join(format!("beryl-portable-update-{current_pid}.ps1"));
+    let script = r#"param(
+  [Parameter(Mandatory=$true)][string]$ZipPath,
+  [Parameter(Mandatory=$true)][string]$TargetDir,
+  [Parameter(Mandatory=$true)][string]$ExePath,
+  [Parameter(Mandatory=$true)][int]$WaitPid
+)
+for ($i = 0; $i -lt 60; $i++) {
+  if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }
+  Start-Sleep -Milliseconds 250
+}
+$extractDir = Join-Path ([System.IO.Path]::GetTempPath()) ("beryl-extract-" + [System.Guid]::NewGuid().ToString("N"))
+try {
+  Expand-Archive -LiteralPath $ZipPath -DestinationPath $extractDir -Force
+  $newExe = Get-ChildItem -Path $extractDir -Recurse -Filter "beryl.exe" -File | Select-Object -First 1
+  if ($newExe) {
+    Copy-Item -LiteralPath $newExe.FullName -Destination $ExePath -Force
+    $newReadme = Join-Path $newExe.DirectoryName "README.txt"
+    if (Test-Path -LiteralPath $newReadme) {
+      Copy-Item -LiteralPath $newReadme -Destination (Join-Path $TargetDir "README.txt") -Force
+    }
+  }
+} finally {
+  Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+}
+if (Test-Path -LiteralPath $ExePath) {
+  Start-Process -FilePath $ExePath
+}
+Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+"#;
+    std::fs::write(&script_path, script)
+        .context("Failed to write temporary portable updater script")?;
+
+    let mut cmd = std::process::Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        &script_path.to_string_lossy(),
+        "-ZipPath",
+        &zip_path.to_string_lossy(),
+        "-TargetDir",
+        &target_dir.to_string_lossy(),
+        "-ExePath",
+        &exe_path.to_string_lossy(),
+        "-WaitPid",
+        &current_pid.to_string(),
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.spawn()
+        .context("Failed to launch portable updater helper")?;
+    Ok(())
 }
 
 fn validate_github_download_url(raw: &str) -> Result<String, anyhow::Error> {
@@ -3432,8 +3573,12 @@ fn sanitize_update_asset_name(raw: &str) -> Result<String, anyhow::Error> {
         anyhow::bail!("Invalid update filename.");
     }
     let lower = trimmed.to_ascii_lowercase();
-    if !lower.ends_with(".exe") && !lower.ends_with(".msi") {
-        anyhow::bail!("Update asset must be a Windows .exe or .msi installer.");
+    if !lower.ends_with(".exe")
+        && !lower.ends_with(".msi")
+        && !lower.ends_with("-portable.zip")
+        && !lower.ends_with("_portable.zip")
+    {
+        anyhow::bail!("Update asset must be a Windows .exe, .msi, or portable .zip package.");
     }
     let sanitized: String = trimmed
         .chars()
@@ -4154,8 +4299,51 @@ mod tests {
             sanitize_update_asset_name("Beryl_0.2.0_x64-setup.exe").unwrap(),
             "Beryl_0.2.0_x64-setup.exe"
         );
+        assert_eq!(
+            sanitize_update_asset_name("Beryl_0.2.0_x64-portable.zip").unwrap(),
+            "Beryl_0.2.0_x64-portable.zip"
+        );
         assert!(sanitize_update_asset_name("../setup.exe").is_err());
         assert!(sanitize_update_asset_name("Beryl.zip").is_err());
+
+        // Portable mode prefers -portable.zip over installers
+        let mut portable_assets = assets.clone();
+        portable_assets.push(GitHubReleaseAsset {
+            name: "Beryl_0.2.0_x64-portable.zip".into(),
+            browser_download_url:
+                "https://github.com/bugra/beryl/releases/download/v0.2.0/Beryl_0.2.0_x64-portable.zip"
+                    .into(),
+            size: 500,
+        });
+        assert_eq!(
+            select_windows_release_asset_for_mode(&portable_assets, false)
+                .unwrap()
+                .name,
+            "Beryl_0.2.0_x64-setup.exe"
+        );
+        assert_eq!(
+            select_windows_release_asset_for_mode(&portable_assets, true)
+                .unwrap()
+                .name,
+            "Beryl_0.2.0_x64-portable.zip"
+        );
+
+        let (nsis_prog, nsis_args) = build_windows_installer_launch_args(
+            std::path::Path::new(r"C:\Temp\beryl-update-Beryl_0.2.0_x64-setup.exe"),
+            "Beryl_0.2.0_x64-setup.exe",
+        );
+        assert_eq!(nsis_prog, r"C:\Temp\beryl-update-Beryl_0.2.0_x64-setup.exe");
+        assert_eq!(nsis_args, vec!["/P", "/R", "/UPDATE"]);
+
+        let (msi_prog, msi_args) = build_windows_installer_launch_args(
+            std::path::Path::new(r"C:\Temp\beryl-update-Beryl_0.2.0_x64_en-US.msi"),
+            "Beryl_0.2.0_x64_en-US.msi",
+        );
+        assert_eq!(msi_prog, "msiexec.exe");
+        assert_eq!(
+            msi_args,
+            vec!["/i", r"C:\Temp\beryl-update-Beryl_0.2.0_x64_en-US.msi", "/qb"]
+        );
     }
 
     #[test]

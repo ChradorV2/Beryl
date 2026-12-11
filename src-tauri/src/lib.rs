@@ -147,12 +147,20 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
-fn resolve_portable_data_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+pub fn resolve_portable_data_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
     let portable_data = exe_dir.join("data");
     if portable_data.is_dir() || exe_dir.join("portable.txt").is_file() {
         return Some(portable_data);
     }
     None
+}
+
+pub fn is_running_portable() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(resolve_portable_data_dir))
+        .flatten()
+        .is_some()
 }
 
 fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {

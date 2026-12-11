@@ -116,6 +116,7 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<AppSettings>(storeSettings ?? DEFAULT_SETTINGS);
   const [isLoadingSettings, setIsLoadingSettings] = useState(storeSettings === null);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveIndicator, setSaveIndicator] = useState<"idle" | "saving" | "saved">("idle");
 
   // Per-service auth inputs
   const [anilistClientId, setAnilistClientId] = useState(
@@ -162,7 +163,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.0.1");
+  const [appVersion, setAppVersion] = useState("1.0.2");
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -181,7 +182,16 @@ export function SettingsPage() {
     setQbitSavePath(next.qbittorrentSavePath ?? "");
   }, []);
 
-  const lastPersistedRef = useRef<AppSettings | null>(null);
+  const lastPersistedRef = useRef<AppSettings | null>(storeSettings);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedIndicatorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      if (savedIndicatorTimerRef.current) clearTimeout(savedIndicatorTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (storeSettings) {
@@ -261,12 +271,22 @@ export function SettingsPage() {
     next: AppSettings,
     options: { silentSuccess?: boolean; successMessage?: string } = {},
   ): Promise<boolean> => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     setIsSaving(true);
+    setSaveIndicator("saving");
     try {
       await tauriApi.saveSettings(next);
       lastPersistedRef.current = next;
       setStoreSettings(next);
       setDraft(next);
+      setSaveIndicator("saved");
+      if (savedIndicatorTimerRef.current) clearTimeout(savedIndicatorTimerRef.current);
+      savedIndicatorTimerRef.current = setTimeout(() => {
+        setSaveIndicator("idle");
+      }, 1800);
       if (!options.silentSuccess) {
         addToast({
           title: options.successMessage ?? "Settings saved",
@@ -275,6 +295,7 @@ export function SettingsPage() {
       }
       return true;
     } catch (err) {
+      setSaveIndicator("idle");
       addToast({
         title: "Failed to save settings",
         description: err instanceof Error ? err.message : String(err),
@@ -284,6 +305,40 @@ export function SettingsPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const buildCurrentSettings = (overrides: Partial<AppSettings> = {}): AppSettings => ({
+    ...draft,
+    anilistClientId: anilistClientId.trim() || null,
+    videoExtensions: parseCsvList(videoExtensionsText),
+    allowedPlayers: parseCsvList(allowedPlayersText),
+    blockedProcesses: parseCsvList(blockedProcessesText),
+    nyaaBaseUrl: nyaaBaseUrl.trim() || "https://nyaa.si",
+    qbittorrentUrl: qbitUrl.trim() || null,
+    qbittorrentUsername: qbitUsername.trim() || null,
+    qbittorrentPassword: qbitPassword || null,
+    qbittorrentSavePath: qbitSavePath.trim() || null,
+    ...overrides,
+  });
+
+  const persistIfChanged = (next: AppSettings) => {
+    if (
+      lastPersistedRef.current &&
+      JSON.stringify(lastPersistedRef.current) === JSON.stringify(next)
+    ) {
+      return;
+    }
+    void persistSettings(next, { silentSuccess: true });
+  };
+
+  const scheduleAutoSave = (next: AppSettings, delayMs = 450) => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      persistIfChanged(next);
+    }, delayMs);
   };
 
   const handleActiveServiceChange = async (nextService: ServiceKind) => {
@@ -473,7 +528,12 @@ export function SettingsPage() {
         defaultPath: qbitSavePath.trim() || undefined,
       });
       if (typeof picked === "string" && picked.trim()) {
-        setQbitSavePath(picked.trim());
+        const trimmed = picked.trim();
+        setQbitSavePath(trimmed);
+        void persistSettings(
+          buildCurrentSettings({ qbittorrentSavePath: trimmed }),
+          { silentSuccess: true },
+        );
       }
     } catch {
       addToast({
@@ -790,25 +850,24 @@ export function SettingsPage() {
                       <input
                         type="text"
                         value={anilistClientId}
-                        onChange={(e) => setAnilistClientId(e.target.value)}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setAnilistClientId(value);
+                          scheduleAutoSave(
+                            buildCurrentSettings({ anilistClientId: value.trim() || null }),
+                          );
+                        }}
+                        onBlur={(e) =>
+                          persistIfChanged(
+                            buildCurrentSettings({
+                              anilistClientId: e.target.value.trim() || null,
+                            }),
+                          )
+                        }
                         placeholder="Optional developer override (uses built-in ID when blank)"
                         className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:font-sans placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
                       />
                     </label>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() =>
-                        void persistSettings({
-                          ...draft,
-                          anilistClientId: anilistClientId.trim() || null,
-                        })
-                      }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
-                    >
-                      <Save strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
-                      <span>Save Client ID</span>
-                    </button>
                   </div>
                 )}
               </div>
@@ -960,7 +1019,10 @@ export function SettingsPage() {
             type="checkbox"
             checked={draft.liveWatchEnabled}
             onChange={(e) =>
-              void persistSettings({ ...draft, liveWatchEnabled: e.target.checked })
+              void persistSettings(
+                buildCurrentSettings({ liveWatchEnabled: e.target.checked }),
+                { silentSuccess: true },
+              )
             }
             className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
           />
@@ -972,26 +1034,25 @@ export function SettingsPage() {
           <input
             type="text"
             value={videoExtensionsText}
-            onChange={(e) => setVideoExtensionsText(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setVideoExtensionsText(value);
+              scheduleAutoSave(
+                buildCurrentSettings({ videoExtensions: parseCsvList(value) }),
+              );
+            }}
+            onBlur={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({ videoExtensions: parseCsvList(e.target.value) }),
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
             placeholder=".mkv, .mp4, .avi, .webm, .mov"
             className={`${inputClass} font-mono`}
           />
         </label>
-
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={() =>
-            void persistSettings({
-              ...draft,
-              videoExtensions: parseCsvList(videoExtensionsText),
-            })
-          }
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:opacity-50"
-        >
-          <Save strokeWidth={1.5} className="h-4 w-4" />
-          <span>Save Library Settings</span>
-        </button>
       </div>
     </div>
   );
@@ -1012,7 +1073,10 @@ export function SettingsPage() {
           type="checkbox"
           checked={draft.recognitionEnabled}
           onChange={(e) =>
-            void persistSettings({ ...draft, recognitionEnabled: e.target.checked })
+            void persistSettings(
+              buildCurrentSettings({ recognitionEnabled: e.target.checked }),
+              { silentSuccess: true },
+            )
           }
           className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
         />
@@ -1025,10 +1089,10 @@ export function SettingsPage() {
             type="checkbox"
             checked={draft.recognitionNotifyEnabled ?? true}
             onChange={(e) =>
-              void persistSettings({
-                ...draft,
-                recognitionNotifyEnabled: e.target.checked,
-              })
+              void persistSettings(
+                buildCurrentSettings({ recognitionNotifyEnabled: e.target.checked }),
+                { silentSuccess: true },
+              )
             }
             className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8]"
           />
@@ -1047,10 +1111,10 @@ export function SettingsPage() {
             disabled={!(draft.recognitionNotifyEnabled ?? true)}
             checked={draft.recognitionNotifyMuted ?? false}
             onChange={(e) =>
-              void persistSettings({
-                ...draft,
-                recognitionNotifyMuted: e.target.checked,
-              })
+              void persistSettings(
+                buildCurrentSettings({ recognitionNotifyMuted: e.target.checked }),
+                { silentSuccess: true },
+              )
             }
             className="h-3.5 w-3.5 rounded border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8] disabled:cursor-not-allowed"
           />
@@ -1073,11 +1137,24 @@ export function SettingsPage() {
             max={600}
             step={5}
             value={Math.min(600, Math.max(15, draft.recognitionDelaySecs))}
-            onChange={(e) =>
-              setDraft((prev) => ({
-                ...prev,
-                recognitionDelaySecs: Number(e.target.value),
-              }))
+            onChange={(e) => {
+              const secs = Number(e.target.value);
+              setDraft((prev) => ({ ...prev, recognitionDelaySecs: secs }));
+              scheduleAutoSave(buildCurrentSettings({ recognitionDelaySecs: secs }), 300);
+            }}
+            onMouseUp={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({
+                  recognitionDelaySecs: Number(e.currentTarget.value),
+                }),
+              )
+            }
+            onTouchEnd={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({
+                  recognitionDelaySecs: Number(e.currentTarget.value),
+                }),
+              )
             }
             className="flex-1 accent-[#38A3B8]"
           />
@@ -1087,12 +1164,21 @@ export function SettingsPage() {
             min={0}
             max={3600}
             value={draft.recognitionDelaySecs}
-            onChange={(e) =>
-              setDraft((prev) => ({
-                ...prev,
-                recognitionDelaySecs: Math.max(0, Number(e.target.value) || 0),
-              }))
+            onChange={(e) => {
+              const secs = Math.max(0, Number(e.target.value) || 0);
+              setDraft((prev) => ({ ...prev, recognitionDelaySecs: secs }));
+              scheduleAutoSave(buildCurrentSettings({ recognitionDelaySecs: secs }));
+            }}
+            onBlur={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({
+                  recognitionDelaySecs: Math.max(0, Number(e.target.value) || 0),
+                }),
+              )
             }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
             className="h-9 w-24 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 font-mono text-sm tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
           />
         </div>
@@ -1107,7 +1193,10 @@ export function SettingsPage() {
               name="recognition-mode"
               checked={draft.recognitionSilentUpdate}
               onChange={() =>
-                void persistSettings({ ...draft, recognitionSilentUpdate: true })
+                void persistSettings(
+                  buildCurrentSettings({ recognitionSilentUpdate: true }),
+                  { silentSuccess: true },
+                )
               }
               className="mt-0.5 accent-[#38A3B8]"
             />
@@ -1127,7 +1216,10 @@ export function SettingsPage() {
               name="recognition-mode"
               checked={!draft.recognitionSilentUpdate}
               onChange={() =>
-                void persistSettings({ ...draft, recognitionSilentUpdate: false })
+                void persistSettings(
+                  buildCurrentSettings({ recognitionSilentUpdate: false }),
+                  { silentSuccess: true },
+                )
               }
               className="mt-0.5 accent-[#38A3B8]"
             />
@@ -1149,7 +1241,21 @@ export function SettingsPage() {
           <input
             type="text"
             value={allowedPlayersText}
-            onChange={(e) => setAllowedPlayersText(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setAllowedPlayersText(value);
+              scheduleAutoSave(
+                buildCurrentSettings({ allowedPlayers: parseCsvList(value) }),
+              );
+            }}
+            onBlur={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({ allowedPlayers: parseCsvList(e.target.value) }),
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
             placeholder="mpv, vlc, mpc-hc64"
             className={`${inputClass} font-mono`}
           />
@@ -1160,28 +1266,26 @@ export function SettingsPage() {
           <input
             type="text"
             value={blockedProcessesText}
-            onChange={(e) => setBlockedProcessesText(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setBlockedProcessesText(value);
+              scheduleAutoSave(
+                buildCurrentSettings({ blockedProcesses: parseCsvList(value) }),
+              );
+            }}
+            onBlur={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({ blockedProcesses: parseCsvList(e.target.value) }),
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
             placeholder="chrome, msedge"
             className={`${inputClass} font-mono`}
           />
         </label>
       </div>
-
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={() =>
-          void persistSettings({
-            ...draft,
-            allowedPlayers: parseCsvList(allowedPlayersText),
-            blockedProcesses: parseCsvList(blockedProcessesText),
-          })
-        }
-        className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:opacity-50"
-      >
-        <Save strokeWidth={1.5} className="h-4 w-4" />
-        <span>Save Recognition Settings</span>
-      </button>
     </div>
   );
 
@@ -1201,7 +1305,21 @@ export function SettingsPage() {
         <input
           type="url"
           value={nyaaBaseUrl}
-          onChange={(e) => setNyaaBaseUrl(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            setNyaaBaseUrl(value);
+            scheduleAutoSave(
+              buildCurrentSettings({ nyaaBaseUrl: value.trim() || "https://nyaa.si" }),
+            );
+          }}
+          onBlur={(e) => {
+            const resolved = e.target.value.trim() || "https://nyaa.si";
+            setNyaaBaseUrl(resolved);
+            persistIfChanged(buildCurrentSettings({ nyaaBaseUrl: resolved }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
           placeholder="https://nyaa.si"
           className={`${inputClass} font-mono`}
         />
@@ -1217,7 +1335,10 @@ export function SettingsPage() {
               value="system"
               checked={draft.torrentHandoffMode === "system"}
               onChange={() =>
-                void persistSettings({ ...draft, torrentHandoffMode: "system" })
+                void persistSettings(
+                  buildCurrentSettings({ torrentHandoffMode: "system" }),
+                  { silentSuccess: true },
+                )
               }
               className="accent-[#38A3B8]"
             />
@@ -1231,7 +1352,10 @@ export function SettingsPage() {
               value="qbittorrent"
               checked={draft.torrentHandoffMode === "qbittorrent"}
               onChange={() =>
-                void persistSettings({ ...draft, torrentHandoffMode: "qbittorrent" })
+                void persistSettings(
+                  buildCurrentSettings({ torrentHandoffMode: "qbittorrent" }),
+                  { silentSuccess: true },
+                )
               }
               className="accent-[#38A3B8]"
             />
@@ -1263,7 +1387,23 @@ export function SettingsPage() {
             <input
               type="url"
               value={qbitUrl}
-              onChange={(e) => setQbitUrl(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitUrl(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentUrl: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({
+                    qbittorrentUrl: e.target.value.trim() || null,
+                  }),
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
               placeholder="http://127.0.0.1:8080"
               className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
             />
@@ -1274,7 +1414,23 @@ export function SettingsPage() {
             <input
               type="text"
               value={qbitUsername}
-              onChange={(e) => setQbitUsername(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitUsername(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentUsername: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({
+                    qbittorrentUsername: e.target.value.trim() || null,
+                  }),
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
               placeholder="admin"
               className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
             />
@@ -1285,7 +1441,21 @@ export function SettingsPage() {
             <input
               type="password"
               value={qbitPassword}
-              onChange={(e) => setQbitPassword(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitPassword(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentPassword: value || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({ qbittorrentPassword: e.target.value || null }),
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
               placeholder="WebUI password"
               className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
             />
@@ -1298,7 +1468,23 @@ export function SettingsPage() {
                 id="qbit-save-path"
                 type="text"
                 value={qbitSavePath}
-                onChange={(e) => setQbitSavePath(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setQbitSavePath(value);
+                  scheduleAutoSave(
+                    buildCurrentSettings({ qbittorrentSavePath: value.trim() || null }),
+                  );
+                }}
+                onBlur={(e) =>
+                  persistIfChanged(
+                    buildCurrentSettings({
+                      qbittorrentSavePath: e.target.value.trim() || null,
+                    }),
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
                 placeholder="D:\Anime\Downloads"
                 className="h-9 min-w-0 flex-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
               />
@@ -1314,7 +1500,13 @@ export function SettingsPage() {
               {qbitSavePath.trim() && (
                 <button
                   type="button"
-                  onClick={() => setQbitSavePath("")}
+                  onClick={() => {
+                    setQbitSavePath("");
+                    void persistSettings(
+                      buildCurrentSettings({ qbittorrentSavePath: null }),
+                      { silentSuccess: true },
+                    );
+                  }}
                   aria-label="Clear torrent save folder"
                   className="inline-flex h-9 shrink-0 items-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-2.5 text-xs text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
                 >
@@ -1325,27 +1517,6 @@ export function SettingsPage() {
           </div>
         </div>
       )}
-
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={() => {
-          const resolvedNyaa = nyaaBaseUrl.trim() || "https://nyaa.si";
-          setNyaaBaseUrl(resolvedNyaa);
-          void persistSettings({
-            ...draft,
-            nyaaBaseUrl: resolvedNyaa,
-            qbittorrentUrl: qbitUrl.trim() || null,
-            qbittorrentUsername: qbitUsername.trim() || null,
-            qbittorrentPassword: qbitPassword || null,
-            qbittorrentSavePath: qbitSavePath.trim() || null,
-          });
-        }}
-        className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:opacity-50"
-      >
-        <Save strokeWidth={1.5} className="h-4 w-4" />
-        <span>Save Torrent Settings</span>
-      </button>
     </div>
   );
 
@@ -1508,11 +1679,29 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="border-b border-[#EDEDED]/[0.08] pb-4">
-        <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Settings</h1>
-        <p className="mt-1 text-sm text-[#A1A1A6]">
-          Configure sync services, library folders, recognition, and torrents
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EDEDED]/[0.08] pb-4">
+        <div>
+          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Settings</h1>
+          <p className="mt-1 text-sm text-[#A1A1A6]">
+            Configure sync services, library folders, recognition, and torrents
+          </p>
+        </div>
+        <span
+          aria-live="polite"
+          className={`font-mono text-xs transition-opacity duration-150 ${
+            saveIndicator === "saved"
+              ? "text-[#4CC38A]"
+              : saveIndicator === "saving"
+                ? "text-[#5CC2D6]"
+                : "text-[#85858B]"
+          }`}
+        >
+          {saveIndicator === "saving"
+            ? "Saving..."
+            : saveIndicator === "saved"
+              ? "Saved"
+              : "Auto-saves changes"}
+        </span>
       </div>
 
       {isLoadingSettings ? (

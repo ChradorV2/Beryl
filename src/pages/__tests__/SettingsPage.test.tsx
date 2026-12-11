@@ -240,8 +240,9 @@ describe("SettingsPage", () => {
     });
     expect(await screen.findByText(/24 files scanned/i)).toBeInTheDocument();
 
-    // Torrents sub-nav
+    // Torrents sub-nav (auto-saves without Save button)
     fireEvent.click(screen.getByRole("button", { name: "Torrents" }));
+    expect(screen.queryByRole("button", { name: /Save Torrent Settings/i })).not.toBeInTheDocument();
     const builtInOption = screen.getByLabelText(/Built-in Rust Client \(Coming later\)/i);
     expect(builtInOption).toBeDisabled();
 
@@ -252,16 +253,15 @@ describe("SettingsPage", () => {
       });
     });
 
-    fireEvent.change(screen.getByLabelText(/qBittorrent WebUI URL/i), {
+    const qbitUrlInput = screen.getByLabelText(/qBittorrent WebUI URL/i);
+    fireEvent.change(qbitUrlInput, {
       target: { value: "http://127.0.0.1:8080" },
     });
+    fireEvent.blur(qbitUrlInput);
     openDialogMock.mockResolvedValueOnce("F:\\Torrents\\Anime");
     fireEvent.click(screen.getByRole("button", { name: /Browse torrent save folder/i }));
     await waitFor(() => {
       expect(screen.getByLabelText(/Save Path \(optional\)/i)).toHaveValue("F:\\Torrents\\Anime");
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Save Torrent Settings/i }));
-    await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("save_settings", {
         settings: expect.objectContaining({
           torrentHandoffMode: "qbittorrent",
@@ -305,7 +305,7 @@ describe("SettingsPage", () => {
     });
   });
 
-  it("preserves unsaved text inputs such as nyaa.si Base URL when auto-save toggles fire", async () => {
+  it("auto-saves text inputs such as nyaa.si Base URL and qBittorrent URL without clobbering on toggles", async () => {
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === "save_settings") return Promise.resolve(null);
       return Promise.resolve(null);
@@ -323,16 +323,20 @@ describe("SettingsPage", () => {
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("save_settings", {
-        settings: expect.objectContaining({ torrentHandoffMode: "qbittorrent" }),
+        settings: expect.objectContaining({
+          nyaaBaseUrl: "https://nyaa.land",
+          torrentHandoffMode: "qbittorrent",
+        }),
       });
     });
 
     expect(screen.getByLabelText(/nyaa\.si Base URL/i)).toHaveValue("https://nyaa.land");
 
-    fireEvent.change(screen.getByLabelText(/qBittorrent WebUI URL/i), {
+    const qbitUrlInput = screen.getByLabelText(/qBittorrent WebUI URL/i);
+    fireEvent.change(qbitUrlInput, {
       target: { value: "http://127.0.0.1:8080" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Save Torrent Settings/i }));
+    fireEvent.blur(qbitUrlInput);
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("save_settings", {

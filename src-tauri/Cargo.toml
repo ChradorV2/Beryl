@@ -1,6 +1,6 @@
 [package]
 name = "beryl"
-version = "1.0.1"
+version = "1.0.2"
 description = "Beryl — local-first Windows desktop anime and manga tracker"
 authors = ["bugra"]
 edition = "2021"

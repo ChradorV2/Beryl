@@ -14,7 +14,7 @@
 
 Keep your anime and manga library organized in one quiet desktop workspace — **automatic episode detection in desktop media players, live local folder tracking, MyAnimeList two-way sync, seasonal discovery, and built-in nyaa.si torrent handoff with live qBittorrent progress.**
 
-[**⬇ Download Installer (`v1.0.1`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable ZIP**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
+[**⬇ Download Installer (`v1.0.2`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable ZIP**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
 
 </div>
 
@@ -95,8 +95,8 @@ Beryl works out of the box with Windows' default magnet handler, or you can conn
 
 Download the latest Windows x64 build from [**GitHub Releases**](https://github.com/ChradorV2/Beryl/releases/latest):
 
-- **Windows Installer *(Recommended)*:** `Beryl_1.0.1_x64-setup.exe` (NSIS) or `Beryl_1.0.1_x64_en-US.msi`
-- **Portable ZIP:** `Beryl_1.0.1_x64-portable.zip` — extract anywhere and run `beryl.exe` (stores database, artwork cache, and tokens inside its own `data/` folder)
+- **Windows Installer *(Recommended)*:** `Beryl_1.0.2_x64-setup.exe` (NSIS) or `Beryl_1.0.2_x64_en-US.msi`
+- **Portable ZIP:** `Beryl_1.0.2_x64-portable.zip` — extract anywhere and run `beryl.exe` (stores database, artwork cache, and tokens inside its own `data/` folder)
 
 To update later, open **Settings**, click **Check for Updates**, and click **Update Client** when a new release is available.
 
