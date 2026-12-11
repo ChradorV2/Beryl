@@ -252,20 +252,20 @@ export function MangaDetailModal() {
           setSelectedMangaId(null);
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#EDEDED]/[0.1] bg-[#19191B] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
+      <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
         <button
           type="button"
           onClick={() => setSelectedMangaId(null)}
           aria-label="Close manga modal"
-          className="absolute top-4 right-4 z-30 flex h-8 w-8 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#141415]/90 text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
         >
           <X strokeWidth={1.5} className="h-4 w-4" />
         </button>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="relative min-h-[176px] overflow-hidden border-b border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+          <div className="relative min-h-[176px] overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <ReliablePoster
                 coverUrl={entry.coverUrl}
@@ -273,7 +273,7 @@ export function MangaDetailModal() {
                 className="h-full w-full scale-105 opacity-25 blur-xl"
               />
             </div>
-            <div className="absolute inset-0 bg-gradient-to-t from-[#19191B] via-[#19191B]/75 to-[#0F0F10]/40" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#121C24] via-[#121C24]/78 to-[#0A1014]/45" />
 
             <div className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-end">
               {malUrl ? (
@@ -282,22 +282,22 @@ export function MangaDetailModal() {
                   onClick={handleOpenMal}
                   title="Click to open in MyAnimeList"
                   aria-label={`Open ${entry.title} on MyAnimeList`}
-                  className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/70"
+                  className="group flex shrink-0 flex-col items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/70"
                 >
-                  <div className="h-44 w-28 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] transition-colors duration-150 group-hover:border-[#38A3B8]/70 sm:h-48 sm:w-32">
+                  <div className="h-44 w-28 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] transition-colors duration-150 group-hover:border-[#5CC2D6]/75 sm:h-48 sm:w-32">
                     <ReliablePoster
                       coverUrl={entry.coverUrl}
                       title={entry.title}
                       className="h-full w-full"
                     />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-[#85858B] transition-colors duration-150 group-hover:text-[#5CC2D6]">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#758D9D] transition-colors duration-150 group-hover:text-[#67D0E4]">
                     <ExternalLink strokeWidth={1.5} className="h-3 w-3" />
                     <span>Click to open in MyAnimeList</span>
                   </span>
                 </button>
               ) : (
-                <div className="h-44 w-28 shrink-0 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] sm:h-48 sm:w-32">
+                <div className="h-44 w-28 shrink-0 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] sm:h-48 sm:w-32">
                   <ReliablePoster
                     coverUrl={entry.coverUrl}
                     title={entry.title}
@@ -309,31 +309,31 @@ export function MangaDetailModal() {
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded border px-2 py-0.5 text-xs font-normal ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
+                    className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
                   >
                     {MANGA_STATUS_LABELS[entry.status]}
                   </span>
                   {entry.publishingStatus && (
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-normal ${PUBLISHING_BADGE_CLASSES[entry.publishingStatus]}`}
+                      className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${PUBLISHING_BADGE_CLASSES[entry.publishingStatus]}`}
                     >
                       {PUBLISHING_STATUS_LABELS[entry.publishingStatus]}
                     </span>
                   )}
-                  <span className="rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2 py-0.5 text-xs text-[#A1A1A6]">
+                  <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#142029] px-2 py-0.5 text-xs text-[#9BB0BE]">
                     {SERVICE_LABELS[entry.service]}
                   </span>
                   {mediaTypeLabel && (
-                    <span className="text-xs text-[#A1A1A6]">{mediaTypeLabel}</span>
+                    <span className="text-xs text-[#9BB0BE]">{mediaTypeLabel}</span>
                   )}
                 </div>
 
-                <h2 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+                <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
                   {entry.title}
                 </h2>
 
                 {(entry.titleEnglish || entry.titleNative) && (
-                  <p className="text-xs text-[#A1A1A6]">
+                  <p className="text-xs text-[#9BB0BE]">
                     {[
                       entry.titleEnglish && entry.titleEnglish !== entry.title
                         ? entry.titleEnglish
@@ -346,7 +346,7 @@ export function MangaDetailModal() {
                 )}
 
                 {entry.authors.length > 0 && (
-                  <p className="text-xs text-[#85858B]">
+                  <p className="text-xs text-[#758D9D]">
                     By {entry.authors.join(", ")}
                   </p>
                 )}
@@ -356,7 +356,7 @@ export function MangaDetailModal() {
                     {entry.genres.map((genre) => (
                       <span
                         key={genre}
-                        className="rounded border border-[#EDEDED]/[0.08] bg-[#141415]/80 px-2 py-0.5 text-xs text-[#A1A1A6]"
+                        className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217]/90 px-2 py-0.5 text-xs text-[#9BB0BE]"
                       >
                         {genre}
                       </span>
@@ -365,7 +365,7 @@ export function MangaDetailModal() {
                 )}
 
                 {displaySynopsis ? (
-                  <p className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#A1A1A6]">
+                  <p className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#9BB0BE]">
                     {displaySynopsis
                       .replace(/<br\s*\/?>/gi, "\n")
                       .replace(/<[^>]+>/g, "")
@@ -373,25 +373,25 @@ export function MangaDetailModal() {
                       .trim()}
                   </p>
                 ) : isLoadingSynopsis ? (
-                  <p className="pt-2 text-xs text-[#85858B]">Loading description...</p>
+                  <p className="pt-2 text-xs text-[#758D9D]">Loading description...</p>
                 ) : null}
               </div>
             </div>
           </div>
 
           <div className="space-y-6 p-6">
-            <section className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-5">
+            <section className="mineral-well space-y-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-medium text-[#EDEDED]">Reading Progress</h3>
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Reading Progress</h3>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.1] bg-[#19191B] px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(score)}`}
+                    className={`mineral-clasp inline-flex items-center gap-1.5 border border-[#76C6D8]/22 bg-[#142029] px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(score)}`}
                   >
                     <ScoreIcon score={score} className="h-5 w-5" />
                     <span>{score > 0 ? String(Math.round(score)) : "Unscored"}</span>
                   </span>
                 </div>
-                <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                   Ch {chaptersRead} / {entry.chaptersTotal ?? "?"} · Vol {volumesRead} /{" "}
                   {entry.volumesTotal ?? "?"}
                 </span>
@@ -399,12 +399,12 @@ export function MangaDetailModal() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block space-y-2">
-                  <span className="text-xs text-[#85858B]">Status</span>
+                  <span className="text-xs text-[#758D9D]">Status</span>
                   <select
                     aria-label="Manga Status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as MangaStatus)}
-                    className="w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-sm text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input h-9 w-full px-3 text-sm"
                   >
                     {(Object.keys(MANGA_STATUS_LABELS) as MangaStatus[]).map((key) => (
                       <option key={key} value={key}>
@@ -415,7 +415,7 @@ export function MangaDetailModal() {
                 </label>
 
                 <div className="space-y-2">
-                  <span className="flex items-center gap-1.5 text-xs text-[#85858B]">
+                  <span className="flex items-center gap-1.5 text-xs text-[#758D9D]">
                     <ScoreIcon score={score} className="h-4 w-4" />
                     <span>Score</span>
                   </span>
@@ -425,7 +425,7 @@ export function MangaDetailModal() {
                 <div className="space-y-2">
                   <label
                     htmlFor="manga-chapters-read"
-                    className="block text-xs text-[#85858B]"
+                    className="block text-xs text-[#758D9D]"
                   >
                     Chapters Read
                   </label>
@@ -433,7 +433,7 @@ export function MangaDetailModal() {
                     <button
                       type="button"
                       onClick={() => setChaptersRead((prev) => clampChapter(prev - 1))}
-                      className="h-9 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/14 px-3 font-mono text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-9 px-3 font-mono text-xs"
                     >
                       -1
                     </button>
@@ -445,12 +445,12 @@ export function MangaDetailModal() {
                       max={chapterCap ?? undefined}
                       value={chaptersRead}
                       onChange={(e) => setChaptersRead(clampChapter(Number(e.target.value)))}
-                      className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-center font-mono text-sm tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-9 w-full px-3 text-center font-mono text-sm tabular-nums"
                     />
                     <button
                       type="button"
                       onClick={() => setChaptersRead((prev) => clampChapter(prev + 1))}
-                      className="h-9 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-3 font-mono text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24"
+                      className="gem-btn gem-btn-beryl gem-btn-sm h-9 px-3 font-mono text-xs"
                     >
                       +1
                     </button>
@@ -460,7 +460,7 @@ export function MangaDetailModal() {
                 <div className="space-y-2">
                   <label
                     htmlFor="manga-volumes-read"
-                    className="block text-xs text-[#85858B]"
+                    className="block text-xs text-[#758D9D]"
                   >
                     Volumes Read
                   </label>
@@ -468,7 +468,7 @@ export function MangaDetailModal() {
                     <button
                       type="button"
                       onClick={() => setVolumesRead((prev) => clampVolume(prev - 1))}
-                      className="h-9 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/14 px-3 font-mono text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-9 px-3 font-mono text-xs"
                     >
                       -1
                     </button>
@@ -480,12 +480,12 @@ export function MangaDetailModal() {
                       max={volumeCap ?? undefined}
                       value={volumesRead}
                       onChange={(e) => setVolumesRead(clampVolume(Number(e.target.value)))}
-                      className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-center font-mono text-sm tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-9 w-full px-3 text-center font-mono text-sm tabular-nums"
                     />
                     <button
                       type="button"
                       onClick={() => setVolumesRead((prev) => clampVolume(prev + 1))}
-                      className="h-9 rounded-lg border border-[#C98E32]/35 bg-[#C98E32]/14 px-3 font-mono text-xs font-medium text-[#E2B35A] transition-colors duration-150 hover:bg-[#C98E32]/24"
+                      className="gem-btn gem-btn-amber gem-btn-sm h-9 px-3 font-mono text-xs"
                     >
                       +1
                     </button>
@@ -493,28 +493,28 @@ export function MangaDetailModal() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#EDEDED]/[0.06] bg-[#19191B]/70 px-3.5 py-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[#EDEDED]">
+              <div className="mineral-panel flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[#EDF4F7]">
                   <input
                     type="checkbox"
                     aria-label="Rereading"
                     checked={isRereading}
                     onChange={(e) => setIsRereading(e.target.checked)}
-                    className="h-4 w-4 rounded border border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+                    className="h-4 w-4 rounded border border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
                   />
-                  <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#5CC2D6]" />
+                  <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
                   <span>Rereading</span>
                 </label>
 
                 <div className="flex items-center gap-2">
-                  <label htmlFor="manga-times-reread" className="text-xs text-[#85858B]">
+                  <label htmlFor="manga-times-reread" className="text-xs text-[#758D9D]">
                     Times Reread
                   </label>
                   <button
                     type="button"
                     onClick={() => setNumTimesReread((prev) => Math.max(0, prev - 1))}
                     aria-label="Decrease times reread"
-                    className="h-7 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 font-mono text-xs text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                    className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2 font-mono text-xs"
                   >
                     -1
                   </button>
@@ -527,13 +527,13 @@ export function MangaDetailModal() {
                     onChange={(e) =>
                       setNumTimesReread(Math.max(0, Math.floor(Number(e.target.value) || 0)))
                     }
-                    className="h-7 w-16 rounded border border-[#EDEDED]/[0.08] bg-[#141415] px-2 text-center font-mono text-xs tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input h-7 w-16 px-2 text-center font-mono text-xs tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={() => setNumTimesReread((prev) => prev + 1)}
                     aria-label="Increase times reread"
-                    className="h-7 rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 font-mono text-xs text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24"
+                    className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2 font-mono text-xs"
                   >
                     +1
                   </button>
@@ -541,14 +541,14 @@ export function MangaDetailModal() {
               </div>
 
               <label className="block space-y-2">
-                <span className="text-xs text-[#85858B]">Notes</span>
+                <span className="text-xs text-[#758D9D]">Notes</span>
                 <textarea
                   aria-label="Manga Notes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Favorite arc, release schedule, or reading notes"
-                  className="w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input w-full px-3 py-2 text-sm"
                 />
               </label>
 
@@ -557,7 +557,7 @@ export function MangaDetailModal() {
                   type="button"
                   onClick={() => void handleDelete()}
                   disabled={isDeleting}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5484D]/35 bg-[#E5484D]/12 px-3 text-xs font-medium text-[#E5484D] transition-colors duration-150 hover:bg-[#E5484D]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="gem-btn gem-btn-garnet h-9 gap-1.5 px-3.5 text-xs"
                 >
                   <Trash2 strokeWidth={1.5} className="h-4 w-4" />
                   <span>{isDeleting ? "Removing" : "Remove"}</span>
@@ -567,7 +567,7 @@ export function MangaDetailModal() {
                   type="button"
                   onClick={() => void handleSave()}
                   disabled={isSaving}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                 >
                   <Save strokeWidth={1.5} className="h-4 w-4" />
                   <span>{isSaving ? "Saving" : "Save Changes"}</span>

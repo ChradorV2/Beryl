@@ -34,32 +34,32 @@ export function CurrentlyReadingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">
               Currently Reading
             </h1>
-            <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <span className="font-mono text-xs tabular-nums text-[#758D9D]">
               {readingEntries.length}
               {globalSearch.trim() && totalReading !== readingEntries.length
                 ? ` / ${totalReading}`
                 : ""}
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Ongoing manga, chapter progress, and volume counts
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-[#85858B]">
+          <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
               aria-label="Sort currently reading"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as MangaSortKey)}
-              className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-xs font-medium"
             >
               <option value="updated">Last Updated</option>
               <option value="title">Title</option>
@@ -77,40 +77,40 @@ export function CurrentlyReadingPage() {
           {Array.from({ length: 6 }, (_, idx) => (
             <div
               key={idx}
-              className="overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+              className="mineral-slab overflow-hidden"
             >
-              <div className="aspect-[2/3] w-full bg-[#1F1F22]" />
+              <div className="poster-shimmer aspect-[2/3] w-full" />
               <div className="space-y-2 p-3">
-                <div className="h-4 w-3/4 rounded bg-[#232325]" />
-                <div className="h-2 w-full rounded bg-[#232325]" />
+                <div className="h-4 w-3/4 rounded bg-[#1B2933]" />
+                <div className="h-2 w-full rounded bg-[#1B2933]" />
               </div>
             </div>
           ))}
         </div>
       ) : readingEntries.length === 0 ? (
-        <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
+        <div className="mineral-panel flex flex-col items-start p-8">
           {globalSearch.trim() ? (
             <>
-              <h2 className="text-base font-medium text-[#EDEDED]">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No matching manga in Currently Reading
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 No reading titles matched &ldquo;{globalSearch.trim()}&rdquo;
               </p>
               <button
                 type="button"
                 onClick={() => setGlobalSearch("")}
-                className="mt-4 h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                className="gem-btn mt-4 h-9 px-4 text-xs"
               >
                 Clear search filter
               </button>
             </>
           ) : (
             <>
-              <h2 className="text-base font-medium text-[#EDEDED]">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No manga currently reading
               </h2>
-              <p className="mt-1 max-w-lg text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-lg text-sm text-[#9BB0BE]">
                 Sync or import your MyAnimeList manga list in Settings, or search and add titles
                 from Manga List.
               </p>
@@ -118,7 +118,7 @@ export function CurrentlyReadingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("mangaList")}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+                  className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                 >
                   <BookMarked strokeWidth={1.5} className="h-4 w-4" />
                   Open Manga List
@@ -126,9 +126,9 @@ export function CurrentlyReadingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("settings")}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                  className="gem-btn h-9 gap-2 px-4 text-xs"
                 >
-                  <Settings strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
+                  <Settings strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
                   Open Settings
                 </button>
               </div>

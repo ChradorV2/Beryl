@@ -174,7 +174,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
   };
 
   const itemClass =
-    "flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[#EDEDED] transition-colors duration-100 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+    "flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[#EDF4F7] transition-colors duration-100 hover:bg-[#1B2933] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
   const content = (
     <div
@@ -182,7 +182,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
       role="menu"
       aria-label={`${entry.title} actions`}
       style={{ left: pos.left, top: pos.top }}
-      className="fixed z-50 w-60 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#19191B] py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.7)]"
+      className="mineral-panel fixed z-50 w-60 overflow-hidden py-1.5 shadow-[0_18px_44px_rgba(3,9,13,0.78)]"
     >
       <button
         type="button"
@@ -227,7 +227,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
         <span>Search on Nyaa</span>
       </button>
 
-      <div className="my-1 border-t border-[#EDEDED]/[0.08]" />
+      <div className="my-1 border-t border-[#76C6D8]/[0.12]" />
 
       <button
         type="button"
@@ -249,7 +249,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
         <span>Scan available episodes</span>
       </button>
 
-      <div className="my-1 border-t border-[#EDEDED]/[0.08]" />
+      <div className="my-1 border-t border-[#76C6D8]/[0.12]" />
 
       <button
         type="button"
@@ -306,13 +306,13 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
         <span>Start new rewatch</span>
       </button>
 
-      <div className="my-1 border-t border-[#EDEDED]/[0.08]" />
+      <div className="my-1 border-t border-[#76C6D8]/[0.12]" />
 
       <button
         type="button"
         role="menuitem"
         onClick={() => void handleDelete()}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[#E5484D] transition-colors duration-100 hover:bg-[#E5484D]/12"
+        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[#FCA5A9] transition-colors duration-100 hover:bg-[#3C191D]"
       >
         <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
         <span>Delete from list...</span>

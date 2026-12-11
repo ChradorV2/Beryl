@@ -38,32 +38,32 @@ export function CurrentlyWatchingPage() {
     <div className="flex flex-col gap-6">
       <NowPlayingBanner />
 
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">
               Currently Watching
             </h1>
-            <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <span className="font-mono text-xs tabular-nums text-[#758D9D]">
               {watchingEntries.length}
               {globalSearch.trim() && totalWatching !== watchingEntries.length
                 ? ` / ${totalWatching}`
                 : ""}
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Active playback recognition and ongoing shows
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-[#85858B]">
+          <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
               aria-label="Sort currently watching"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as AnimeSortKey)}
-              className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-xs font-medium"
             >
               <option value="updated">Last Updated</option>
               <option value="title">Title</option>
@@ -81,70 +81,89 @@ export function CurrentlyWatchingPage() {
           {Array.from({ length: 6 }, (_, idx) => (
             <div
               key={idx}
-              className="overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+              className="mineral-slab overflow-hidden"
             >
-              <div className="aspect-[2/3] w-full bg-[#1F1F22]" />
+              <div className="poster-shimmer aspect-[2/3] w-full" />
               <div className="space-y-2 p-3">
-                <div className="h-4 w-3/4 rounded bg-[#232325]" />
-                <div className="h-2 w-full rounded bg-[#232325]" />
+                <div className="h-4 w-3/4 rounded bg-[#1B2933]" />
+                <div className="h-2 w-full rounded bg-[#1B2933]" />
               </div>
             </div>
           ))}
         </div>
       ) : watchingEntries.length === 0 ? (
-        <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
+        <div className="mineral-panel p-5 sm:p-7">
           {globalSearch.trim() ? (
-            <>
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="flex flex-col items-start">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No matching shows in Currently Watching
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 No ongoing anime matched &ldquo;{globalSearch.trim()}&rdquo;
               </p>
               <button
                 type="button"
                 onClick={() => setGlobalSearch("")}
-                className="mt-4 h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                className="gem-btn mt-4 h-9 px-4 text-xs"
               >
                 Clear search filter
               </button>
-            </>
+            </div>
           ) : (
-            <>
-              <h2 className="text-base font-medium text-[#EDEDED]">
-                No shows currently watching
-              </h2>
-              <p className="mt-1 max-w-lg text-sm text-[#A1A1A6]">
-                Connect MyAnimeList in Settings to sync your list, or discover shows to begin
-                tracking.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("settings")}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
-                >
-                  <Settings strokeWidth={1.5} className="h-4 w-4" />
-                  Open Settings
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openDiscover("seasons")}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
-                >
-                  <CalendarDays strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
-                  Browse Seasons
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openDiscover("search")}
-                  className="inline-flex h-9 items-center gap-1.5 px-2 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:text-[#EDEDED]"
-                >
-                  <Compass strokeWidth={1.5} className="h-4 w-4" />
-                  Search Catalog
-                </button>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-center lg:gap-8">
+              <div className="flex flex-col items-start">
+                <h2 className="font-display text-lg font-semibold tracking-[-0.01em] text-[#EDF4F7]">
+                  No shows currently watching
+                </h2>
+                <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[#9BB0BE]">
+                  Connect MyAnimeList in Settings to sync your ongoing list, or browse the seasonal
+                  catalog to add shows locally.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("settings")}
+                    className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
+                  >
+                    <Settings strokeWidth={1.5} className="h-4 w-4" />
+                    Open Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openDiscover("seasons")}
+                    className="gem-btn h-9 gap-2 px-4 text-xs"
+                  >
+                    <CalendarDays strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
+                    Browse Seasons
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openDiscover("search")}
+                    className="inline-flex h-9 items-center gap-1.5 px-2 font-display text-xs font-semibold text-[#9BB0BE] transition-colors duration-150 hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/75"
+                  >
+                    <Compass strokeWidth={1.5} className="h-4 w-4" />
+                    Search Catalog
+                  </button>
+                </div>
               </div>
-            </>
+
+              <div className="mineral-well p-4">
+                <dl className="divide-y divide-[#76C6D8]/[0.1] text-xs">
+                  <div className="flex items-start justify-between gap-4 pb-2.5">
+                    <dt className="font-display font-semibold text-[#EDF4F7]">Two-way sync</dt>
+                    <dd className="text-right text-[#9BB0BE]">MyAnimeList OAuth or Local Only</dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-4 py-2.5">
+                    <dt className="font-display font-semibold text-[#EDF4F7]">Auto recognition</dt>
+                    <dd className="text-right text-[#9BB0BE]">mpv, MPC-HC, VLC, PotPlayer</dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-4 pt-2.5">
+                    <dt className="font-display font-semibold text-[#EDF4F7]">Local library</dt>
+                    <dd className="text-right text-[#9BB0BE]">Dual watched &amp; on-disk progress</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
           )}
         </div>
       ) : viewMode === "grid" ? (

@@ -146,17 +146,17 @@ export function MangaListPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">
               Manga List
             </h1>
-            <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <span className="font-mono text-xs tabular-nums text-[#758D9D]">
               {mangaList.length} total
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Track manga across Reading, Completed, On Hold, Dropped, and Plan to Read
           </p>
         </div>
@@ -165,7 +165,7 @@ export function MangaListPage() {
           <button
             type="button"
             onClick={() => setShowAddPanel((prev) => !prev)}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-3.5 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+            className="gem-btn gem-btn-beryl h-9 gap-2 px-3.5 text-xs"
           >
             {showAddPanel ? (
               <X strokeWidth={1.5} className="h-4 w-4" />
@@ -179,11 +179,11 @@ export function MangaListPage() {
             type="button"
             disabled={isSyncingManga}
             onClick={() => void handleSyncManga()}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+            className="gem-btn h-9 gap-2 px-3.5 text-xs"
           >
             <RefreshCw
               strokeWidth={1.5}
-              className={`h-4 w-4 text-[#A1A1A6] ${isSyncingManga ? "animate-spin" : ""}`}
+              className={`h-4 w-4 text-[#9BB0BE] ${isSyncingManga ? "animate-spin" : ""}`}
             />
             <span>{isSyncingManga ? "Syncing" : "Sync Manga"}</span>
           </button>
@@ -193,13 +193,13 @@ export function MangaListPage() {
       {showAddPanel && (
         <section
           aria-label="Search manga catalog"
-          className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-4"
+          className="mineral-panel space-y-4 p-4"
         >
           <form onSubmit={handleCatalogSearch} className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[220px] flex-1">
               <Search
                 strokeWidth={1.5}
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#85858B]"
+                className="pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 text-[#758D9D]"
               />
               <input
                 type="search"
@@ -207,13 +207,13 @@ export function MangaListPage() {
                 value={catalogQuery}
                 onChange={(e) => setCatalogQuery(e.target.value)}
                 placeholder="Search manga (e.g. Berserk, Vagabond, Frieren)"
-                className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] pr-3 pl-9 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 w-full pr-3 pl-9 text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={!catalogQuery.trim() || isSearchingCatalog}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
             >
               <Search strokeWidth={1.5} className="h-4 w-4" />
               <span>{isSearchingCatalog ? "Searching" : "Search Manga"}</span>
@@ -221,7 +221,7 @@ export function MangaListPage() {
           </form>
 
           {catalogError && (
-            <p className="text-xs text-[#E5484D]">Manga search failed: {catalogError}</p>
+            <p className="text-xs text-[#FCA5A9]">Manga search failed: {catalogError}</p>
           )}
 
           {catalogResults.length > 0 && (
@@ -236,9 +236,9 @@ export function MangaListPage() {
                 return (
                   <div
                     key={`${item.service}:${item.serviceId}`}
-                    className="flex gap-3 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] p-3"
+                    className="mineral-slab flex gap-3 p-3"
                   >
-                    <div className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+                    <div className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014]">
                       <ReliablePoster
                         coverUrl={item.coverUrl}
                         title={item.title}
@@ -246,16 +246,16 @@ export function MangaListPage() {
                       />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <h3 className="line-clamp-2 text-xs font-medium text-[#EDEDED]">
+                      <h3 className="font-display line-clamp-2 text-xs font-semibold text-[#EDF4F7]">
                         {item.title}
                       </h3>
-                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[#85858B]">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[#758D9D]">
                         {mediaType && <span className="font-sans">{mediaType}</span>}
                         {item.chaptersTotal !== null && <span>{item.chaptersTotal} ch</span>}
                         {item.volumesTotal !== null && <span>{item.volumesTotal} vol</span>}
                         {item.score !== null && item.score > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[#EDEDED]">
-                            <Star strokeWidth={1.5} className="h-3 w-3 text-[#D9A14A]" />
+                          <span className="inline-flex items-center gap-0.5 text-[#EDF4F7]">
+                            <Star strokeWidth={1.5} className="h-3 w-3 text-[#ECC06D]" />
                             {item.score.toFixed(1)}
                           </span>
                         )}
@@ -265,7 +265,7 @@ export function MangaListPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedMangaId(existing.id)}
-                            className="inline-flex h-7 items-center gap-1 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 text-xs font-medium text-[#94A7EB] hover:bg-[#7289DA]/24"
+                            className="gem-btn gem-btn-sapphire gem-btn-sm h-7 gap-1 px-2 text-xs"
                           >
                             <CheckCircle2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                             <span>In List · {MANGA_STATUS_LABELS[existing.status]}</span>
@@ -276,7 +276,7 @@ export function MangaListPage() {
                               type="button"
                               disabled={addingKey !== null}
                               onClick={() => void handleAddManga(item, "reading")}
-                              className="inline-flex h-7 items-center rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 text-xs font-medium text-[#5CC2D6] hover:bg-[#38A3B8]/24 disabled:opacity-50"
+                              className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2 text-xs"
                             >
                               + Reading
                             </button>
@@ -284,7 +284,7 @@ export function MangaListPage() {
                               type="button"
                               disabled={addingKey !== null}
                               onClick={() => void handleAddManga(item, "planToRead")}
-                              className="inline-flex h-7 items-center rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2 text-xs font-medium text-[#EDEDED] hover:bg-[#2B2B2E] disabled:opacity-50"
+                              className="gem-btn gem-btn-sm h-7 px-2 text-xs"
                             >
                               + Plan to Read
                             </button>
@@ -304,7 +304,7 @@ export function MangaListPage() {
         <div
           role="tablist"
           aria-label="Manga status buckets"
-          className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+          className="mineral-well flex flex-wrap items-center gap-1 p-1"
         >
           {BUCKETS.map((bucket) => {
             const active = activeBucket === bucket;
@@ -315,14 +315,14 @@ export function MangaListPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveBucket(bucket)}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                className={`h-8 gap-2 px-3 text-xs transition-colors duration-150 ${
                   active
-                    ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                    ? "gem-btn gem-btn-beryl gem-btn-sm"
+                    : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                 }`}
               >
                 <span>{MANGA_STATUS_LABELS[bucket]}</span>
-                <span className="font-mono text-xs tabular-nums text-[#85858B]">
+                <span className={`font-mono text-xs tabular-nums ${active ? "text-[#B6F3FF]" : "text-[#758D9D]"}`}>
                   {bucketCounts[bucket]}
                 </span>
               </button>
@@ -334,7 +334,7 @@ export function MangaListPage() {
           <div className="relative">
             <Search
               strokeWidth={1.5}
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#85858B]"
+              className="pointer-events-none absolute top-1/2 left-2.5 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[#758D9D]"
             />
             <input
               type="search"
@@ -342,17 +342,17 @@ export function MangaListPage() {
               value={localFilter}
               onChange={(e) => setLocalFilter(e.target.value)}
               placeholder="Filter title or genre"
-              className="h-9 w-48 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] pr-3 pl-8 text-xs text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 w-48 pr-3 pl-8 text-xs"
             />
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#85858B]">
+          <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
               aria-label="Sort manga list"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as MangaSortKey)}
-              className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-xs font-medium"
             >
               <option value="updated">Last Updated</option>
               <option value="finishDate">Finish Date</option>
@@ -367,11 +367,11 @@ export function MangaListPage() {
       </div>
 
       {visibleEntries.length === 0 ? (
-        <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-          <h2 className="text-base font-medium text-[#EDEDED]">
+        <div className="mineral-panel flex flex-col items-start p-8">
+          <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
             {hasActiveFilter ? "No matching manga found" : "This manga bucket is empty"}
           </h2>
-          <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+          <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
             {hasActiveFilter
               ? "Clear your filter or switch to another status bucket"
               : "Click Add Manga above to search titles, or sync/import from MyAnimeList in Settings"}
@@ -383,7 +383,7 @@ export function MangaListPage() {
                 setLocalFilter("");
                 if (globalSearch) setGlobalSearch("");
               }}
-              className="mt-4 h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+              className="gem-btn mt-4 h-9 px-4 text-xs"
             >
               Clear filters
             </button>

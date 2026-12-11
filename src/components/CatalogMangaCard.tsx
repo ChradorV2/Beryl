@@ -85,14 +85,14 @@ export function CatalogMangaCard({
   };
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] transition-colors duration-150 hover:border-[#EDEDED]/[0.16]">
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0F0F10]">
+    <article className="mineral-slab mineral-slab-interactive group flex flex-col overflow-hidden">
+      <div className="relative aspect-[2/3] w-full overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
         <ReliablePoster
           coverUrl={item.coverUrl}
           title={item.title}
           className="h-full w-full"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#19191B] to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#131E26] to-transparent" />
 
         <button
           type="button"
@@ -112,19 +112,19 @@ export function CatalogMangaCard({
               ? "Click for details · Middle-click to open on MyAnimeList"
               : `Open ${item.title} details`
           }
-          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5CC2D6]/70"
+          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#67D0E4]/75"
         />
 
         {(rank !== undefined || existingEntry) && (
           <div className="pointer-events-none absolute top-2 left-2 z-20 flex items-center gap-1.5">
             {rank !== undefined && (
-              <span className="inline-flex items-center rounded border border-[#EDEDED]/[0.12] bg-[#141415]/90 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[#EDEDED]">
+              <span className="mineral-clasp inline-flex items-center border border-[#76C6D8]/25 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[#EDF4F7]">
                 #{rank}
               </span>
             )}
             {existingEntry && (
               <span
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-normal ${MANGA_STATUS_BADGE_CLASSES[existingEntry.status]}`}
+                className={`mineral-clasp inline-flex items-center gap-1 border px-2 py-0.5 text-xs font-medium ${MANGA_STATUS_BADGE_CLASSES[existingEntry.status]}`}
               >
                 <CheckCircle2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                 <span>In List</span>
@@ -135,7 +135,7 @@ export function CatalogMangaCard({
 
         {item.score !== null && item.score > 0 && (
           <span
-            className={`pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.14] bg-[#141415]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(item.score)}`}
+            className={`mineral-clasp pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 border border-[#76C6D8]/28 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(item.score)}`}
           >
             <ScoreIcon score={item.score} className="h-4 w-4" />
             {item.score.toFixed(1)}
@@ -145,14 +145,14 @@ export function CatalogMangaCard({
 
       <div className="flex flex-1 flex-col gap-2 p-3">
         {recommendation && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#EDEDED]/[0.08] pb-2">
-            <span className="font-mono text-xs font-medium tabular-nums text-[#5CC2D6]">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#76C6D8]/[0.12] pb-2">
+            <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
               {recommendation.matchPercent}% match
             </span>
             {recommendation.reasons.slice(0, 3).map((reason) => (
               <span
                 key={reason}
-                className="rounded border border-[#7289DA]/30 bg-[#7289DA]/14 px-1.5 py-0.5 text-[11px] text-[#94A7EB]"
+                className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
               >
                 {reason}
               </span>
@@ -161,11 +161,11 @@ export function CatalogMangaCard({
         )}
 
         <div>
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-[#EDEDED]">
+          <h3 className="font-display line-clamp-2 text-[15px] font-semibold leading-snug text-[#EDF4F7]">
             <button
               type="button"
               onClick={handleOpenExpanded}
-              className="text-left transition-colors duration-150 hover:text-[#5CC2D6]"
+              className="text-left transition-colors duration-150 hover:text-[#67D0E4]"
             >
               {item.title}
             </button>
@@ -173,14 +173,14 @@ export function CatalogMangaCard({
 
           {item.titleEnglish &&
             item.titleEnglish.toLowerCase() !== item.title.toLowerCase() && (
-              <p className="mt-0.5 line-clamp-1 text-xs text-[#85858B]">
+              <p className="mt-0.5 line-clamp-1 text-xs text-[#758D9D]">
                 {item.titleEnglish}
               </p>
             )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#85858B]">
-          {mediaType && <span className="text-[#A1A1A6]">{mediaType}</span>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#758D9D]">
+          {mediaType && <span className="text-[#9BB0BE]">{mediaType}</span>}
           {item.chaptersTotal !== null && (
             <span className="font-mono tabular-nums">{item.chaptersTotal} ch</span>
           )}
@@ -194,7 +194,7 @@ export function CatalogMangaCard({
             {item.genres.slice(0, 3).map((genre) => (
               <span
                 key={genre}
-                className="rounded border border-[#EDEDED]/[0.08] bg-[#141415] px-1.5 py-0.5 text-xs text-[#85858B]"
+                className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217] px-1.5 py-0.5 text-xs text-[#8BA3B2]"
               >
                 {genre}
               </span>
@@ -203,7 +203,7 @@ export function CatalogMangaCard({
         )}
 
         {cleanSynopsis && (
-          <p className="line-clamp-3 text-xs leading-relaxed text-[#A1A1A6]">
+          <p className="line-clamp-3 text-xs leading-relaxed text-[#9BB0BE]">
             {cleanSynopsis}
           </p>
         )}
@@ -213,7 +213,7 @@ export function CatalogMangaCard({
             <button
               type="button"
               onClick={() => setSelectedMangaId(existingEntry.id)}
-              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/14 px-3 text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+              className="gem-btn gem-btn-sapphire gem-btn-sm h-8 w-full gap-1.5 px-3 text-xs"
             >
               <CheckCircle2 strokeWidth={1.5} className="h-4 w-4" />
               <span>In List · {MANGA_STATUS_LABELS[existingEntry.status]}</span>
@@ -225,7 +225,7 @@ export function CatalogMangaCard({
                 onClick={() => void handleAdd("reading")}
                 disabled={addingStatus !== null}
                 aria-label="Add to Reading"
-                className="inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 text-xs font-medium whitespace-nowrap text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="gem-btn gem-btn-beryl gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>{addingStatus === "reading" ? "Adding" : "+ Reading"}</span>
               </button>
@@ -234,7 +234,7 @@ export function CatalogMangaCard({
                 onClick={() => void handleAdd("planToRead")}
                 disabled={addingStatus !== null}
                 aria-label="Add to Plan to Read"
-                className="inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2 text-xs font-medium whitespace-nowrap text-[#EDEDED] transition-[background-color,transform] duration-150 hover:bg-[#2B2B2E] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="gem-btn gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>
                   {addingStatus === "planToRead" ? "Adding" : "+ Plan to Read"}

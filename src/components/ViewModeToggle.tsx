@@ -12,20 +12,20 @@ export function ViewModeToggle({ value, onChange }: ViewModeToggleProps) {
     <div
       role="group"
       aria-label="View layout"
-      className="inline-flex h-9 items-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+      className="mineral-well inline-flex h-9 items-center gap-1 p-1"
     >
       <button
         type="button"
         onClick={() => onChange("grid")}
         aria-label="Grid view"
         aria-pressed={value === "grid"}
-        className={`inline-flex h-7 items-center gap-2 rounded px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60 ${
+        className={`h-7 gap-1.5 px-3 text-xs transition-colors duration-150 ${
           value === "grid"
-            ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-            : "text-[#85858B] hover:text-[#EDEDED]"
+            ? "gem-btn gem-btn-beryl gem-btn-sm"
+            : "inline-flex items-center rounded font-display font-medium text-[#758D9D] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
         }`}
       >
-        <LayoutGrid strokeWidth={1.5} className="h-4 w-4" />
+        <LayoutGrid strokeWidth={1.5} className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Grid</span>
       </button>
       <button
@@ -33,13 +33,13 @@ export function ViewModeToggle({ value, onChange }: ViewModeToggleProps) {
         onClick={() => onChange("list")}
         aria-label="List view"
         aria-pressed={value === "list"}
-        className={`inline-flex h-7 items-center gap-2 rounded px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60 ${
+        className={`h-7 gap-1.5 px-3 text-xs transition-colors duration-150 ${
           value === "list"
-            ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-            : "text-[#85858B] hover:text-[#EDEDED]"
+            ? "gem-btn gem-btn-beryl gem-btn-sm"
+            : "inline-flex items-center rounded font-display font-medium text-[#758D9D] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
         }`}
       >
-        <List strokeWidth={1.5} className="h-4 w-4" />
+        <List strokeWidth={1.5} className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">List</span>
       </button>
     </div>

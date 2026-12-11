@@ -16,11 +16,11 @@ const SEASON_ORDER: Record<string, number> = {
 };
 
 export const STATUS_BADGE_CLASSES: Record<AnimeStatus, string> = {
-  watching: "border-[#38A3B8]/30 bg-[#38A3B8]/12 text-[#5CC2D6]",
-  completed: "border-[#7289DA]/30 bg-[#7289DA]/12 text-[#94A7EB]",
-  onHold: "border-[#D9A14A]/30 bg-[#D9A14A]/12 text-[#D9A14A]",
-  dropped: "border-[#E5484D]/30 bg-[#E5484D]/12 text-[#E5484D]",
-  planToWatch: "border-[#EDEDED]/10 bg-[#232325] text-[#A1A1A6]",
+  watching: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
+  completed: "border-[#7289DA]/40 bg-[#1F2849] text-[#B7C7FA]",
+  onHold: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+  dropped: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
+  planToWatch: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
 };
 
 export function matchesAnimeSearch(entry: AnimeEntry, query: string): boolean {
@@ -145,9 +145,9 @@ export function buildNyaaEpisodeQuery(entry: AnimeEntry): string {
 }
 
 export const AIRING_BADGE_CLASSES: Record<AiringStatus, string> = {
-  currentlyAiring: "border-[#4CC38A]/30 bg-[#4CC38A]/12 text-[#4CC38A]",
-  finishedAiring: "border-[#EDEDED]/10 bg-[#232325] text-[#A1A1A6]",
-  notYetAired: "border-[#D9A14A]/30 bg-[#D9A14A]/12 text-[#D9A14A]",
+  currentlyAiring: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
+  finishedAiring: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
+  notYetAired: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
 };
 
 export interface AiringFinaleEstimate {

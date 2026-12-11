@@ -96,12 +96,12 @@ function SkeletonGrid({ count = 12 }: { count?: number }) {
       {Array.from({ length: count }, (_, idx) => (
         <div
           key={idx}
-          className="overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+          className="mineral-slab overflow-hidden"
         >
-          <div className="aspect-[2/3] w-full bg-[#1F1F22]" />
+          <div className="poster-shimmer aspect-[2/3] w-full" />
           <div className="space-y-2 p-3">
-            <div className="h-4 w-3/4 rounded bg-[#232325]" />
-            <div className="h-3 w-1/2 rounded bg-[#232325]" />
+            <div className="h-4 w-3/4 rounded bg-[#1B2933]" />
+            <div className="h-3 w-1/2 rounded bg-[#1B2933]" />
           </div>
         </div>
       ))}
@@ -409,10 +409,10 @@ export function DiscoverPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Discover</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">Discover</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Filter anime and manga releases, browse top rankings, and explore seasonal charts
           </p>
         </div>
@@ -420,7 +420,7 @@ export function DiscoverPage() {
         <div
           role="tablist"
           aria-label="Discover sections"
-          className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+          className="mineral-well flex flex-wrap items-center gap-1 p-1"
         >
           {SUB_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -432,15 +432,15 @@ export function DiscoverPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(tab.id)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
                   active
-                    ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                    ? "gem-btn gem-btn-beryl gem-btn-sm"
+                    : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                 }`}
               >
                 <Icon
                   strokeWidth={1.5}
-                  className={`h-3.5 w-3.5 ${active ? "text-[#5CC2D6]" : "text-[#85858B]"}`}
+                  className={`h-3.5 w-3.5 ${active ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
                 />
                 <span>{tab.label}</span>
               </button>
@@ -451,7 +451,7 @@ export function DiscoverPage() {
 
       {subTab === "search" && (
         <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-4">
+          <div className="mineral-panel flex flex-col gap-4 p-4">
             <form
               onSubmit={handleSearchSubmit}
               className="flex flex-wrap items-center gap-2"
@@ -459,7 +459,7 @@ export function DiscoverPage() {
               <div className="relative min-w-[220px] flex-1">
                 <Search
                   strokeWidth={1.5}
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#85858B]"
+                  className="pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 text-[#758D9D]"
                 />
                 <input
                   type="search"
@@ -467,13 +467,13 @@ export function DiscoverPage() {
                   onChange={(e) => setKeywordDraft(e.target.value)}
                   placeholder="Search anime by title (e.g. Frieren, Steins;Gate, Vinland Saga)"
                   aria-label="Search anime catalog"
-                  className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] pr-3 pl-9 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-9 w-full pr-3 pl-9 text-sm"
                 />
               </div>
 
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+                className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
               >
                 <Search strokeWidth={1.5} className="h-4 w-4" />
                 <span>Search</span>
@@ -483,7 +483,7 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={resetSearchFilters}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED]"
+                  className="gem-btn h-9 gap-1.5 px-3 text-xs"
                 >
                   <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Reset</span>
@@ -496,7 +496,7 @@ export function DiscoverPage() {
                 aria-label="Format filter"
                 value={formatFilter}
                 onChange={(e) => setFormatFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">All formats</option>
                 <option value="TV">TV</option>
@@ -509,7 +509,7 @@ export function DiscoverPage() {
                 aria-label="Season filter"
                 value={seasonFilter}
                 onChange={(e) => setSeasonFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any season</option>
                 {SEASONS.map((opt) => (
@@ -523,7 +523,7 @@ export function DiscoverPage() {
                 aria-label="Year filter"
                 value={yearFilter}
                 onChange={(e) => setYearFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 font-mono text-xs font-medium tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
               >
                 <option value="">Any year</option>
                 {yearOptions.map((y) => (
@@ -537,7 +537,7 @@ export function DiscoverPage() {
                 aria-label="Airing status filter"
                 value={airingStatusFilter}
                 onChange={(e) => setAiringStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any airing status</option>
                 <option value="currentlyAiring">Currently Airing</option>
@@ -549,7 +549,7 @@ export function DiscoverPage() {
                 aria-label="Sort catalog"
                 value={sortFilter}
                 onChange={(e) => setSortFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="popularity">Sort: Popularity</option>
                 <option value="score">Sort: Score</option>
@@ -566,10 +566,8 @@ export function DiscoverPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleGenre(genre)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
-                      active
-                        ? "border-[#38A3B8]/40 bg-[#38A3B8]/16 text-[#5CC2D6]"
-                        : "border-[#EDEDED]/[0.08] bg-[#141415] text-[#A1A1A6] hover:border-[#EDEDED]/[0.16] hover:text-[#EDEDED]"
+                    className={`gem-btn gem-btn-sm h-7 px-2.5 text-xs ${
+                      active ? "gem-btn-beryl" : ""
                     }`}
                   >
                     {genre}
@@ -580,12 +578,12 @@ export function DiscoverPage() {
           </div>
 
           {searchError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Catalog search failed: {searchError}</span>
               <button
                 type="button"
                 onClick={() => void runDiscoverSearch()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -593,9 +591,9 @@ export function DiscoverPage() {
           ) : isSearching ? (
             <SkeletonGrid />
           ) : searchResults.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">No matching titles</h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No matching titles</h2>
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Try clearing a genre or format filter, or search with a shorter title
               </p>
             </div>
@@ -618,7 +616,7 @@ export function DiscoverPage() {
             <div
               role="group"
               aria-label="Top anime categories"
-              className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+              className="mineral-well flex flex-wrap items-center gap-1 p-1"
             >
               {TOP_ANIME_CATEGORIES.map((cat) => {
                 const active = topCategory === cat.id;
@@ -628,10 +626,10 @@ export function DiscoverPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTopCategory(cat.id)}
-                    className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                    className={`h-8 px-3 text-xs transition-colors duration-150 ${
                       active
-                        ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                        : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                        ? "gem-btn gem-btn-beryl gem-btn-sm"
+                        : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                     }`}
                   >
                     {cat.label}
@@ -644,23 +642,23 @@ export function DiscoverPage() {
               type="button"
               onClick={() => void loadTopAnime()}
               disabled={isLoadingTop}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn h-9 gap-2 px-3.5 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isLoadingTop ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isLoadingTop ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </button>
           </div>
 
           {topError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to load top anime: {topError}</span>
               <button
                 type="button"
                 onClick={() => void loadTopAnime()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -668,9 +666,9 @@ export function DiscoverPage() {
           ) : isLoadingTop ? (
             <SkeletonGrid />
           ) : topItems.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">No rankings available</h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No rankings available</h2>
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Try refreshing or switching to another category
               </p>
             </div>
@@ -690,7 +688,7 @@ export function DiscoverPage() {
 
       {subTab === "mangaSearch" && (
         <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-4">
+          <div className="mineral-panel flex flex-col gap-4 p-4">
             <form
               onSubmit={handleMangaSearchSubmit}
               className="flex flex-wrap items-center gap-2"
@@ -698,7 +696,7 @@ export function DiscoverPage() {
               <div className="relative min-w-[220px] flex-1">
                 <Search
                   strokeWidth={1.5}
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#85858B]"
+                  className="pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 text-[#758D9D]"
                 />
                 <input
                   type="search"
@@ -706,13 +704,13 @@ export function DiscoverPage() {
                   onChange={(e) => setMangaKeywordDraft(e.target.value)}
                   placeholder="Search manga by title (e.g. Berserk, Vagabond, Frieren)"
                   aria-label="Search manga catalog"
-                  className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] pr-3 pl-9 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-9 w-full pr-3 pl-9 text-sm"
                 />
               </div>
 
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+                className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
               >
                 <Search strokeWidth={1.5} className="h-4 w-4" />
                 <span>Search Manga</span>
@@ -722,7 +720,7 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={resetMangaSearchFilters}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED]"
+                  className="gem-btn h-9 gap-1.5 px-3 text-xs"
                 >
                   <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Reset</span>
@@ -735,7 +733,7 @@ export function DiscoverPage() {
                 aria-label="Manga format filter"
                 value={mangaFormatFilter}
                 onChange={(e) => setMangaFormatFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">All formats</option>
                 <option value="MANGA">Manga</option>
@@ -747,7 +745,7 @@ export function DiscoverPage() {
                 aria-label="Publishing status filter"
                 value={mangaPubStatusFilter}
                 onChange={(e) => setMangaPubStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any publishing status</option>
                 <option value="currentlyPublishing">Publishing</option>
@@ -760,7 +758,7 @@ export function DiscoverPage() {
                 aria-label="Sort manga catalog"
                 value={mangaSortFilter}
                 onChange={(e) => setMangaSortFilter(e.target.value)}
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="popularity">Sort: Popularity</option>
                 <option value="score">Sort: Score</option>
@@ -777,10 +775,8 @@ export function DiscoverPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleMangaGenre(genre)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
-                      active
-                        ? "border-[#38A3B8]/40 bg-[#38A3B8]/16 text-[#5CC2D6]"
-                        : "border-[#EDEDED]/[0.08] bg-[#141415] text-[#A1A1A6] hover:border-[#EDEDED]/[0.16] hover:text-[#EDEDED]"
+                    className={`gem-btn gem-btn-sm h-7 px-2.5 text-xs ${
+                      active ? "gem-btn-beryl" : ""
                     }`}
                   >
                     {genre}
@@ -791,12 +787,12 @@ export function DiscoverPage() {
           </div>
 
           {mangaSearchError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Manga search failed: {mangaSearchError}</span>
               <button
                 type="button"
                 onClick={() => void runMangaDiscoverSearch()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -804,9 +800,9 @@ export function DiscoverPage() {
           ) : isSearchingManga ? (
             <SkeletonGrid />
           ) : mangaSearchResults.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">No matching manga</h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No matching manga</h2>
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Try clearing a genre or format filter, or search with a shorter title
               </p>
             </div>
@@ -829,7 +825,7 @@ export function DiscoverPage() {
             <div
               role="group"
               aria-label="Top manga categories"
-              className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+              className="mineral-well flex flex-wrap items-center gap-1 p-1"
             >
               {TOP_MANGA_CATEGORIES.map((cat) => {
                 const active = topMangaCategory === cat.id;
@@ -839,10 +835,10 @@ export function DiscoverPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTopMangaCategory(cat.id)}
-                    className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                    className={`h-8 px-3 text-xs transition-colors duration-150 ${
                       active
-                        ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                        : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                        ? "gem-btn gem-btn-beryl gem-btn-sm"
+                        : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                     }`}
                   >
                     {cat.label}
@@ -855,23 +851,23 @@ export function DiscoverPage() {
               type="button"
               onClick={() => void loadTopManga()}
               disabled={isLoadingTopManga}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn h-9 gap-2 px-3.5 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isLoadingTopManga ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isLoadingTopManga ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </button>
           </div>
 
           {topMangaError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to load top manga: {topMangaError}</span>
               <button
                 type="button"
                 onClick={() => void loadTopManga()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -879,9 +875,9 @@ export function DiscoverPage() {
           ) : isLoadingTopManga ? (
             <SkeletonGrid />
           ) : topMangaItems.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">No manga rankings available</h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No manga rankings available</h2>
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Try refreshing or switching to another category
               </p>
             </div>
@@ -906,7 +902,7 @@ export function DiscoverPage() {
               <div
                 role="group"
                 aria-label="Season picker"
-                className="flex items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+                className="mineral-well flex items-center gap-1 p-1"
               >
                 {SEASONS.map((opt) => {
                   const active = season === opt.id;
@@ -916,10 +912,10 @@ export function DiscoverPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSeason(opt.id)}
-                      className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                      className={`h-8 px-3 text-xs transition-colors duration-150 ${
                         active
-                          ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                          : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                          ? "gem-btn gem-btn-beryl gem-btn-sm"
+                          : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                       }`}
                     >
                       {opt.label}
@@ -928,7 +924,7 @@ export function DiscoverPage() {
                 })}
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   aria-label="Previous year"
@@ -937,17 +933,17 @@ export function DiscoverPage() {
                   onClick={() =>
                     setSeasonYear((y) => Math.max(yearOptions[yearOptions.length - 1], y - 1))
                   }
-                  className="inline-flex h-9 w-8 items-center justify-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="gem-btn gem-btn-sm h-9 w-8"
                 >
                   <ChevronLeft strokeWidth={1.5} className="h-4 w-4" />
                 </button>
-                <label className="flex items-center text-xs text-[#85858B]">
+                <label className="flex items-center text-xs text-[#758D9D]">
                   <span className="sr-only">Season year</span>
                   <select
                     aria-label="Season year"
                     value={seasonYear}
                     onChange={(e) => setSeasonYear(Number(e.target.value))}
-                    className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-xs font-medium tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
                   >
                     {yearOptions.map((y) => (
                       <option key={y} value={y}>
@@ -962,7 +958,7 @@ export function DiscoverPage() {
                   title="Next year"
                   disabled={seasonYear >= yearOptions[0]}
                   onClick={() => setSeasonYear((y) => Math.min(yearOptions[0], y + 1))}
-                  className="inline-flex h-9 w-8 items-center justify-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="gem-btn gem-btn-sm h-9 w-8"
                 >
                   <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
                 </button>
@@ -973,23 +969,23 @@ export function DiscoverPage() {
               type="button"
               onClick={() => void loadSeason()}
               disabled={isLoadingSeason}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn h-9 gap-2 px-3.5 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isLoadingSeason ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isLoadingSeason ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </button>
           </div>
 
           {seasonError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to fetch seasonal anime: {seasonError}</span>
               <button
                 type="button"
                 onClick={() => void loadSeason()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -997,11 +993,11 @@ export function DiscoverPage() {
           ) : isLoadingSeason ? (
             <SkeletonGrid />
           ) : seasonItems.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No seasonal releases found
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Pick another season or year to explore releases
               </p>
             </div>

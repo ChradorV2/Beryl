@@ -131,7 +131,7 @@ export function AnimeCard({
         onClick={() => void handleStepEpisode(-1)}
         disabled={isUpdating || entry.episodesWatched <= 0}
         title={`Decrease episode for ${entry.title}`}
-        className="h-7 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 font-mono text-xs font-medium tabular-nums text-[#94A7EB] transition-[background-color,transform] duration-150 hover:bg-[#7289DA]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+        className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
       >
         -1
       </button>
@@ -140,7 +140,7 @@ export function AnimeCard({
         onClick={() => void handleStepEpisode(1)}
         disabled={isUpdating || isAtMax}
         title={`Increase episode for ${entry.title}`}
-        className="h-7 rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 font-mono text-xs font-medium tabular-nums text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+        className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
       >
         +1
       </button>
@@ -150,7 +150,7 @@ export function AnimeCard({
           onClick={() => void handlePlayNextEpisode()}
           disabled={isLaunching}
           title={`Play Episode ${nextLocalEp} from local library`}
-          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded border border-[#34B37E]/35 bg-[#34B37E]/14 px-2 text-xs font-medium text-[#4CC38A] transition-[background-color,transform] duration-150 hover:bg-[#34B37E]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          className="gem-btn gem-btn-emerald gem-btn-sm h-7 gap-1.5 whitespace-nowrap px-2.5 text-xs"
         >
           <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
           <span>Play Ep {nextLocalEp}</span>
@@ -161,7 +161,7 @@ export function AnimeCard({
         onClick={handleSearchNyaa}
         aria-label="Search on Nyaa"
         title={`Search "${buildNyaaEpisodeQuery(entry)}" on Nyaa`}
-        className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2 text-xs font-medium text-[#A1A1A6] transition-[background-color,color,transform] duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED] active:scale-[0.98]"
+        className="gem-btn gem-btn-sm h-7 gap-1.5 whitespace-nowrap px-2.5 text-xs"
       >
         <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
         <span>Nyaa</span>
@@ -177,7 +177,7 @@ export function AnimeCard({
           onClick={() => void handleStepEpisode(-1)}
           disabled={isUpdating || entry.episodesWatched <= 0}
           title={`Decrease episode for ${entry.title}`}
-          className="h-7 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2.5 font-mono text-xs font-medium tabular-nums text-[#94A7EB] transition-[background-color,transform] duration-150 hover:bg-[#7289DA]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
         >
           -1
         </button>
@@ -186,7 +186,7 @@ export function AnimeCard({
           onClick={() => void handleStepEpisode(1)}
           disabled={isUpdating || isAtMax}
           title={`Increase episode for ${entry.title}`}
-          className="h-7 rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2.5 font-mono text-xs font-medium tabular-nums text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
         >
           +1
         </button>
@@ -195,7 +195,7 @@ export function AnimeCard({
           onClick={handleSearchNyaa}
           aria-label="Search on Nyaa"
           title={`Search "${buildNyaaEpisodeQuery(entry)}" on Nyaa`}
-          className="ml-auto inline-flex h-7 items-center gap-1.5 rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 text-xs font-medium text-[#A1A1A6] transition-[background-color,color,transform] duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED] active:scale-[0.98]"
+          className="gem-btn gem-btn-sm ml-auto h-7 gap-1.5 px-2.5 text-xs"
         >
           <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
           <span>Nyaa</span>
@@ -207,7 +207,7 @@ export function AnimeCard({
           onClick={() => void handlePlayNextEpisode()}
           disabled={isLaunching}
           title={`Play Episode ${nextLocalEp} from local library`}
-          className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#34B37E]/35 bg-[#34B37E]/14 px-2.5 text-xs font-medium text-[#4CC38A] transition-[background-color,transform] duration-150 hover:bg-[#34B37E]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          className="gem-btn gem-btn-emerald gem-btn-sm h-7 w-full gap-1.5 px-2.5 text-xs"
         >
           <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
           <span>Play Ep {nextLocalEp}</span>
@@ -221,7 +221,7 @@ export function AnimeCard({
       <>
         <article
           onContextMenu={handleContextMenu}
-          className="group flex flex-col gap-3 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-3 transition-colors duration-150 hover:border-[#EDEDED]/[0.14] sm:flex-row sm:items-center sm:gap-4"
+          className="mineral-slab mineral-slab-interactive group flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4"
         >
         <button
           type="button"
@@ -241,7 +241,7 @@ export function AnimeCard({
               ? "Click for details · Middle-click to open on MyAnimeList"
               : `Open ${entry.title} details`
           }
-          className="relative h-16 w-11 shrink-0 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60"
+          className="relative h-16 w-11 shrink-0 overflow-hidden rounded border border-[#76C6D8]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
         >
           <ReliablePoster
             coverUrl={entry.coverUrl}
@@ -255,12 +255,12 @@ export function AnimeCard({
             <button
               type="button"
               onClick={() => setSelectedAnimeId(entry.id)}
-              className="truncate text-left text-sm font-medium text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+              className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
             >
               {entry.title}
             </button>
             <span
-              className={`rounded border px-2 py-0.5 text-xs font-normal ${STATUS_BADGE_CLASSES[entry.status]}`}
+              className={`mineral-clasp px-2 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASSES[entry.status]}`}
             >
               {ANIME_STATUS_LABELS[entry.status]}
             </span>
@@ -281,16 +281,16 @@ export function AnimeCard({
               localEpisodes={entry.localEpisodes}
               className="max-w-xs"
             />
-            <span className="shrink-0 font-mono text-xs tabular-nums text-[#EDEDED]">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-[#EDF4F7]">
               {progressText}
             </span>
             {seasonLabel && (
-              <span className="hidden text-xs text-[#85858B] md:inline">{seasonLabel}</span>
+              <span className="hidden text-xs text-[#758D9D] md:inline">{seasonLabel}</span>
             )}
             {airingInlineLabel && (
               <span
                 data-testid="airing-finale-chip"
-                className="hidden font-mono text-xs tabular-nums text-[#4CC38A] lg:inline"
+                className="hidden font-mono text-xs tabular-nums text-[#72E3AD] lg:inline"
               >
                 {airingInlineLabel}
               </span>
@@ -316,16 +316,16 @@ export function AnimeCard({
     <>
       <article
         onContextMenu={handleContextMenu}
-        className="group flex flex-col overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] transition-colors duration-150 hover:border-[#EDEDED]/[0.16]"
+        className="mineral-slab mineral-slab-interactive group flex flex-col overflow-hidden"
       >
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0F0F10]">
+      <div className="relative aspect-[2/3] w-full overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
         <ReliablePoster
           coverUrl={entry.coverUrl}
           title={entry.title}
           className="h-full w-full"
         />
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#19191B] to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#131E26] to-transparent" />
 
         <button
           type="button"
@@ -345,17 +345,17 @@ export function AnimeCard({
               ? "Click for details · Middle-click to open on MyAnimeList"
               : `Open ${entry.title} details`
           }
-          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5CC2D6]/70"
+          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#67D0E4]/75"
         />
 
         {showStatusBadge ? (
           <span
-            className={`pointer-events-none absolute top-2 left-2 z-20 rounded border px-2 py-0.5 text-xs font-normal ${STATUS_BADGE_CLASSES[entry.status]}`}
+            className={`mineral-clasp pointer-events-none absolute top-2 left-2 z-20 px-2 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASSES[entry.status]}`}
           >
             {ANIME_STATUS_LABELS[entry.status]}
           </span>
         ) : entry.localEpisodes.length > 0 ? (
-          <span className="pointer-events-none absolute top-2 left-2 z-20 inline-flex items-center gap-1 rounded border border-[#7289DA]/35 bg-[#141415]/90 px-2 py-0.5 font-mono text-xs tabular-nums text-[#94A7EB]">
+          <span className="mineral-clasp pointer-events-none absolute top-2 left-2 z-20 inline-flex items-center gap-1 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-xs tabular-nums text-[#A2B4F2]">
             <HardDrive strokeWidth={1.5} className="h-3.5 w-3.5" />
             {entry.localEpisodes.length}
           </span>
@@ -363,7 +363,7 @@ export function AnimeCard({
 
         {entry.score > 0 && (
           <span
-            className={`pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.14] bg-[#141415]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
+            className={`mineral-clasp pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
           >
             <ScoreIcon score={entry.score} className="h-4 w-4" />
             {formatScore(entry.score)}
@@ -375,7 +375,7 @@ export function AnimeCard({
         <button
           type="button"
           onClick={() => setSelectedAnimeId(entry.id)}
-          className="line-clamp-2 min-h-[2.5rem] text-left text-sm font-medium leading-snug text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+          className="font-display line-clamp-2 min-h-[2.5rem] text-left text-[15px] font-semibold leading-snug text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
         >
           {entry.title}
         </button>
@@ -386,19 +386,19 @@ export function AnimeCard({
             total={entry.episodesTotal}
             localEpisodes={entry.localEpisodes}
           />
-          <div className="flex items-center justify-between text-xs text-[#85858B]">
-            <span className="font-mono font-medium tabular-nums text-[#EDEDED]">
+          <div className="flex items-center justify-between text-xs text-[#758D9D]">
+            <span className="font-mono font-medium tabular-nums text-[#EDF4F7]">
               {progressText}
             </span>
-            {seasonLabel && <span className="truncate text-xs text-[#85858B]">{seasonLabel}</span>}
+            {seasonLabel && <span className="truncate text-xs text-[#758D9D]">{seasonLabel}</span>}
           </div>
           {(airingLine1 || airingLine2) && (
             <div
               data-testid="airing-finale-chip"
-              className="flex flex-col gap-0.5 font-mono text-[11px] leading-snug tabular-nums text-[#4CC38A]"
+              className="flex flex-col gap-0.5 font-mono text-[11px] leading-snug tabular-nums text-[#72E3AD]"
             >
               {airingLine1 && <span>{airingLine1}</span>}
-              {airingLine2 && <span className="text-[#4CC38A]/85">{airingLine2}</span>}
+              {airingLine2 && <span className="text-[#72E3AD]/85">{airingLine2}</span>}
             </div>
           )}
         </div>

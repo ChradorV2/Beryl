@@ -100,15 +100,15 @@ export function AnimeListPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Anime List</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">Anime List</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Manage entries across all status lists
           </p>
         </div>
 
-        <span className="font-mono text-xs tabular-nums text-[#85858B]">
+        <span className="font-mono text-xs tabular-nums text-[#758D9D]">
           Showing {visibleEntries.length} of {bucketCounts[activeBucket]}
         </span>
       </div>
@@ -116,7 +116,7 @@ export function AnimeListPage() {
       <div
         role="tablist"
         aria-label="Anime list status buckets"
-        className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+        className="mineral-well flex items-center gap-1 overflow-x-auto p-1"
       >
         {LIST_BUCKETS.map((bucket) => {
           const isSelected = activeBucket === bucket.id;
@@ -132,16 +132,16 @@ export function AnimeListPage() {
                   setPtwAiringFilter("all");
                 }
               }}
-              className={`inline-flex h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60 ${
+              className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
                 isSelected
-                  ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "text-[#A1A1A6] hover:bg-[#141415]/60 hover:text-[#EDEDED]"
+                  ? "gem-btn gem-btn-beryl gem-btn-sm"
+                  : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
               }`}
             >
               <span>{bucket.label}</span>
               <span
                 className={`font-mono text-xs tabular-nums ${
-                  isSelected ? "text-[#5CC2D6]" : "text-[#85858B]"
+                  isSelected ? "text-[#B6F3FF]" : "text-[#758D9D]"
                 }`}
               >
                 {bucketCounts[bucket.id]}
@@ -155,7 +155,7 @@ export function AnimeListPage() {
         <div className="relative flex w-full max-w-sm items-center">
           <Search
             strokeWidth={1.5}
-            className="pointer-events-none absolute left-3 h-4 w-4 text-[#85858B]"
+            className="pointer-events-none absolute left-3 z-10 h-4 w-4 text-[#758D9D]"
           />
           <input
             type="text"
@@ -163,14 +163,14 @@ export function AnimeListPage() {
             onChange={(e) => setLocalFilter(e.target.value)}
             placeholder="Filter list"
             aria-label="Filter anime in list"
-            className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] pl-9 pr-8 text-sm text-[#EDEDED] placeholder:text-[#85858B] transition-colors duration-150 focus:border-[#38A3B8]/70 focus:outline-none"
+            className="mineral-input h-9 w-full pl-9 pr-8 text-sm"
           />
           {localFilter && (
             <button
               type="button"
               onClick={() => setLocalFilter("")}
               aria-label="Clear list filter"
-              className="absolute right-2 rounded p-1 text-[#85858B] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+              className="absolute right-2 rounded p-1 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
             >
               <X strokeWidth={1.5} className="h-4 w-4" />
             </button>
@@ -178,13 +178,13 @@ export function AnimeListPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-[#85858B]">
+          <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
               aria-label="Sort anime list"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as AnimeSortKey)}
-              className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-xs font-medium"
             >
               <option value="title">Title</option>
               <option value="score">Score</option>
@@ -223,15 +223,13 @@ export function AnimeListPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPtwAiringFilter(opt.id)}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors duration-150 ${
-                  active
-                    ? "border-[#38A3B8]/40 bg-[#38A3B8]/16 text-[#5CC2D6]"
-                    : "border-[#EDEDED]/[0.08] bg-[#19191B] text-[#A1A1A6] hover:border-[#EDEDED]/[0.16] hover:text-[#EDEDED]"
+                className={`gem-btn gem-btn-sm h-8 gap-2 px-3 text-xs ${
+                  active ? "gem-btn-beryl" : ""
                 }`}
               >
                 {opt.id !== "all" && (
                   <span
-                    className={`h-2 w-2 rounded-full ${AIRING_SECTION_DOT_CLASSES[opt.id]}`}
+                    className={`h-1.5 w-1.5 rotate-45 ${AIRING_SECTION_DOT_CLASSES[opt.id]}`}
                   />
                 )}
                 <span>{opt.label}</span>
@@ -245,11 +243,11 @@ export function AnimeListPage() {
       )}
 
       {visibleEntries.length === 0 ? (
-        <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-          <h2 className="text-base font-medium text-[#EDEDED]">
+        <div className="mineral-panel flex flex-col items-start p-8">
+          <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
             {hasActiveFilter ? "No matching anime found" : "This list is empty"}
           </h2>
-          <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+          <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
             {hasActiveFilter
               ? "Clear your filter or switch to another status bucket"
               : "Add shows from Discover, or sync your account in Settings"}
@@ -261,7 +259,7 @@ export function AnimeListPage() {
                 setLocalFilter("");
                 if (globalSearch) setGlobalSearch("");
               }}
-              className="mt-4 h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+              className="gem-btn mt-4 h-9 px-4 text-xs"
             >
               Clear filters
             </button>
@@ -269,14 +267,14 @@ export function AnimeListPage() {
         </div>
       ) : activeBucket === "planToWatch" ? (
         visiblePlanToWatchSections.length === 0 ? (
-          <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-            <h2 className="text-base font-medium text-[#EDEDED]">
+          <div className="mineral-panel flex flex-col items-start p-8">
+            <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
               No Plan to Watch shows in this airing status
             </h2>
             <button
               type="button"
               onClick={() => setPtwAiringFilter("all")}
-              className="mt-4 h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] hover:bg-[#2B2B2E]"
+              className="gem-btn mt-4 h-9 px-4 text-xs"
             >
               Show all Plan to Watch
             </button>
@@ -290,12 +288,12 @@ export function AnimeListPage() {
               data-testid={`ptw-section-${section.id}`}
               className="flex flex-col gap-4"
             >
-              <div className="flex items-center gap-2 border-b border-[#EDEDED]/[0.08] pb-2">
+              <div className="flex items-center gap-2 border-b border-[#76C6D8]/[0.12] pb-2">
                 <span
-                  className={`h-2 w-2 rounded-full ${AIRING_SECTION_DOT_CLASSES[section.id]}`}
+                  className={`h-2 w-2 rotate-45 ${AIRING_SECTION_DOT_CLASSES[section.id]}`}
                 />
-                <h2 className="text-sm font-medium text-[#EDEDED]">{section.label}</h2>
-                <span className="font-mono text-xs tabular-nums text-[#85858B]">
+                <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">{section.label}</h2>
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                   {section.entries.length}
                 </span>
               </div>

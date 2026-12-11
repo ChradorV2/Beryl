@@ -23,7 +23,7 @@ const ANIME_STATUS_SEGMENTS: AnimeStatusSegment[] = [
   { key: "completed", label: "Completed", barClass: "bg-[#7289DA]", dotClass: "bg-[#7289DA]" },
   { key: "onHold", label: "On Hold", barClass: "bg-[#D9A14A]", dotClass: "bg-[#D9A14A]" },
   { key: "dropped", label: "Dropped", barClass: "bg-[#E5484D]", dotClass: "bg-[#E5484D]" },
-  { key: "planToWatch", label: "Plan to Watch", barClass: "bg-[#3A3A40]", dotClass: "bg-[#85858B]" },
+  { key: "planToWatch", label: "Plan to Watch", barClass: "bg-[#2C4250]", dotClass: "bg-[#758D9D]" },
 ];
 
 const MANGA_STATUS_SEGMENTS: MangaStatusSegment[] = [
@@ -31,7 +31,7 @@ const MANGA_STATUS_SEGMENTS: MangaStatusSegment[] = [
   { key: "completed", label: "Completed", barClass: "bg-[#7289DA]", dotClass: "bg-[#7289DA]" },
   { key: "onHold", label: "On Hold", barClass: "bg-[#D9A14A]", dotClass: "bg-[#D9A14A]" },
   { key: "dropped", label: "Dropped", barClass: "bg-[#E5484D]", dotClass: "bg-[#E5484D]" },
-  { key: "planToRead", label: "Plan to Read", barClass: "bg-[#3A3A40]", dotClass: "bg-[#85858B]" },
+  { key: "planToRead", label: "Plan to Read", barClass: "bg-[#2C4250]", dotClass: "bg-[#758D9D]" },
 ];
 
 const EMPTY_ANIME_STATS: LibraryStats = {
@@ -139,10 +139,10 @@ export function StatisticsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Statistics</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">Statistics</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Anime and manga metrics, score distributions, and top genres
           </p>
         </div>
@@ -151,23 +151,23 @@ export function StatisticsPage() {
           type="button"
           onClick={() => void loadStats()}
           disabled={isLoading}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:opacity-50"
+          className="gem-btn h-9 gap-2 px-3.5 text-xs"
         >
           <RefreshCw
             strokeWidth={1.5}
-            className={`h-4 w-4 text-[#A1A1A6] ${isLoading ? "animate-spin" : ""}`}
+            className={`h-4 w-4 text-[#9BB0BE] ${isLoading ? "animate-spin" : ""}`}
           />
           <span>Refresh</span>
         </button>
       </div>
 
       {error ? (
-        <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+        <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
           <span>Failed to load statistics: {error}</span>
           <button
             type="button"
             onClick={() => void loadStats()}
-            className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+            className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
           >
             Retry
           </button>
@@ -177,7 +177,7 @@ export function StatisticsPage() {
           {Array.from({ length: 4 }, (_, idx) => (
             <div
               key={idx}
-              className="h-28 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+              className="mineral-slab h-28"
             />
           ))}
         </div>
@@ -185,60 +185,60 @@ export function StatisticsPage() {
         <>
           {/* --- ANIME STATISTICS --- */}
           <section aria-label="Anime statistics" className="flex flex-col gap-5">
-            <div className="flex items-baseline justify-between border-b border-[#EDEDED]/[0.06] pb-2">
-              <h2 className="text-base font-medium text-[#EDEDED]">Anime</h2>
-              <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <div className="flex items-baseline justify-between border-b border-[#76C6D8]/[0.1] pb-2">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">Anime</h2>
+              <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                 {stats.totalAnime} titles
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                <div className="text-xs text-[#85858B]">Total Anime</div>
-                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDEDED]">
+              <div className="mineral-slab flex flex-col justify-between p-5">
+                <div className="text-xs text-[#758D9D]">Total Anime</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDF4F7]">
                   {stats.totalAnime}
                 </div>
-                <p className="mt-2 text-xs text-[#85858B]">Entries in active list</p>
+                <p className="mt-2 text-xs text-[#758D9D]">Entries in active list</p>
               </div>
 
-              <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                <div className="text-xs text-[#85858B]">Episodes Watched</div>
-                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDEDED]">
+              <div className="mineral-slab flex flex-col justify-between p-5">
+                <div className="text-xs text-[#758D9D]">Episodes Watched</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDF4F7]">
                   {stats.totalEpisodesWatched}
                 </div>
-                <p className="mt-2 text-xs text-[#85858B]">Completed episode count</p>
+                <p className="mt-2 text-xs text-[#758D9D]">Completed episode count</p>
               </div>
 
-              <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                <div className="text-xs text-[#85858B]">Days Watched</div>
-                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDEDED]">
+              <div className="mineral-slab flex flex-col justify-between p-5">
+                <div className="text-xs text-[#758D9D]">Days Watched</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDF4F7]">
                   {stats.estimatedDaysWatched.toFixed(1)}d
                 </div>
-                <p className="mt-2 font-mono text-xs tabular-nums text-[#85858B]">
+                <p className="mt-2 font-mono text-xs tabular-nums text-[#758D9D]">
                   {hoursWatched.toFixed(1)} hrs (24m/ep)
                 </p>
               </div>
 
-              <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                <div className="text-xs text-[#85858B]">Mean Score</div>
-                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#5CC2D6]">
+              <div className="mineral-slab flex flex-col justify-between p-5">
+                <div className="text-xs text-[#758D9D]">Mean Score</div>
+                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#67D0E4]">
                   {stats.scoredCount > 0 ? stats.meanScore.toFixed(2) : "—"}
                 </div>
-                <p className="mt-2 font-mono text-xs tabular-nums text-[#85858B]">
+                <p className="mt-2 font-mono text-xs tabular-nums text-[#758D9D]">
                   {stats.scoredCount} {stats.scoredCount === 1 ? "show" : "shows"} scored
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6">
+            <div className="mineral-panel p-6">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium text-[#EDEDED]">Status Distribution</h3>
-                <span className="font-mono text-xs tabular-nums text-[#85858B]">
+                <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Status Distribution</h3>
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                   {stats.totalAnime} total
                 </span>
               </div>
 
-              <div className="mt-4 flex h-3 w-full overflow-hidden rounded bg-[#232325]">
+              <div className="mineral-well mt-4 flex h-3 w-full overflow-hidden rounded-xs">
                 {stats.totalAnime > 0 &&
                   ANIME_STATUS_SEGMENTS.map((segment) => {
                     const count = stats.statusCounts[segment.key];
@@ -263,17 +263,17 @@ export function StatisticsPage() {
                   return (
                     <div
                       key={segment.key}
-                      className="flex items-center justify-between rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-3 py-2"
+                      className="mineral-well flex items-center justify-between px-3 py-2"
                     >
                       <div className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${segment.dotClass}`} />
-                        <span className="text-xs text-[#A1A1A6]">{segment.label}</span>
+                        <span className={`h-2 w-2 rotate-45 ${segment.dotClass}`} />
+                        <span className="text-xs text-[#9BB0BE]">{segment.label}</span>
                       </div>
                       <div className="flex items-baseline gap-2 text-right font-mono">
-                        <span className="text-xs font-medium tabular-nums text-[#EDEDED]">
+                        <span className="text-xs font-medium tabular-nums text-[#EDF4F7]">
                           {count}
                         </span>
-                        <span className="text-xs tabular-nums text-[#85858B]">{pct}%</span>
+                        <span className="text-xs tabular-nums text-[#758D9D]">{pct}%</span>
                       </div>
                     </div>
                   );
@@ -282,10 +282,10 @@ export function StatisticsPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6 lg:col-span-8">
+              <div className="mineral-panel p-6 lg:col-span-8">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium text-[#EDEDED]">Score Distribution</h3>
-                  <span className="font-mono text-xs text-[#85858B]">1–10 scale</span>
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Score Distribution</h3>
+                  <span className="font-mono text-xs text-[#758D9D]">1–10 scale</span>
                 </div>
 
                 <div className="relative mt-6 h-64">
@@ -293,10 +293,10 @@ export function StatisticsPage() {
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
                   >
-                    <div className="border-t border-[#EDEDED]/[0.06]" />
-                    <div className="border-t border-[#EDEDED]/[0.06]" />
-                    <div className="border-t border-[#EDEDED]/[0.06]" />
-                    <div className="border-t border-[#EDEDED]/[0.08]" />
+                    <div className="border-t border-[#76C6D8]/[0.08]" />
+                    <div className="border-t border-[#76C6D8]/[0.08]" />
+                    <div className="border-t border-[#76C6D8]/[0.08]" />
+                    <div className="border-t border-[#76C6D8]/[0.14]" />
                   </div>
 
                   <div className="relative grid h-full grid-cols-10 items-end gap-2 pb-6">
@@ -317,9 +317,9 @@ export function StatisticsPage() {
                             className={`font-mono text-xs tabular-nums transition-opacity duration-150 ${
                               bucket.count > 0
                                 ? isPeak
-                                  ? "text-[#5CC2D6]"
-                                  : "text-[#85858B] group-hover:text-[#EDEDED]"
-                                : "opacity-0 group-hover:opacity-60 text-[#85858B]"
+                                  ? "text-[#67D0E4]"
+                                  : "text-[#758D9D] group-hover:text-[#EDF4F7]"
+                                : "opacity-0 group-hover:opacity-60 text-[#758D9D]"
                             }`}
                           >
                             {bucket.count}
@@ -327,12 +327,12 @@ export function StatisticsPage() {
                           <div className="flex w-full flex-1 items-end justify-center">
                             <div
                               style={{ height: `${heightPct}%` }}
-                              className={`w-full max-w-[36px] rounded-t transition-colors duration-150 ${
+                              className={`w-full max-w-[36px] rounded-t-xs transition-colors duration-150 ${
                                 bucket.count > 0
                                   ? isPeak
-                                    ? "bg-[#38A3B8] group-hover:bg-[#5CC2D6]"
-                                    : "bg-[#2C2C31] group-hover:bg-[#3A3A42]"
-                                  : "min-h-[2px] bg-[#232325]"
+                                    ? "bg-gradient-to-t from-[#26788A] to-[#5CC2D6] group-hover:to-[#8CE6F7]"
+                                    : "bg-[#21333F] group-hover:bg-[#2F4A5B]"
+                                  : "min-h-[2px] bg-[#192832]"
                               }`}
                             />
                           </div>
@@ -345,7 +345,7 @@ export function StatisticsPage() {
                     {animeScores.map((bucket) => (
                       <span
                         key={bucket.score}
-                        className="font-mono text-xs tabular-nums text-[#85858B]"
+                        className="font-mono text-xs tabular-nums text-[#758D9D]"
                       >
                         {bucket.score}
                       </span>
@@ -354,16 +354,16 @@ export function StatisticsPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6 lg:col-span-4">
+              <div className="mineral-panel p-6 lg:col-span-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium text-[#EDEDED]">Top Genres</h3>
-                  <span className="font-mono text-xs text-[#85858B]">
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Top Genres</h3>
+                  <span className="font-mono text-xs text-[#758D9D]">
                     {stats.topGenres.length}
                   </span>
                 </div>
 
                 {stats.topGenres.length === 0 ? (
-                  <div className="flex h-64 items-center justify-center text-sm text-[#85858B]">
+                  <div className="flex h-64 items-center justify-center text-sm text-[#758D9D]">
                     No genre metadata yet
                   </div>
                 ) : (
@@ -373,15 +373,15 @@ export function StatisticsPage() {
                       return (
                         <div key={item.genre} className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-[#EDEDED]">{item.genre}</span>
-                            <span className="font-mono tabular-nums text-[#85858B]">
+                            <span className="text-[#EDF4F7]">{item.genre}</span>
+                            <span className="font-mono tabular-nums text-[#758D9D]">
                               {item.count}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded bg-[#232325]">
+                          <div className="mineral-well h-1.5 w-full overflow-hidden rounded-xs">
                             <div
                               style={{ width: `${widthPct}%` }}
-                              className="h-full rounded bg-[#7289DA]"
+                              className="h-full bg-gradient-to-r from-[#5D75CE] to-[#8EA4F0]"
                             />
                           </div>
                         </div>
@@ -396,61 +396,61 @@ export function StatisticsPage() {
           {/* --- MANGA STATISTICS --- */}
           {mangaStats && (
             <section aria-label="Manga statistics" className="flex flex-col gap-5">
-              <div className="flex items-baseline justify-between border-b border-[#EDEDED]/[0.06] pb-2">
-                <h2 className="text-base font-medium text-[#EDEDED]">Manga</h2>
-                <span className="font-mono text-xs tabular-nums text-[#85858B]">
+              <div className="flex items-baseline justify-between border-b border-[#76C6D8]/[0.1] pb-2">
+                <h2 className="font-display text-base font-semibold text-[#EDF4F7]">Manga</h2>
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                   {mangaStats.totalManga} titles
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                  <div className="text-xs text-[#85858B]">Total Manga</div>
-                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDEDED]">
+                <div className="mineral-slab flex flex-col justify-between p-5">
+                  <div className="text-xs text-[#758D9D]">Total Manga</div>
+                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDF4F7]">
                     {mangaStats.totalManga}
                   </div>
-                  <p className="mt-2 text-xs text-[#85858B]">Entries in manga list</p>
+                  <p className="mt-2 text-xs text-[#758D9D]">Entries in manga list</p>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                  <div className="text-xs text-[#85858B]">Chapters Read</div>
-                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDEDED]">
+                <div className="mineral-slab flex flex-col justify-between p-5">
+                  <div className="text-xs text-[#758D9D]">Chapters Read</div>
+                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#EDF4F7]">
                     {mangaStats.totalChaptersRead}
                   </div>
-                  <p className="mt-2 text-xs text-[#85858B]">Total chapters completed</p>
+                  <p className="mt-2 text-xs text-[#758D9D]">Total chapters completed</p>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                  <div className="text-xs text-[#85858B]">Volumes Read</div>
-                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#94A7EB]">
+                <div className="mineral-slab flex flex-col justify-between p-5">
+                  <div className="text-xs text-[#758D9D]">Volumes Read</div>
+                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#A2B4F2]">
                     {mangaStats.totalVolumesRead}
                   </div>
-                  <p className="mt-2 text-xs text-[#85858B]">Total volumes completed</p>
+                  <p className="mt-2 text-xs text-[#758D9D]">Total volumes completed</p>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-                  <div className="text-xs text-[#85858B]">Manga Mean Score</div>
-                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#5CC2D6]">
+                <div className="mineral-slab flex flex-col justify-between p-5">
+                  <div className="text-xs text-[#758D9D]">Manga Mean Score</div>
+                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#67D0E4]">
                     {mangaStats.scoredCount > 0 ? mangaStats.meanScore.toFixed(2) : "—"}
                   </div>
-                  <p className="mt-2 font-mono text-xs tabular-nums text-[#85858B]">
+                  <p className="mt-2 font-mono text-xs tabular-nums text-[#758D9D]">
                     {mangaStats.scoredCount} {mangaStats.scoredCount === 1 ? "title" : "titles"}{" "}
                     scored
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6">
+              <div className="mineral-panel p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium text-[#EDEDED]">
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
                     Manga Status Distribution
                   </h3>
-                  <span className="font-mono text-xs tabular-nums text-[#85858B]">
+                  <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                     {mangaStats.totalManga} total
                   </span>
                 </div>
 
-                <div className="mt-4 flex h-3 w-full overflow-hidden rounded bg-[#232325]">
+                <div className="mineral-well mt-4 flex h-3 w-full overflow-hidden rounded-xs">
                   {mangaStats.totalManga > 0 &&
                     MANGA_STATUS_SEGMENTS.map((segment) => {
                       const count = mangaStats.statusCounts[segment.key];
@@ -477,17 +477,17 @@ export function StatisticsPage() {
                     return (
                       <div
                         key={segment.key}
-                        className="flex items-center justify-between rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-3 py-2"
+                        className="mineral-well flex items-center justify-between px-3 py-2"
                       >
                         <div className="flex items-center gap-2">
-                          <span className={`h-2 w-2 rounded-full ${segment.dotClass}`} />
-                          <span className="text-xs text-[#A1A1A6]">{segment.label}</span>
+                          <span className={`h-2 w-2 rotate-45 ${segment.dotClass}`} />
+                          <span className="text-xs text-[#9BB0BE]">{segment.label}</span>
                         </div>
                         <div className="flex items-baseline gap-2 text-right font-mono">
-                          <span className="text-xs font-medium tabular-nums text-[#EDEDED]">
+                          <span className="text-xs font-medium tabular-nums text-[#EDF4F7]">
                             {count}
                           </span>
-                          <span className="text-xs tabular-nums text-[#85858B]">{pct}%</span>
+                          <span className="text-xs tabular-nums text-[#758D9D]">{pct}%</span>
                         </div>
                       </div>
                     );
@@ -496,12 +496,12 @@ export function StatisticsPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6 lg:col-span-8">
+                <div className="mineral-panel p-6 lg:col-span-8">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-[#EDEDED]">
+                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
                       Manga Score Distribution
                     </h3>
-                    <span className="font-mono text-xs text-[#85858B]">1–10 scale</span>
+                    <span className="font-mono text-xs text-[#758D9D]">1–10 scale</span>
                   </div>
 
                   <div className="relative mt-6 h-56">
@@ -509,10 +509,10 @@ export function StatisticsPage() {
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
                     >
-                      <div className="border-t border-[#EDEDED]/[0.06]" />
-                      <div className="border-t border-[#EDEDED]/[0.06]" />
-                      <div className="border-t border-[#EDEDED]/[0.06]" />
-                      <div className="border-t border-[#EDEDED]/[0.08]" />
+                      <div className="border-t border-[#76C6D8]/[0.08]" />
+                      <div className="border-t border-[#76C6D8]/[0.08]" />
+                      <div className="border-t border-[#76C6D8]/[0.08]" />
+                      <div className="border-t border-[#76C6D8]/[0.14]" />
                     </div>
 
                     <div className="relative grid h-full grid-cols-10 items-end gap-2 pb-6">
@@ -533,9 +533,9 @@ export function StatisticsPage() {
                               className={`font-mono text-xs tabular-nums transition-opacity duration-150 ${
                                 bucket.count > 0
                                   ? isPeak
-                                    ? "text-[#94A7EB]"
-                                    : "text-[#85858B] group-hover:text-[#EDEDED]"
-                                  : "opacity-0 group-hover:opacity-60 text-[#85858B]"
+                                    ? "text-[#A2B4F2]"
+                                    : "text-[#758D9D] group-hover:text-[#EDF4F7]"
+                                  : "opacity-0 group-hover:opacity-60 text-[#758D9D]"
                               }`}
                             >
                               {bucket.count}
@@ -543,12 +543,12 @@ export function StatisticsPage() {
                             <div className="flex w-full flex-1 items-end justify-center">
                               <div
                                 style={{ height: `${heightPct}%` }}
-                                className={`w-full max-w-[36px] rounded-t transition-colors duration-150 ${
+                                className={`w-full max-w-[36px] rounded-t-xs transition-colors duration-150 ${
                                   bucket.count > 0
                                     ? isPeak
-                                      ? "bg-[#7289DA] group-hover:bg-[#94A7EB]"
-                                      : "bg-[#2C2C31] group-hover:bg-[#3A3A42]"
-                                    : "min-h-[2px] bg-[#232325]"
+                                      ? "bg-gradient-to-t from-[#536BC2] to-[#94A7EB] group-hover:to-[#B8C7FA]"
+                                      : "bg-[#21333F] group-hover:bg-[#2F4A5B]"
+                                    : "min-h-[2px] bg-[#192832]"
                                 }`}
                               />
                             </div>
@@ -561,7 +561,7 @@ export function StatisticsPage() {
                       {mangaScores.map((bucket) => (
                         <span
                           key={bucket.score}
-                          className="font-mono text-xs tabular-nums text-[#85858B]"
+                          className="font-mono text-xs tabular-nums text-[#758D9D]"
                         >
                           {bucket.score}
                         </span>
@@ -570,16 +570,16 @@ export function StatisticsPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-6 lg:col-span-4">
+                <div className="mineral-panel p-6 lg:col-span-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-[#EDEDED]">Top Manga Genres</h3>
-                    <span className="font-mono text-xs text-[#85858B]">
+                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Top Manga Genres</h3>
+                    <span className="font-mono text-xs text-[#758D9D]">
                       {mangaStats.topGenres.length}
                     </span>
                   </div>
 
                   {mangaStats.topGenres.length === 0 ? (
-                    <div className="flex h-56 items-center justify-center text-sm text-[#85858B]">
+                    <div className="flex h-56 items-center justify-center text-sm text-[#758D9D]">
                       No manga genre metadata yet
                     </div>
                   ) : (
@@ -589,15 +589,15 @@ export function StatisticsPage() {
                         return (
                           <div key={item.genre} className="space-y-1.5">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="text-[#EDEDED]">{item.genre}</span>
-                              <span className="font-mono tabular-nums text-[#85858B]">
+                              <span className="text-[#EDF4F7]">{item.genre}</span>
+                              <span className="font-mono tabular-nums text-[#758D9D]">
                                 {item.count}
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded bg-[#232325]">
+                            <div className="mineral-well h-1.5 w-full overflow-hidden rounded-xs">
                               <div
                                 style={{ width: `${widthPct}%` }}
-                                className="h-full rounded bg-[#38A3B8]"
+                                className="h-full bg-gradient-to-r from-[#2D889C] to-[#5CC2D6]"
                               />
                             </div>
                           </div>

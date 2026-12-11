@@ -28,14 +28,14 @@ export function RelatedEntriesSection({
   return (
     <section
       aria-label="Related Entries"
-      className="space-y-3 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-5"
+      className="mineral-panel space-y-3 p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <GitBranch strokeWidth={1.5} className="h-4 w-4 text-[#5CC2D6]" />
-          <h3 className="text-sm font-medium text-[#EDEDED]">Related Entries</h3>
+          <GitBranch strokeWidth={1.5} className="h-4 w-4 text-[#67D0E4]" />
+          <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Related Entries</h3>
           {!isLoading && items.length > 0 && (
-            <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <span className="font-mono text-xs tabular-nums text-[#758D9D]">
               {items.length}
             </span>
           )}
@@ -47,18 +47,18 @@ export function RelatedEntriesSection({
           {Array.from({ length: 4 }, (_, idx) => (
             <div
               key={idx}
-              className="flex items-center gap-3 rounded-lg border border-[#EDEDED]/[0.06] bg-[#19191B] p-2.5"
+              className="mineral-well flex items-center gap-3 p-2.5"
             >
-              <div className="h-20 w-14 shrink-0 rounded bg-[#232325]" />
+              <div className="h-20 w-14 shrink-0 rounded bg-[#1B2933]" />
               <div className="flex-1 space-y-2">
-                <div className="h-3 w-24 rounded bg-[#232325]" />
-                <div className="h-3.5 w-3/4 rounded bg-[#232325]" />
+                <div className="h-3 w-24 rounded bg-[#1B2933]" />
+                <div className="h-3.5 w-3/4 rounded bg-[#1B2933]" />
               </div>
             </div>
           ))}
         </div>
       ) : items.length === 0 ? (
-        <p className="text-xs text-[#85858B]">No related entries listed on MyAnimeList.</p>
+        <p className="text-xs text-[#758D9D]">No related entries listed on MyAnimeList.</p>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -73,9 +73,9 @@ export function RelatedEntriesSection({
                   key={`${rel.relation}-${rel.mediaType}-${rel.malId}`}
                   type="button"
                   onClick={() => onSelect(rel)}
-                  className="group flex items-start gap-3 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] p-2.5 text-left transition-colors duration-150 hover:border-[#38A3B8]/50 hover:bg-[#202023]"
+                  className="mineral-slab mineral-slab-interactive group flex items-start gap-3 p-2.5 text-left"
                 >
-                  <div className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+                  <div className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014]">
                     <ReliablePoster
                       coverUrl={rel.coverUrl ?? null}
                       title={rel.title}
@@ -84,17 +84,17 @@ export function RelatedEntriesSection({
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded border border-[#38A3B8]/30 bg-[#38A3B8]/12 px-1.5 py-0.5 text-[11px] font-medium text-[#5CC2D6]">
+                      <span className="mineral-clasp border border-[#38A3B8]/40 bg-[#143641] px-1.5 py-0.5 text-[11px] font-medium text-[#8CE6F7]">
                         {rel.relation}
                       </span>
-                      <span className="text-[11px] text-[#85858B]">({formatLabel})</span>
+                      <span className="text-[11px] text-[#758D9D]">({formatLabel})</span>
                       {isTracked && (
-                        <span className="rounded border border-[#7289DA]/30 bg-[#7289DA]/14 px-1.5 py-0.5 text-[10px] text-[#94A7EB]">
+                        <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[10px] text-[#B7C7FA]">
                           In List
                         </span>
                       )}
                     </div>
-                    <p className="line-clamp-2 text-xs font-medium leading-snug text-[#EDEDED] transition-colors duration-150 group-hover:text-[#5CC2D6]">
+                    <p className="font-display line-clamp-2 text-xs font-semibold leading-snug text-[#EDF4F7] transition-colors duration-150 group-hover:text-[#67D0E4]">
                       {rel.title}
                     </p>
                   </div>
@@ -108,7 +108,7 @@ export function RelatedEntriesSection({
               <button
                 type="button"
                 onClick={() => setShowAll((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:text-[#7CD3E3]"
+                className="gem-btn gem-btn-sm h-7 gap-1 px-2.5 text-xs text-[#8CE6F7]"
               >
                 {showAll ? (
                   <>

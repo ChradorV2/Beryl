@@ -163,7 +163,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.0.2");
+  const [appVersion, setAppVersion] = useState("1.1.0");
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -598,8 +598,7 @@ export function SettingsPage() {
     }
   };
 
-  const inputClass =
-    "h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] transition-colors duration-150 focus:border-[#38A3B8]/70 focus:outline-none";
+  const inputClass = "mineral-input h-9 px-3 text-sm";
 
   const renderServicesSection = () => {
     const currentTabAuth = authStatus?.[serviceTab];
@@ -607,18 +606,18 @@ export function SettingsPage() {
 
     return (
       <div className="space-y-6">
-        <div className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+        <div className="mineral-panel space-y-4 p-5">
           <div>
-            <h2 className="text-sm font-medium text-[#EDEDED]">
+            <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
               Active Metadata &amp; Sync Provider
             </h2>
-            <p className="mt-1 text-xs text-[#85858B]">
+            <p className="mt-1 text-xs text-[#758D9D]">
               Choose which service stores your anime list, history, and catalog searches
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 sm:items-center">
-            <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+            <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
               <span>Active service and metadata provider</span>
               <select
                 aria-label="Active service and metadata provider"
@@ -627,7 +626,7 @@ export function SettingsPage() {
                 onChange={(e) =>
                   void handleActiveServiceChange(e.target.value as ServiceKind)
                 }
-                className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#EDEDED] transition-colors duration-150 focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 px-3 text-sm"
               >
                 {SERVICE_OPTIONS.map((service) => {
                   const comingSoon = service === "aniList" || service === "kitsu";
@@ -642,7 +641,7 @@ export function SettingsPage() {
               </select>
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2.5 pt-4 text-sm text-[#EDEDED] sm:pt-5">
+            <label className="flex cursor-pointer items-center gap-2.5 pt-4 text-sm text-[#EDF4F7] sm:pt-5">
               <input
                 type="checkbox"
                 checked={draft.autoSyncOnStartup}
@@ -650,18 +649,18 @@ export function SettingsPage() {
                   const next = { ...draft, autoSyncOnStartup: e.target.checked };
                   void persistSettings(next);
                 }}
-                className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+                className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
               />
               <span>Synchronize automatically at startup</span>
             </label>
           </div>
         </div>
 
-        <div className="space-y-5 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+        <div className="mineral-panel space-y-5 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-medium text-[#EDEDED]">Account Credentials</h2>
-              <p className="mt-1 text-xs text-[#85858B]">
+              <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">Account Credentials</h2>
+              <p className="mt-1 text-xs text-[#758D9D]">
                 Configure authentication for MyAnimeList, AniList, or Kitsu
               </p>
             </div>
@@ -669,7 +668,7 @@ export function SettingsPage() {
             <div
               role="tablist"
               aria-label="Service accounts"
-              className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-1"
+              className="mineral-well flex flex-wrap items-center gap-1 p-1"
             >
               {REMOTE_SERVICE_TABS.map((tab) => {
                 const comingSoon = tab === "aniList" || tab === "kitsu";
@@ -686,26 +685,26 @@ export function SettingsPage() {
                     onClick={() => {
                       if (!comingSoon) setServiceTab(tab);
                     }}
-                    className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                    className={`h-8 gap-2 px-3 text-xs transition-colors duration-150 ${
                       comingSoon
-                        ? "cursor-not-allowed text-[#85858B]/60 opacity-60"
+                        ? "inline-flex cursor-not-allowed items-center rounded font-display font-medium text-[#758D9D]/60 opacity-60"
                         : selected
-                          ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                          : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                          ? "gem-btn gem-btn-beryl gem-btn-sm"
+                          : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                     }`}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`h-1.5 w-1.5 rotate-45 ${
                         comingSoon
-                          ? "bg-[#85858B]/30"
+                          ? "bg-[#758D9D]/30"
                           : tabAuthed
                             ? "bg-[#4CC38A]"
-                            : "bg-[#85858B]/50"
+                            : "bg-[#758D9D]/55"
                       }`}
                     />
                     <span>{SERVICE_LABELS[tab]}</span>
                     {comingSoon && (
-                      <span className="font-mono text-[10px] text-[#85858B]">
+                      <span className="font-mono text-[10px] text-[#758D9D]">
                         Coming soon
                       </span>
                     )}
@@ -715,10 +714,10 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-4 py-2.5">
+          <div className="mineral-well flex items-center justify-between px-4 py-2.5">
             <div className="flex items-center gap-2 text-xs">
               {isConnected ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#4CC38A]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#72E3AD]">
                   <CheckCircle2 strokeWidth={1.5} className="h-4 w-4" />
                   <span>
                     Connected
@@ -726,7 +725,7 @@ export function SettingsPage() {
                   </span>
                 </span>
               ) : (
-                <span className="text-[#85858B]">Not connected</span>
+                <span className="text-[#758D9D]">Not connected</span>
               )}
             </div>
 
@@ -735,7 +734,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={authBusyService !== null}
                 onClick={() => void handleLogout(serviceTab)}
-                className="inline-flex h-7 items-center gap-1.5 rounded border border-[#E5484D]/35 bg-[#E5484D]/12 px-2.5 text-xs font-medium text-[#E5484D] transition-colors duration-150 hover:bg-[#E5484D]/20 disabled:opacity-50"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-7 gap-1.5 px-2.5 text-xs"
               >
                 <LogOut strokeWidth={1.5} className="h-3.5 w-3.5" />
                 <span>Disconnect</span>
@@ -745,10 +744,10 @@ export function SettingsPage() {
 
           {serviceTab === "myAnimeList" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-4 py-3">
+              <div className="mineral-well flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <div className="text-xs text-[#85858B]">Username</div>
-                  <div className="mt-0.5 text-sm font-medium text-[#EDEDED]">
+                  <div className="text-xs text-[#758D9D]">Username</div>
+                  <div className="mt-0.5 text-sm font-medium text-[#EDF4F7]">
                     {currentTabAuth?.username ?? "Not signed in"}
                   </div>
                 </div>
@@ -757,7 +756,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={authBusyService !== null}
                   onClick={() => void handleStartMalAuth()}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:opacity-50"
+                  className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                 >
                   <KeyRound strokeWidth={1.5} className="h-4 w-4" />
                   <span>
@@ -770,7 +769,7 @@ export function SettingsPage() {
                 </button>
               </div>
 
-              <p className="text-xs text-[#85858B]">
+              <p className="text-xs text-[#758D9D]">
                 Authorization opens MyAnimeList in your browser via OAuth 2.0. Beryl never sees or
                 stores your password.
               </p>
@@ -779,10 +778,10 @@ export function SettingsPage() {
 
           {serviceTab === "aniList" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-4 py-3">
+              <div className="mineral-well flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <div className="text-xs text-[#85858B]">Username</div>
-                  <div className="mt-0.5 text-sm font-medium text-[#EDEDED]">
+                  <div className="text-xs text-[#758D9D]">Username</div>
+                  <div className="mt-0.5 text-sm font-medium text-[#EDF4F7]">
                     {currentTabAuth?.username ?? "Not signed in"}
                   </div>
                 </div>
@@ -791,7 +790,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={authBusyService !== null}
                   onClick={() => void handleOpenAniListAuth()}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:opacity-50"
+                  className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                 >
                   <ExternalLink strokeWidth={1.5} className="h-4 w-4" />
                   <span>{isConnected ? "Re-authorize..." : "Authorize..."}</span>
@@ -799,13 +798,13 @@ export function SettingsPage() {
               </div>
 
               {anilistAuthUrl && (
-                <p className="break-all rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-3 py-2 font-mono text-xs text-[#85858B]">
+                <p className="mineral-well break-all px-3 py-2 font-mono text-xs text-[#758D9D]">
                   Auth URL: {anilistAuthUrl}
                 </p>
               )}
 
-              <div className="space-y-3 border-t border-[#EDEDED]/[0.06] pt-4">
-                <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+              <div className="space-y-3 border-t border-[#76C6D8]/[0.1] pt-4">
+                <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
                   <span>Access Token / PIN</span>
                   <input
                     type="password"
@@ -819,7 +818,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={!anilistToken.trim() || authBusyService !== null}
                   onClick={() => void handleSaveAniListToken()}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-4 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                 >
                   <Save strokeWidth={1.5} className="h-4 w-4" />
                   <span>
@@ -828,12 +827,12 @@ export function SettingsPage() {
                 </button>
               </div>
 
-              <div className="rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415]">
+              <div className="mineral-well">
                 <button
                   type="button"
                   aria-expanded={showAnilistAdvanced}
                   onClick={() => setShowAnilistAdvanced((prev) => !prev)}
-                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-medium text-[#85858B] transition-colors duration-150 hover:text-[#EDEDED]"
+                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-medium text-[#758D9D] transition-colors duration-150 hover:text-[#EDF4F7]"
                 >
                   {showAnilistAdvanced ? (
                     <ChevronDown strokeWidth={1.5} className="h-4 w-4" />
@@ -844,8 +843,8 @@ export function SettingsPage() {
                 </button>
 
                 {showAnilistAdvanced && (
-                  <div className="space-y-3 border-t border-[#EDEDED]/[0.06] p-4">
-                    <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+                  <div className="space-y-3 border-t border-[#76C6D8]/[0.1] p-4">
+                    <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
                       <span>AniList Client ID</span>
                       <input
                         type="text"
@@ -865,7 +864,7 @@ export function SettingsPage() {
                           )
                         }
                         placeholder="Optional developer override (uses built-in ID when blank)"
-                        className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:font-sans placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                        className="mineral-input h-9 px-3 font-mono text-sm placeholder:font-sans"
                       />
                     </label>
                   </div>
@@ -877,7 +876,7 @@ export function SettingsPage() {
           {serviceTab === "kitsu" && (
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+                <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
                   <span>Email or Username</span>
                   <input
                     type="text"
@@ -888,7 +887,7 @@ export function SettingsPage() {
                   />
                 </label>
 
-                <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+                <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
                   <span>Password</span>
                   <input
                     type="password"
@@ -906,7 +905,7 @@ export function SettingsPage() {
                   !kitsuUsername.trim() || !kitsuPassword || authBusyService !== null
                 }
                 onClick={() => void handleLoginKitsu()}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
               >
                 <KeyRound strokeWidth={1.5} className="h-4 w-4" />
                 <span>{authBusyService === "kitsu" ? "Signing in" : "Sign In"}</span>
@@ -920,11 +919,11 @@ export function SettingsPage() {
 
   const renderLibrarySection = () => (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+      <div className="mineral-panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium text-[#EDEDED]">Library Folders</h2>
-            <p className="mt-1 text-xs text-[#85858B]">
+            <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">Library Folders</h2>
+            <p className="mt-1 text-xs text-[#758D9D]">
               Folders scanned for local episodes matched against your anime list
             </p>
           </div>
@@ -933,7 +932,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => void handleBrowseFolder()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-3 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+              className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
             >
               <FolderPlus strokeWidth={1.5} className="h-4 w-4" />
               <span>Add Folder</span>
@@ -943,11 +942,11 @@ export function SettingsPage() {
               type="button"
               disabled={isRescanning}
               onClick={() => void handleRescanLibrary()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-50"
+              className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isRescanning ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isRescanning ? "animate-spin" : ""}`}
               />
               <span>{isRescanning ? "Scanning" : "Rescan Library Now"}</span>
             </button>
@@ -955,7 +954,7 @@ export function SettingsPage() {
         </div>
 
         {draft.libraryFolders.length === 0 ? (
-          <div className="rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-4 py-6 text-center text-xs text-[#85858B]">
+          <div className="mineral-well px-4 py-6 text-center text-xs text-[#758D9D]">
             No library folders configured yet
           </div>
         ) : (
@@ -963,14 +962,14 @@ export function SettingsPage() {
             {draft.libraryFolders.map((folder) => (
               <li
                 key={folder}
-                className="flex items-center justify-between gap-3 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] px-3 py-2"
+                className="mineral-well flex items-center justify-between gap-3 px-3 py-2"
               >
-                <span className="truncate font-mono text-xs text-[#EDEDED]">{folder}</span>
+                <span className="truncate font-mono text-xs text-[#EDF4F7]">{folder}</span>
                 <button
                   type="button"
                   onClick={() => void handleRemoveFolder(folder)}
                   aria-label={`Remove ${folder}`}
-                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded border border-[#E5484D]/30 bg-[#E5484D]/10 px-2.5 text-xs font-medium text-[#E5484D] transition-colors duration-150 hover:bg-[#E5484D]/20"
+                  className="gem-btn gem-btn-garnet gem-btn-sm h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                 >
                   <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Remove</span>
@@ -987,7 +986,7 @@ export function SettingsPage() {
             onChange={(e) => setManualFolderPath(e.target.value)}
             placeholder="Enter folder path manually (e.g. D:\Anime)"
             aria-label="Manual library folder path"
-            className="h-9 flex-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 font-mono text-xs text-[#EDEDED] placeholder:font-sans placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+            className="mineral-input h-9 flex-1 px-3 font-mono text-xs placeholder:font-sans"
           />
           <button
             type="button"
@@ -997,15 +996,15 @@ export function SettingsPage() {
               setManualFolderPath("");
               void addFolderPath(value);
             }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-40"
+            className="gem-btn h-9 gap-1.5 px-3 text-xs"
           >
-            <Plus strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
+            <Plus strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
             <span>Add</span>
           </button>
         </div>
 
         {lastScanReport && (
-          <div className="rounded-lg border border-[#4CC38A]/30 bg-[#4CC38A]/10 px-4 py-2.5 font-mono text-xs tabular-nums text-[#4CC38A]">
+          <div className="mineral-clasp border border-[#4CC38A]/35 bg-[#14392C] px-4 py-2.5 font-mono text-xs tabular-nums text-[#7BE8B4]">
             Last scan: {lastScanReport.filesScanned} files scanned ·{" "}
             {lastScanReport.matchedFiles} matched · {lastScanReport.unmatchedFiles}{" "}
             unmatched · {lastScanReport.animeUpdated} anime updated
@@ -1013,8 +1012,8 @@ export function SettingsPage() {
         )}
       </div>
 
-      <div className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+      <div className="mineral-panel space-y-4 p-5">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
           <input
             type="checkbox"
             checked={draft.liveWatchEnabled}
@@ -1024,12 +1023,12 @@ export function SettingsPage() {
                 { silentSuccess: true },
               )
             }
-            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+            className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
           <span>Live filesystem watcher</span>
         </label>
 
-        <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+        <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
           <span>Video extensions (comma-separated)</span>
           <input
             type="text"
@@ -1058,17 +1057,17 @@ export function SettingsPage() {
   );
 
   const renderRecognitionSection = () => (
-    <div className="space-y-5 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+    <div className="mineral-panel space-y-5 p-5">
       <div>
-        <h2 className="text-sm font-medium text-[#EDEDED]">
+        <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
           Automatic Media Player Recognition
         </h2>
-        <p className="mt-1 text-xs text-[#85858B]">
+        <p className="mt-1 text-xs text-[#758D9D]">
           Detect active anime episodes playing in desktop media players
         </p>
       </div>
 
-      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
         <input
           type="checkbox"
           checked={draft.recognitionEnabled}
@@ -1078,13 +1077,13 @@ export function SettingsPage() {
               { silentSuccess: true },
             )
           }
-          className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+          className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
         />
         <span>Enable automatic playback detection</span>
       </label>
 
-      <div className="space-y-2.5 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] p-3.5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+      <div className="mineral-well space-y-2.5 p-3.5">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
           <input
             type="checkbox"
             checked={draft.recognitionNotifyEnabled ?? true}
@@ -1094,7 +1093,7 @@ export function SettingsPage() {
                 { silentSuccess: true },
               )
             }
-            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8]"
+            className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#142029] accent-[#38A3B8]"
           />
           <span>Show notification when an episode is recognized</span>
         </label>
@@ -1102,8 +1101,8 @@ export function SettingsPage() {
         <label
           className={`flex items-center gap-2.5 pl-6 text-xs ${
             (draft.recognitionNotifyEnabled ?? true)
-              ? "cursor-pointer text-[#A1A1A6]"
-              : "cursor-not-allowed text-[#85858B] opacity-60"
+              ? "cursor-pointer text-[#9BB0BE]"
+              : "cursor-not-allowed text-[#758D9D] opacity-60"
           }`}
         >
           <input
@@ -1116,16 +1115,16 @@ export function SettingsPage() {
                 { silentSuccess: true },
               )
             }
-            className="h-3.5 w-3.5 rounded border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8] disabled:cursor-not-allowed"
+            className="h-3.5 w-3.5 rounded border-[#76C6D8]/30 bg-[#142029] accent-[#38A3B8] disabled:cursor-not-allowed"
           />
           <span>Mute recognition notification sound</span>
         </label>
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs text-[#A1A1A6]">
+        <div className="flex items-center justify-between text-xs text-[#9BB0BE]">
           <label htmlFor="recognition-delay-number">Update delay (seconds)</label>
-          <span className="font-mono tabular-nums text-[#5CC2D6]">
+          <span className="font-mono tabular-nums text-[#67D0E4]">
             {draft.recognitionDelaySecs}s
           </span>
         </div>
@@ -1179,15 +1178,15 @@ export function SettingsPage() {
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
-            className="h-9 w-24 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-3 font-mono text-sm tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+            className="mineral-input h-9 w-24 px-3 font-mono text-sm tabular-nums"
           />
         </div>
       </div>
 
       <div className="space-y-2">
-        <span className="block text-xs text-[#A1A1A6]">When countdown reaches zero</span>
+        <span className="block text-xs text-[#9BB0BE]">When countdown reaches zero</span>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] p-3 text-xs">
+          <label className="mineral-well flex cursor-pointer items-start gap-2.5 p-3 text-xs">
             <input
               type="radio"
               name="recognition-mode"
@@ -1201,16 +1200,16 @@ export function SettingsPage() {
               className="mt-0.5 accent-[#38A3B8]"
             />
             <div>
-              <span className="font-medium text-[#EDEDED]">
+              <span className="font-medium text-[#EDF4F7]">
                 Silent auto-update with Undo toast
               </span>
-              <p className="mt-1 text-[#85858B]">
+              <p className="mt-1 text-[#758D9D]">
                 Marks episode watched automatically and offers a quick Undo toast
               </p>
             </div>
           </label>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] p-3 text-xs">
+          <label className="mineral-well flex cursor-pointer items-start gap-2.5 p-3 text-xs">
             <input
               type="radio"
               name="recognition-mode"
@@ -1224,10 +1223,10 @@ export function SettingsPage() {
               className="mt-0.5 accent-[#38A3B8]"
             />
             <div>
-              <span className="font-medium text-[#EDEDED]">
+              <span className="font-medium text-[#EDF4F7]">
                 Wait for manual confirmation
               </span>
-              <p className="mt-1 text-[#85858B]">
+              <p className="mt-1 text-[#758D9D]">
                 Hold at 00:00 until you click Update Now in the banner
               </p>
             </div>
@@ -1236,7 +1235,7 @@ export function SettingsPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+        <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
           <span>Allowed media players (comma-separated)</span>
           <input
             type="text"
@@ -1261,7 +1260,7 @@ export function SettingsPage() {
           />
         </label>
 
-        <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+        <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
           <span>Blocked processes (comma-separated)</span>
           <input
             type="text"
@@ -1290,17 +1289,17 @@ export function SettingsPage() {
   );
 
   const renderTorrentsSection = () => (
-    <div className="space-y-5 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+    <div className="mineral-panel space-y-5 p-5">
       <div>
-        <h2 className="text-sm font-medium text-[#EDEDED]">
+        <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
           Torrent Search &amp; Client Handoff
         </h2>
-        <p className="mt-1 text-xs text-[#85858B]">
+        <p className="mt-1 text-xs text-[#758D9D]">
           Configure your nyaa.si mirror and how magnet/.torrent links are delivered
         </p>
       </div>
 
-      <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+      <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
         <span>nyaa.si Base URL</span>
         <input
           type="url"
@@ -1326,9 +1325,9 @@ export function SettingsPage() {
       </label>
 
       <div className="space-y-2">
-        <span className="block text-xs text-[#A1A1A6]">Handoff Mode</span>
+        <span className="block text-xs text-[#9BB0BE]">Handoff Mode</span>
         <div className="space-y-2">
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-2.5 text-xs text-[#EDEDED]">
+          <label className="mineral-well flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-xs text-[#EDF4F7]">
             <input
               type="radio"
               name="handoff-mode"
@@ -1345,7 +1344,7 @@ export function SettingsPage() {
             <span className="font-medium">System Default Magnet Handler</span>
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-2.5 text-xs text-[#EDEDED]">
+          <label className="mineral-well flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-xs text-[#EDF4F7]">
             <input
               type="radio"
               name="handoff-mode"
@@ -1362,7 +1361,7 @@ export function SettingsPage() {
             <span className="font-medium">qBittorrent WebUI API</span>
           </label>
 
-          <label className="flex cursor-not-allowed items-center justify-between gap-2.5 rounded-lg border border-[#EDEDED]/[0.05] bg-[#141415]/60 px-4 py-2.5 text-xs text-[#85858B] opacity-70">
+          <label className="mineral-well flex cursor-not-allowed items-center justify-between gap-2.5 px-4 py-2.5 text-xs text-[#758D9D] opacity-65">
             <span className="flex items-center gap-2.5">
               <input
                 type="radio"
@@ -1375,14 +1374,14 @@ export function SettingsPage() {
               />
               <span className="font-medium">Built-in Rust Client (Coming later)</span>
             </span>
-            <span className="font-mono text-xs text-[#85858B]">Planned</span>
+            <span className="font-mono text-xs text-[#758D9D]">Planned</span>
           </label>
         </div>
       </div>
 
       {draft.torrentHandoffMode === "qbittorrent" && (
-        <div className="grid gap-3 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] p-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-xs text-[#A1A1A6] sm:col-span-2">
+        <div className="mineral-well grid gap-3 p-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE] sm:col-span-2">
             <span>qBittorrent WebUI URL</span>
             <input
               type="url"
@@ -1405,11 +1404,11 @@ export function SettingsPage() {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
               placeholder="http://127.0.0.1:8080"
-              className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 font-mono text-sm"
             />
           </label>
 
-          <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
             <span>Username</span>
             <input
               type="text"
@@ -1432,11 +1431,11 @@ export function SettingsPage() {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
               placeholder="admin"
-              className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-sm"
             />
           </label>
 
-          <label className="flex flex-col gap-2 text-xs text-[#A1A1A6]">
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
             <span>Password</span>
             <input
               type="password"
@@ -1457,11 +1456,11 @@ export function SettingsPage() {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
               placeholder="WebUI password"
-              className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+              className="mineral-input h-9 px-3 text-sm"
             />
           </label>
 
-          <div className="flex flex-col gap-2 text-xs text-[#A1A1A6] sm:col-span-2">
+          <div className="flex flex-col gap-2 text-xs text-[#9BB0BE] sm:col-span-2">
             <label htmlFor="qbit-save-path">Save Path (optional)</label>
             <div className="flex items-center gap-2">
               <input
@@ -1486,13 +1485,13 @@ export function SettingsPage() {
                   if (e.key === "Enter") e.currentTarget.blur();
                 }}
                 placeholder="D:\Anime\Downloads"
-                className="h-9 min-w-0 flex-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                className="mineral-input h-9 min-w-0 flex-1 px-3 font-mono text-sm"
               />
               <button
                 type="button"
                 onClick={() => void handleBrowseQbitSavePath()}
                 aria-label="Browse torrent save folder"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:border-[#38A3B8]/40 hover:bg-[#232325] hover:text-[#5CC2D6]"
+                className="gem-btn h-9 shrink-0 gap-1.5 px-3 text-xs"
               >
                 <FolderOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
                 <span>Browse...</span>
@@ -1508,7 +1507,7 @@ export function SettingsPage() {
                     );
                   }}
                   aria-label="Clear torrent save folder"
-                  className="inline-flex h-9 shrink-0 items-center rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-2.5 text-xs text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+                  className="gem-btn h-9 shrink-0 px-2.5 text-xs"
                 >
                   Clear
                 </button>
@@ -1591,56 +1590,56 @@ export function SettingsPage() {
 
   const renderApplicationSection = () => (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+      <div className="mineral-panel space-y-4 p-5">
         <div>
-          <h2 className="text-sm font-medium text-[#EDEDED]">Behavior &amp; Tray</h2>
-          <p className="mt-1 text-xs text-[#85858B]">
+          <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">Behavior &amp; Tray</h2>
+          <p className="mt-1 text-xs text-[#758D9D]">
             Configure window closing and startup behavior
           </p>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
           <input
             type="checkbox"
             checked={draft.minimizeToTray}
             onChange={(e) =>
               void persistSettings({ ...draft, minimizeToTray: e.target.checked })
             }
-            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+            className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
           <span>Minimize to system tray on close</span>
         </label>
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
           <input
             type="checkbox"
             checked={draft.launchOnStartup}
             onChange={(e) =>
               void persistSettings({ ...draft, launchOnStartup: e.target.checked })
             }
-            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+            className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
           <span>Launch on Windows startup</span>
         </label>
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDF4F7]">
           <input
             type="checkbox"
             checked={Boolean(draft.startMinimized)}
             onChange={(e) =>
               void persistSettings({ ...draft, startMinimized: e.target.checked })
             }
-            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+            className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
           <span>Start minimized to system tray</span>
         </label>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-5">
+      <div className="mineral-panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium text-[#EDEDED]">Image Cache</h2>
-            <p className="mt-1 text-xs text-[#85858B]">
+            <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">Image Cache</h2>
+            <p className="mt-1 text-xs text-[#758D9D]">
               Locally cached poster and banner art for fast, reliable display
             </p>
           </div>
@@ -1649,7 +1648,7 @@ export function SettingsPage() {
             type="button"
             disabled={isClearingCache}
             onClick={() => void handleClearImageCache()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E5484D]/35 bg-[#E5484D]/12 px-3 text-xs font-medium text-[#E5484D] transition-colors duration-150 hover:bg-[#E5484D]/20 disabled:opacity-50"
+            className="gem-btn gem-btn-garnet gem-btn-sm h-8 gap-1.5 px-3 text-xs"
           >
             <Trash2 strokeWidth={1.5} className="h-4 w-4" />
             <span>{isClearingCache ? "Clearing" : "Clear Image Cache"}</span>
@@ -1657,21 +1656,21 @@ export function SettingsPage() {
         </div>
 
         {isLoadingCache ? (
-          <p className="text-xs text-[#85858B]">Loading cache statistics</p>
+          <p className="text-xs text-[#758D9D]">Loading cache statistics</p>
         ) : cacheStats ? (
-          <div className="space-y-1 rounded-lg border border-[#EDEDED]/[0.06] bg-[#141415] p-4 text-xs">
-            <div className="flex items-center gap-2 font-mono font-medium tabular-nums text-[#EDEDED]">
-              <HardDrive strokeWidth={1.5} className="h-4 w-4 text-[#85858B]" />
+          <div className="mineral-well space-y-1 p-4 text-xs">
+            <div className="flex items-center gap-2 font-mono font-medium tabular-nums text-[#EDF4F7]">
+              <HardDrive strokeWidth={1.5} className="h-4 w-4 text-[#758D9D]" />
               <span>
                 {cacheStats.fileCount} cached files · {formatFileSize(cacheStats.totalBytes)}
               </span>
             </div>
-            <p className="truncate font-mono text-xs text-[#85858B]">
+            <p className="truncate font-mono text-xs text-[#758D9D]">
               {cacheStats.cacheDir}
             </p>
           </div>
         ) : (
-          <p className="text-xs text-[#85858B]">Cache statistics unavailable</p>
+          <p className="text-xs text-[#758D9D]">Cache statistics unavailable</p>
         )}
       </div>
     </div>
@@ -1679,10 +1678,10 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Settings</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">Settings</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Configure sync services, library folders, recognition, and torrents
           </p>
         </div>
@@ -1690,10 +1689,10 @@ export function SettingsPage() {
           aria-live="polite"
           className={`font-mono text-xs transition-opacity duration-150 ${
             saveIndicator === "saved"
-              ? "text-[#4CC38A]"
+              ? "text-[#72E3AD]"
               : saveIndicator === "saving"
-                ? "text-[#5CC2D6]"
-                : "text-[#85858B]"
+                ? "text-[#67D0E4]"
+                : "text-[#758D9D]"
           }`}
         >
           {saveIndicator === "saving"
@@ -1705,13 +1704,13 @@ export function SettingsPage() {
       </div>
 
       {isLoadingSettings ? (
-        <div className="h-64 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]" />
+        <div className="mineral-panel h-64" />
       ) : (
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
           <div className="flex shrink-0 flex-col gap-3 md:w-56">
             <nav
               aria-label="Settings sections"
-              className="flex flex-row gap-1 overflow-x-auto rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1 md:flex-col"
+              className="mineral-well flex flex-row gap-1 overflow-x-auto p-1 md:flex-col"
             >
               {SECTIONS.map((section) => {
                 const Icon = section.icon;
@@ -1722,16 +1721,16 @@ export function SettingsPage() {
                     type="button"
                     aria-current={active ? "page" : undefined}
                     onClick={() => setActiveSection(section.id)}
-                    className={`flex h-9 items-center gap-2 rounded-lg px-3 text-left text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                    className={`flex h-9 items-center gap-2 whitespace-nowrap px-3 text-left text-xs transition-colors duration-150 ${
                       active
-                        ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                        : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                        ? "mineral-nav-active font-display font-semibold text-[#F1FAFC]"
+                        : "rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                     }`}
                   >
                     <Icon
                       strokeWidth={1.5}
                       className={`h-4 w-4 shrink-0 ${
-                        active ? "text-[#5CC2D6]" : "text-[#85858B]"
+                        active ? "text-[#79E1F4]" : "text-[#758D9D]"
                       }`}
                     />
                     <span>{section.label}</span>
@@ -1740,12 +1739,12 @@ export function SettingsPage() {
               })}
             </nav>
 
-            <div className="space-y-2.5 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-3">
+            <div className="mineral-panel space-y-2.5 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#EDEDED]">Beryl</span>
+                <span className="font-display text-xs font-semibold text-[#EDF4F7]">Beryl</span>
                 <span
                   data-testid="settings-app-version"
-                  className="rounded-md border border-[#38A3B8]/30 bg-[#38A3B8]/12 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#5CC2D6]"
+                  className="mineral-clasp border border-[#38A3B8]/40 bg-[#143641] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#8CE6F7]"
                 >
                   v{appVersion}
                 </span>
@@ -1753,10 +1752,10 @@ export function SettingsPage() {
 
               {updateInfo && (
                 <div
-                  className={`rounded-md border px-2 py-1 font-mono text-[11px] font-medium ${
+                  className={`mineral-clasp border px-2 py-1 font-mono text-[11px] font-medium ${
                     updateInfo.updateAvailable
-                      ? "border-[#34B37E]/35 bg-[#34B37E]/14 text-[#4CC38A]"
-                      : "border-[#EDEDED]/[0.08] bg-[#141415] text-[#A1A1A6]"
+                      ? "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]"
+                      : "border-[#76C6D8]/16 bg-[#0B1217] text-[#9BB0BE]"
                   }`}
                 >
                   {updateInfo.updateAvailable
@@ -1770,7 +1769,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={isCheckingUpdate || isInstallingUpdate}
                   onClick={() => void handleCheckForUpdates()}
-                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-3 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="gem-btn gem-btn-beryl gem-btn-sm h-8 w-full gap-1.5 px-3 text-xs"
                 >
                   <RefreshCw
                     strokeWidth={1.5}
@@ -1783,10 +1782,8 @@ export function SettingsPage() {
                   type="button"
                   disabled={!updateInfo?.updateAvailable || isInstallingUpdate || isCheckingUpdate}
                   onClick={() => void handleInstallUpdate()}
-                  className={`inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-[background-color,transform,opacity] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
-                    updateInfo?.updateAvailable
-                      ? "border-[#34B37E]/40 bg-[#34B37E]/18 text-[#4CC38A] hover:bg-[#34B37E]/28"
-                      : "border-[#EDEDED]/[0.08] bg-[#141415] text-[#85858B]"
+                  className={`gem-btn gem-btn-sm h-8 w-full gap-1.5 px-3 text-xs ${
+                    updateInfo?.updateAvailable ? "gem-btn-emerald" : ""
                   }`}
                 >
                   <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
@@ -1807,7 +1804,7 @@ export function SettingsPage() {
                         window.open(updateInfo.releaseUrl, "_blank", "noopener,noreferrer");
                       });
                     }}
-                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] px-2.5 text-[11px] text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+                    className="gem-btn gem-btn-sm h-7 w-full gap-1.5 px-2.5 text-[11px]"
                   >
                     <ExternalLink strokeWidth={1.5} className="h-3 w-3 shrink-0" />
                     <span>Release Notes</span>
@@ -1816,24 +1813,24 @@ export function SettingsPage() {
               </div>
 
               {updateError && (
-                <div className="rounded-lg border border-[#E5484D]/30 bg-[#E5484D]/10 px-2.5 py-2 text-[11px] text-[#EDEDED]">
+                <div className="mineral-well border-[#E5484D]/35 bg-[#36161A] px-2.5 py-2 text-[11px] text-[#EDF4F7]">
                   {updateError}
                 </div>
               )}
 
               {updateInfo?.updateAvailable && (
-                <div className="space-y-1.5 rounded-lg border border-[#34B37E]/25 bg-[#141415] p-2.5 text-[11px]">
-                  <div className="font-medium text-[#EDEDED]">
+                <div className="mineral-well space-y-1.5 border-[#4CC38A]/30 p-2.5 text-[11px]">
+                  <div className="font-display font-semibold text-[#EDF4F7]">
                     {updateInfo.releaseName ?? `Beryl v${updateInfo.latestVersion}`}
                   </div>
                   {updateInfo.assetName && (
-                    <div className="truncate font-mono text-[10px] text-[#85858B]">
+                    <div className="truncate font-mono text-[10px] text-[#758D9D]">
                       {updateInfo.assetName}
                       {updateInfo.assetSize ? ` · ${formatFileSize(updateInfo.assetSize)}` : ""}
                     </div>
                   )}
                   {updateInfo.releaseNotes && (
-                    <p className="max-h-24 overflow-y-auto whitespace-pre-wrap text-[#A1A1A6]">
+                    <p className="max-h-24 overflow-y-auto whitespace-pre-wrap text-[#9BB0BE]">
                       {updateInfo.releaseNotes}
                     </p>
                   )}

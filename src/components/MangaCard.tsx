@@ -92,7 +92,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
 
   if (variant === "list") {
     return (
-      <article className="group flex items-center gap-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-3 transition-colors duration-150 hover:border-[#EDEDED]/[0.16]">
+      <article className="mineral-slab mineral-slab-interactive group flex items-center gap-4 p-3">
         <button
           type="button"
           onClick={() => setSelectedMangaId(entry.id)}
@@ -111,7 +111,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
               ? "Click for details · Middle-click to open on MyAnimeList"
               : `Open ${entry.title} details`
           }
-          className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border border-[#EDEDED]/[0.08] bg-[#0F0F10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/70"
+          className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#76C6D8]/20 bg-[#0A1014] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/70"
         >
           <ReliablePoster
             coverUrl={entry.coverUrl}
@@ -125,39 +125,39 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             <button
               type="button"
               onClick={() => setSelectedMangaId(entry.id)}
-              className="truncate text-left text-sm font-medium text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+              className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
             >
               {entry.title}
             </button>
             <span
-              className={`rounded border px-2 py-0.5 text-xs font-normal ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
+              className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
             >
               {MANGA_STATUS_LABELS[entry.status]}
             </span>
             {entry.publishingStatus && (
               <span
-                className={`rounded border px-2 py-0.5 text-xs font-normal ${PUBLISHING_BADGE_CLASSES[entry.publishingStatus]}`}
+                className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${PUBLISHING_BADGE_CLASSES[entry.publishingStatus]}`}
               >
                 {PUBLISHING_STATUS_LABELS[entry.publishingStatus]}
               </span>
             )}
             {mediaTypeLabel && (
-              <span className="text-xs text-[#85858B]">{mediaTypeLabel}</span>
+              <span className="text-xs text-[#758D9D]">{mediaTypeLabel}</span>
             )}
           </div>
 
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#233A40]">
+          <div className="h-1.5 w-full overflow-hidden rounded-xs border border-[#76C6D8]/14 bg-[#0B1217]">
             <div
-              className="h-full rounded-full bg-[#38A3B8] transition-[width] duration-150"
+              className="h-full bg-gradient-to-r from-[#2D889C] to-[#5CC2D6] transition-[width] duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#A1A1A6]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#9BB0BE]">
             <span>
               Ch {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
             </span>
-            <span className="text-[#94A7EB]">
+            <span className="text-[#A2B4F2]">
               Vol {entry.volumesRead} / {entry.volumesTotal ?? "?"}
             </span>
             {entry.score > 0 && (
@@ -177,7 +177,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             disabled={isUpdating || !canIncrementChapter}
             onClick={() => void handleIncrementChapter()}
             aria-label={`Increment chapter for ${entry.title}`}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2.5 font-mono text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 disabled:cursor-not-allowed disabled:opacity-40"
+            className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1 px-2.5 font-mono text-xs"
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 ch</span>
@@ -187,7 +187,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             disabled={isUpdating || !canIncrementVolume}
             onClick={() => void handleIncrementVolume()}
             aria-label={`Increment volume for ${entry.title}`}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C98E32]/35 bg-[#C98E32]/14 px-2.5 font-mono text-xs font-medium text-[#E2B35A] transition-colors duration-150 hover:bg-[#C98E32]/24 disabled:cursor-not-allowed disabled:opacity-40"
+            className="gem-btn gem-btn-amber gem-btn-sm h-8 gap-1 px-2.5 font-mono text-xs"
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 vol</span>
@@ -198,14 +198,14 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] transition-colors duration-150 hover:border-[#EDEDED]/[0.16]">
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0F0F10]">
+    <article className="mineral-slab mineral-slab-interactive group flex flex-col overflow-hidden">
+      <div className="relative aspect-[2/3] w-full overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
         <ReliablePoster
           coverUrl={entry.coverUrl}
           title={entry.title}
           className="h-full w-full"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#19191B] to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#131E26] to-transparent" />
 
         <button
           type="button"
@@ -225,12 +225,12 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
               ? "Click for details · Middle-click to open on MyAnimeList"
               : `Open ${entry.title} details`
           }
-          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5CC2D6]/70"
+          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#67D0E4]/75"
         />
 
         {entry.publishingStatus === "currentlyPublishing" && (
           <span
-            className={`pointer-events-none absolute top-2 left-2 z-20 rounded border px-2 py-0.5 text-xs font-normal ${PUBLISHING_BADGE_CLASSES.currentlyPublishing}`}
+            className={`mineral-clasp pointer-events-none absolute top-2 left-2 z-20 border px-2 py-0.5 text-xs font-medium ${PUBLISHING_BADGE_CLASSES.currentlyPublishing}`}
           >
             Publishing
           </span>
@@ -238,7 +238,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
 
         {entry.score > 0 && (
           <span
-            className={`pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.14] bg-[#141415]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
+            className={`mineral-clasp pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 border border-[#76C6D8]/28 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
           >
             <ScoreIcon score={entry.score} className="h-4 w-4" />
             {formatScore(entry.score)}
@@ -251,27 +251,27 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
           <button
             type="button"
             onClick={() => setSelectedMangaId(entry.id)}
-            className="line-clamp-2 min-h-[2.5rem] text-left text-sm font-medium leading-snug text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+            className="font-display line-clamp-2 min-h-[2.5rem] text-left text-[15px] font-semibold leading-snug text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
           >
             {entry.title}
           </button>
-          <p className="mt-0.5 min-h-[1rem] text-xs text-[#85858B]">
+          <p className="mt-0.5 min-h-[1rem] text-xs text-[#758D9D]">
             {mediaTypeLabel ?? "\u00A0"}
           </p>
         </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between font-mono text-xs tabular-nums">
-            <span className="text-[#EDEDED]">
+            <span className="text-[#EDF4F7]">
               Ch {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
             </span>
-            <span className="text-[#94A7EB]">
+            <span className="text-[#A2B4F2]">
               Vol {entry.volumesRead} / {entry.volumesTotal ?? "?"}
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#233A40]">
+          <div className="h-1.5 w-full overflow-hidden rounded-xs border border-[#76C6D8]/14 bg-[#0B1217]">
             <div
-              className="h-full rounded-full bg-[#38A3B8] transition-[width] duration-150"
+              className="h-full bg-gradient-to-r from-[#2D889C] to-[#5CC2D6] transition-[width] duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -283,7 +283,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             disabled={isUpdating || !canIncrementChapter}
             onClick={() => void handleIncrementChapter()}
             aria-label={`Increment chapter for ${entry.title}`}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 font-mono text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 disabled:cursor-not-allowed disabled:opacity-40"
+            className="gem-btn gem-btn-beryl gem-btn-sm h-8 flex-1 gap-1 px-2 font-mono text-xs"
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 ch</span>
@@ -293,7 +293,7 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             disabled={isUpdating || !canIncrementVolume}
             onClick={() => void handleIncrementVolume()}
             aria-label={`Increment volume for ${entry.title}`}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[#C98E32]/35 bg-[#C98E32]/14 px-2 font-mono text-xs font-medium text-[#E2B35A] transition-colors duration-150 hover:bg-[#C98E32]/24 disabled:cursor-not-allowed disabled:opacity-40"
+            className="gem-btn gem-btn-amber gem-btn-sm h-8 flex-1 gap-1 px-2 font-mono text-xs"
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 vol</span>

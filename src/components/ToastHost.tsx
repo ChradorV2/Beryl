@@ -35,13 +35,13 @@ function ToastCard({ toast }: { toast: ToastItem }) {
   return (
     <div
       role="status"
-      className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[#EDEDED]/[0.1] bg-[#19191B] p-4 text-[#EDEDED] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+      className="mineral-panel pointer-events-auto flex items-start gap-3 p-4 text-[#EDF4F7] shadow-[0_12px_30px_rgba(3,9,13,0.62)]"
     >
       <div className="mt-0.5">{variantIcon}</div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium leading-snug text-[#EDEDED]">{toast.title}</p>
+        <p className="font-display text-sm font-semibold leading-snug text-[#EDF4F7]">{toast.title}</p>
         {toast.description && (
-          <p className="mt-1 text-xs leading-relaxed text-[#A1A1A6]">
+          <p className="mt-1 text-xs leading-relaxed text-[#9BB0BE]">
             {toast.description}
           </p>
         )}
@@ -49,7 +49,7 @@ function ToastCard({ toast }: { toast: ToastItem }) {
           <button
             type="button"
             onClick={() => void handleAction()}
-            className="mt-2 inline-flex h-7 items-center rounded border border-[#EDEDED]/[0.1] bg-[#232325] px-3 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#2B2B2E] active:scale-[0.98]"
+            className="gem-btn gem-btn-beryl gem-btn-sm mt-2 h-7 px-3 text-xs"
           >
             {toast.action.label}
           </button>
@@ -59,7 +59,7 @@ function ToastCard({ toast }: { toast: ToastItem }) {
         type="button"
         onClick={() => dismissToast(toast.id)}
         aria-label="Dismiss notification"
-        className="rounded p-1 text-[#85858B] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+        className="rounded p-1 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
       >
         <X strokeWidth={1.5} className="h-4 w-4" />
       </button>

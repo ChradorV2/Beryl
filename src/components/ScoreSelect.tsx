@@ -75,13 +75,13 @@ export function ScoreSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-left text-sm text-[#EDEDED] transition-colors duration-150 hover:border-[#EDEDED]/[0.16] focus:border-[#38A3B8]/70 focus:outline-none"
+        className="mineral-input flex h-9 w-full items-center justify-between gap-2 px-3 text-left text-sm"
       >
         <span className="flex min-w-0 items-center gap-2">
           <ScoreIcon score={selectedOption.value} className="h-4 w-4" />
           <span
             className={`truncate font-mono text-sm tabular-nums ${
-              selectedOption.value > 0 ? getScoreColorClass(selectedOption.value) : "text-[#A1A1A6]"
+              selectedOption.value > 0 ? getScoreColorClass(selectedOption.value) : "text-[#9BB0BE]"
             }`}
           >
             {selectedOption.label}
@@ -89,47 +89,49 @@ export function ScoreSelect({
         </span>
         <ChevronDown
           strokeWidth={1.5}
-          className={`h-4 w-4 shrink-0 text-[#85858B] transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 text-[#758D9D] transition-transform duration-150 ${
             open ? "rotate-180" : ""
           }`}
         />
       </button>
 
       {open && (
-        <ul
-          role="listbox"
-          aria-label={ariaLabel}
-          className="absolute right-0 left-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border border-[#EDEDED]/[0.12] bg-[#19191B] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-        >
-          {MAL_SCORE_OPTIONS.map((opt) => {
-            const isSelected = opt.value === selectedOption.value;
-            return (
-              <li
-                key={opt.value}
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm transition-colors duration-100 ${
-                  isSelected
-                    ? "bg-[#38A3B8]/18 text-[#EDEDED]"
-                    : "text-[#EDEDED] hover:bg-[#232325]"
-                }`}
-              >
-                <ScoreIcon score={opt.value} className="h-4 w-4" />
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    opt.value > 0 ? getScoreColorClass(opt.value) : "text-[#A1A1A6]"
+        <div className="mineral-panel absolute right-0 left-0 z-40 mt-1 shadow-[0_14px_34px_rgba(3,9,13,0.78)]">
+          <ul
+            role="listbox"
+            aria-label={ariaLabel}
+            className="max-h-64 overflow-y-auto py-1"
+          >
+            {MAL_SCORE_OPTIONS.map((opt) => {
+              const isSelected = opt.value === selectedOption.value;
+              return (
+                <li
+                  key={opt.value}
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm transition-colors duration-100 ${
+                    isSelected
+                      ? "bg-[#19424F] text-[#EDF4F7]"
+                      : "text-[#EDF4F7] hover:bg-[#1B2933]"
                   }`}
                 >
-                  {opt.label}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                  <ScoreIcon score={opt.value} className="h-4 w-4" />
+                  <span
+                    className={`font-mono text-xs tabular-nums ${
+                      opt.value > 0 ? getScoreColorClass(opt.value) : "text-[#9BB0BE]"
+                    }`}
+                  >
+                    {opt.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

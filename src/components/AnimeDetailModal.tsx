@@ -445,37 +445,37 @@ export function AnimeDetailModal() {
           setSelectedAnimeId(null);
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#EDEDED]/[0.1] bg-[#19191B] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
+      <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
         <button
           type="button"
           onClick={() => setSelectedAnimeId(null)}
           aria-label="Close modal"
-          className="absolute top-4 right-4 z-30 flex h-8 w-8 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#141415]/90 text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
         >
           <X strokeWidth={1.5} className="h-4 w-4" />
         </button>
 
         {isLoading && !entry ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-8 text-sm text-[#A1A1A6]">
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-8 text-sm text-[#9BB0BE]">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#38A3B8] border-t-transparent" />
             <span>Loading details</span>
           </div>
         ) : loadError && !entry ? (
           <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 p-8 text-center">
-            <p className="text-sm font-medium text-[#E5484D]">{loadError}</p>
+            <p className="text-sm font-medium text-[#FCA5A9]">{loadError}</p>
             <button
               type="button"
               onClick={() => setSelectedAnimeId(null)}
-              className="h-9 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+              className="gem-btn h-9 px-4 text-xs"
             >
               Close
             </button>
           </div>
         ) : entry ? (
           <div className="flex-1 overflow-y-auto">
-            <div className="relative min-h-[192px] overflow-hidden border-b border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+            <div className="relative min-h-[192px] overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {bannerSrc ? (
                   <img
@@ -494,7 +494,7 @@ export function AnimeDetailModal() {
                 )}
               </div>
 
-              <div className="absolute inset-0 bg-gradient-to-t from-[#19191B] via-[#19191B]/75 to-[#0F0F10]/40" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#121C24] via-[#121C24]/78 to-[#0A1014]/45" />
 
               <div className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-end">
                 {malUrl ? (
@@ -503,22 +503,22 @@ export function AnimeDetailModal() {
                     onClick={handleOpenMal}
                     title="Click to open in MyAnimeList"
                     aria-label={`Open ${entry.title} on MyAnimeList`}
-                    className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/70"
+                    className="group flex shrink-0 flex-col items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/70"
                   >
-                    <div className="h-44 w-28 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] transition-colors duration-150 group-hover:border-[#38A3B8]/70 sm:h-48 sm:w-32">
+                    <div className="h-44 w-28 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] transition-colors duration-150 group-hover:border-[#5CC2D6]/75 sm:h-48 sm:w-32">
                       <ReliablePoster
                         coverUrl={entry.coverUrl}
                         title={entry.title}
                         className="h-full w-full"
                       />
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#85858B] transition-colors duration-150 group-hover:text-[#5CC2D6]">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#758D9D] transition-colors duration-150 group-hover:text-[#67D0E4]">
                       <ExternalLink strokeWidth={1.5} className="h-3 w-3" />
                       <span>Click to open in MyAnimeList</span>
                     </span>
                   </button>
                 ) : (
-                  <div className="h-44 w-28 shrink-0 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] sm:h-48 sm:w-32">
+                  <div className="h-44 w-28 shrink-0 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] sm:h-48 sm:w-32">
                     <ReliablePoster
                       coverUrl={entry.coverUrl}
                       title={entry.title}
@@ -530,25 +530,25 @@ export function AnimeDetailModal() {
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-normal ${STATUS_BADGE_CLASSES[entry.status]}`}
+                      className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASSES[entry.status]}`}
                     >
                       {ANIME_STATUS_LABELS[entry.status]}
                     </span>
                     {entry.airingStatus && (
                       <span
-                        className={`rounded border px-2 py-0.5 text-xs font-normal ${AIRING_BADGE_CLASSES[entry.airingStatus]}`}
+                        className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${AIRING_BADGE_CLASSES[entry.airingStatus]}`}
                       >
                         {AIRING_STATUS_LABELS[entry.airingStatus]}
                       </span>
                     )}
-                    <span className="rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2 py-0.5 text-xs text-[#A1A1A6]">
+                    <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#142029] px-2 py-0.5 text-xs text-[#9BB0BE]">
                       {SERVICE_LABELS[entry.service]}
                     </span>
                     {seasonLabel && (
-                      <span className="text-xs text-[#A1A1A6]">{seasonLabel}</span>
+                      <span className="text-xs text-[#9BB0BE]">{seasonLabel}</span>
                     )}
                     {entry.studio && (
-                      <span className="text-xs text-[#85858B]">· {entry.studio}</span>
+                      <span className="text-xs text-[#758D9D]">· {entry.studio}</span>
                     )}
                   </div>
 
@@ -557,7 +557,7 @@ export function AnimeDetailModal() {
                     return (
                       <p
                         data-testid="detail-airing-finale"
-                        className="font-mono text-xs tabular-nums text-[#4CC38A]"
+                        className="font-mono text-xs tabular-nums text-[#72E3AD]"
                       >
                         {finale
                           ? [
@@ -574,12 +574,12 @@ export function AnimeDetailModal() {
                     );
                   })()}
 
-                  <h2 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+                  <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
                     {entry.title}
                   </h2>
 
                   {(entry.titleEnglish || entry.titleNative) && (
-                    <p className="text-xs text-[#A1A1A6]">
+                    <p className="text-xs text-[#9BB0BE]">
                       {[
                         entry.titleEnglish && entry.titleEnglish !== entry.title
                           ? entry.titleEnglish
@@ -596,7 +596,7 @@ export function AnimeDetailModal() {
                       {entry.genres.map((genre) => (
                         <span
                           key={genre}
-                          className="rounded border border-[#EDEDED]/[0.08] bg-[#141415]/80 px-2 py-0.5 text-xs text-[#A1A1A6]"
+                          className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217]/90 px-2 py-0.5 text-xs text-[#9BB0BE]"
                         >
                           {genre}
                         </span>
@@ -607,7 +607,7 @@ export function AnimeDetailModal() {
                   {entry.synopsis ? (
                     <p
                       data-testid="detail-synopsis"
-                      className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#A1A1A6]"
+                      className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#9BB0BE]"
                     >
                       {entry.synopsis
                         .replace(/<br\s*\/?>/gi, "\n")
@@ -616,25 +616,25 @@ export function AnimeDetailModal() {
                         .trim()}
                     </p>
                   ) : isLoadingSynopsis ? (
-                    <p className="pt-2 text-xs text-[#85858B]">Loading description...</p>
+                    <p className="pt-2 text-xs text-[#758D9D]">Loading description...</p>
                   ) : null}
                 </div>
               </div>
             </div>
 
             <div className="space-y-6 p-6">
-              <section className="space-y-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-5">
+              <section className="mineral-well space-y-4 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-medium text-[#EDEDED]">Tracking &amp; Progress</h3>
+                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Tracking &amp; Progress</h3>
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.1] bg-[#19191B] px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(score)}`}
+                      className={`mineral-clasp inline-flex items-center gap-1.5 border border-[#76C6D8]/22 bg-[#142029] px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(score)}`}
                     >
                       <ScoreIcon score={score} className="h-5 w-5" />
                       <span>{score > 0 ? String(Math.round(score)) : "Unscored"}</span>
                     </span>
                   </div>
-                  <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                  <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                     {episodesWatched} / {entry.episodesTotal ?? "?"} episodes
                   </span>
                 </div>
@@ -647,12 +647,12 @@ export function AnimeDetailModal() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block space-y-2">
-                    <span className="text-xs text-[#85858B]">Status</span>
+                    <span className="text-xs text-[#758D9D]">Status</span>
                     <select
                       aria-label="Status"
                       value={status}
                       onChange={(e) => setStatus(e.target.value as AnimeStatus)}
-                      className="w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-sm text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-9 w-full px-3 text-sm"
                     >
                       {(Object.keys(ANIME_STATUS_LABELS) as AnimeStatus[]).map((key) => (
                         <option key={key} value={key}>
@@ -665,7 +665,7 @@ export function AnimeDetailModal() {
                   <div className="space-y-2">
                     <label
                       htmlFor="detail-episodes-watched"
-                      className="block text-xs text-[#85858B]"
+                      className="block text-xs text-[#758D9D]"
                     >
                       Episodes Watched
                     </label>
@@ -673,7 +673,7 @@ export function AnimeDetailModal() {
                       <button
                         type="button"
                         onClick={() => setEpisodesWatched((prev) => clampEpisode(prev - 1))}
-                        className="h-9 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/14 px-3 font-mono text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                        className="gem-btn gem-btn-sapphire gem-btn-sm h-9 px-3 font-mono text-xs"
                       >
                         -1
                       </button>
@@ -685,12 +685,12 @@ export function AnimeDetailModal() {
                         max={totalCap ?? undefined}
                         value={episodesWatched}
                         onChange={(e) => setEpisodesWatched(clampEpisode(Number(e.target.value)))}
-                        className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-center font-mono text-sm tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                        className="mineral-input h-9 w-full px-3 text-center font-mono text-sm tabular-nums"
                       />
                       <button
                         type="button"
                         onClick={() => setEpisodesWatched((prev) => clampEpisode(prev + 1))}
-                        className="h-9 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-3 font-mono text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24"
+                        className="gem-btn gem-btn-beryl gem-btn-sm h-9 px-3 font-mono text-xs"
                       >
                         +1
                       </button>
@@ -698,7 +698,7 @@ export function AnimeDetailModal() {
                   </div>
 
                   <div className="space-y-2">
-                    <span className="flex items-center gap-1.5 text-xs text-[#85858B]">
+                    <span className="flex items-center gap-1.5 text-xs text-[#758D9D]">
                       <ScoreIcon score={score} className="h-4 w-4" />
                       <span>Score</span>
                     </span>
@@ -706,23 +706,23 @@ export function AnimeDetailModal() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#EDEDED]/[0.06] bg-[#19191B]/70 px-3.5 py-2.5">
-                  <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[#EDEDED]">
+                <div className="mineral-panel flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+                  <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[#EDF4F7]">
                     <input
                       type="checkbox"
                       aria-label="Rewatching"
                       checked={isRewatching}
                       onChange={(e) => setIsRewatching(e.target.checked)}
-                      className="h-4 w-4 rounded border border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+                      className="h-4 w-4 rounded border border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
                     />
-                    <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#5CC2D6]" />
+                    <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
                     <span>Rewatching</span>
                   </label>
 
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="detail-times-rewatched"
-                      className="text-xs text-[#85858B]"
+                      className="text-xs text-[#758D9D]"
                     >
                       Times Rewatched
                     </label>
@@ -730,7 +730,7 @@ export function AnimeDetailModal() {
                       type="button"
                       onClick={() => setNumTimesRewatched((prev) => Math.max(0, prev - 1))}
                       aria-label="Decrease times rewatched"
-                      className="h-7 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 font-mono text-xs text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2 font-mono text-xs"
                     >
                       -1
                     </button>
@@ -743,13 +743,13 @@ export function AnimeDetailModal() {
                       onChange={(e) =>
                         setNumTimesRewatched(Math.max(0, Math.floor(Number(e.target.value) || 0)))
                       }
-                      className="h-7 w-16 rounded border border-[#EDEDED]/[0.08] bg-[#141415] px-2 text-center font-mono text-xs tabular-nums text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-7 w-16 px-2 text-center font-mono text-xs tabular-nums"
                     />
                     <button
                       type="button"
                       onClick={() => setNumTimesRewatched((prev) => prev + 1)}
                       aria-label="Increase times rewatched"
-                      className="h-7 rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 font-mono text-xs text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24"
+                      className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2 font-mono text-xs"
                     >
                       +1
                     </button>
@@ -757,14 +757,14 @@ export function AnimeDetailModal() {
                 </div>
 
                 <label className="block space-y-2">
-                  <span className="text-xs text-[#85858B]">Notes</span>
+                  <span className="text-xs text-[#758D9D]">Notes</span>
                   <textarea
                     aria-label="Notes"
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Personal notes, watch order, or audio track preference"
-                    className="w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input w-full px-3 py-2 text-sm"
                   />
                 </label>
 
@@ -773,7 +773,7 @@ export function AnimeDetailModal() {
                     type="button"
                     onClick={() => void handleSaveTracking()}
                     disabled={isSavingTracking}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                   >
                     <Save strokeWidth={1.5} className="h-4 w-4" />
                     {isSavingTracking ? "Saving" : "Save Changes"}
@@ -791,35 +791,35 @@ export function AnimeDetailModal() {
                 />
               )}
 
-              <section className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415]">
+              <section className="mineral-well">
                 <button
                   type="button"
                   aria-expanded={showOverrides}
                   onClick={() => setShowOverrides((prev) => !prev)}
-                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors duration-150 hover:bg-[#19191B]/60"
+                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors duration-150 hover:bg-[#142029]/60"
                 >
                   <div>
-                    <h3 className="text-sm font-medium text-[#EDEDED]">
+                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
                       Manual Matching Overrides
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#85858B]">
+                    <p className="mt-0.5 text-xs text-[#758D9D]">
                       Pin a local folder or custom title aliases for playback recognition
                     </p>
                   </div>
                   {showOverrides ? (
-                    <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#85858B]" />
+                    <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
                   ) : (
-                    <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#85858B]" />
+                    <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
                   )}
                 </button>
 
                 {showOverrides && (
-                <div className="space-y-4 border-t border-[#EDEDED]/[0.08] p-5">
+                <div className="space-y-4 border-t border-[#76C6D8]/[0.12] p-5">
 
                 <div className="space-y-2">
                   <label
                     htmlFor="detail-assigned-folder"
-                    className="block text-xs text-[#85858B]"
+                    className="block text-xs text-[#758D9D]"
                   >
                     Assigned Folder
                   </label>
@@ -831,21 +831,21 @@ export function AnimeDetailModal() {
                       value={assignedFolder}
                       onChange={(e) => setAssignedFolder(e.target.value)}
                       placeholder="D:\Anime\Sousou no Frieren"
-                      className="h-9 min-w-[200px] flex-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-mono text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-9 min-w-[200px] flex-1 px-3 font-mono text-sm"
                     />
                     <button
                       type="button"
                       onClick={() => void handleBrowseFolder()}
-                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                      className="gem-btn h-9 gap-2 px-3 text-xs"
                     >
-                      <FolderOpen strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
+                      <FolderOpen strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
                       Browse...
                     </button>
                     {assignedFolder && (
                       <button
                         type="button"
                         onClick={() => setAssignedFolder("")}
-                        className="h-9 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED]"
+                        className="gem-btn h-9 px-3 text-xs"
                       >
                         Clear
                       </button>
@@ -856,7 +856,7 @@ export function AnimeDetailModal() {
                 <div className="space-y-2">
                   <label
                     htmlFor="detail-custom-alias"
-                    className="block text-xs text-[#85858B]"
+                    className="block text-xs text-[#758D9D]"
                   >
                     Custom Title Aliases
                   </label>
@@ -874,14 +874,14 @@ export function AnimeDetailModal() {
                         }
                       }}
                       placeholder="Add alternate title or fansub name"
-                      className="h-9 flex-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-sm text-[#EDEDED] placeholder:text-[#85858B] focus:border-[#38A3B8]/70 focus:outline-none"
+                      className="mineral-input h-9 flex-1 px-3 text-sm"
                     />
                     <button
                       type="button"
                       onClick={handleAddAlias}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                      className="gem-btn h-9 gap-1.5 px-3 text-xs"
                     >
-                      <Plus strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
+                      <Plus strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
                       Add
                     </button>
                   </div>
@@ -891,14 +891,14 @@ export function AnimeDetailModal() {
                       {customAliases.map((alias) => (
                         <span
                           key={alias}
-                          className="inline-flex items-center gap-1.5 rounded border border-[#7289DA]/30 bg-[#7289DA]/12 px-2 py-1 text-xs text-[#94A7EB]"
+                          className="mineral-clasp inline-flex items-center gap-1.5 border border-[#7289DA]/35 bg-[#1F2849] px-2 py-1 text-xs text-[#B7C7FA]"
                         >
                           <span>{alias}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveAlias(alias)}
                             aria-label={`Remove alias ${alias}`}
-                            className="rounded p-0.5 text-[#94A7EB]/80 transition-colors duration-150 hover:bg-[#7289DA]/20 hover:text-[#EDEDED]"
+                            className="rounded p-0.5 text-[#B7C7FA]/80 transition-colors duration-150 hover:bg-[#7289DA]/25 hover:text-[#EDF4F7]"
                           >
                             <X strokeWidth={1.5} className="h-3.5 w-3.5" />
                           </button>
@@ -913,7 +913,7 @@ export function AnimeDetailModal() {
                     type="button"
                     onClick={() => void handleSaveOverrides()}
                     disabled={isSavingOverrides}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-4 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
                   >
                     <Save strokeWidth={1.5} className="h-4 w-4" />
                     {isSavingOverrides ? "Saving" : "Save Overrides"}
@@ -923,7 +923,7 @@ export function AnimeDetailModal() {
                 )}
               </section>
 
-              <section className="rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415]">
+              <section className="mineral-well">
                 <div className="flex flex-wrap items-center justify-between gap-2 p-5">
                   <button
                     type="button"
@@ -932,12 +932,12 @@ export function AnimeDetailModal() {
                     className="flex flex-1 items-center gap-2 text-left"
                   >
                     {showLocalEpisodes ? (
-                      <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#85858B]" />
+                      <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
                     ) : (
-                      <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#85858B]" />
+                      <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
                     )}
-                    <HardDrive strokeWidth={1.5} className="h-4 w-4 text-[#85858B]" />
-                    <h3 className="text-sm font-medium text-[#EDEDED]">
+                    <HardDrive strokeWidth={1.5} className="h-4 w-4 text-[#758D9D]" />
+                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
                       Local Episodes ({sortedLocalFiles.length})
                     </h3>
                   </button>
@@ -945,34 +945,34 @@ export function AnimeDetailModal() {
                   <button
                     type="button"
                     onClick={handleFindOnNyaa}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E]"
+                    className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                   >
-                    <Download strokeWidth={1.5} className="h-4 w-4 text-[#A1A1A6]" />
+                    <Download strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
                     Find on Nyaa
                   </button>
                 </div>
 
                 {showLocalEpisodes && (
-                <div className="border-t border-[#EDEDED]/[0.08] p-5">
+                <div className="border-t border-[#76C6D8]/[0.12] p-5">
 
                 {sortedLocalFiles.length === 0 ? (
-                  <p className="text-xs text-[#85858B]">
+                  <p className="text-xs text-[#758D9D]">
                     No local episode files matched yet. Assign a folder above or configure library
                     folders in Settings.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-[#EDEDED]/[0.08] overflow-hidden rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B]">
+                  <ul className="mineral-panel divide-y divide-[#76C6D8]/[0.1] overflow-hidden">
                     {sortedLocalFiles.map((file) => (
                       <li
                         key={`${file.episodeNumber}-${file.filePath}`}
                         className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="shrink-0 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 py-0.5 font-mono font-medium tabular-nums text-[#94A7EB]">
+                          <span className="mineral-clasp shrink-0 border border-[#7289DA]/35 bg-[#1F2849] px-2 py-0.5 font-mono font-medium tabular-nums text-[#B7C7FA]">
                             Ep {file.episodeNumber}
                           </span>
                           <span
-                            className="truncate font-medium text-[#EDEDED]"
+                            className="truncate font-medium text-[#EDF4F7]"
                             title={file.filePath}
                           >
                             {extractFilename(file.filePath)}
@@ -980,14 +980,14 @@ export function AnimeDetailModal() {
                         </div>
 
                         <div className="flex shrink-0 items-center gap-3">
-                          <span className="font-mono tabular-nums text-[#85858B]">
+                          <span className="font-mono tabular-nums text-[#758D9D]">
                             {formatFileSize(file.fileSize)}
                           </span>
                           <button
                             type="button"
                             onClick={() => void handlePlayFile(file.filePath)}
                             disabled={playingFilePath === file.filePath}
-                            className="inline-flex h-7 items-center gap-1.5 rounded border border-[#34B37E]/35 bg-[#34B37E]/14 px-2.5 text-xs font-medium text-[#4CC38A] transition-colors duration-150 hover:bg-[#34B37E]/24 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="gem-btn gem-btn-emerald gem-btn-sm h-7 gap-1.5 px-2.5 text-xs"
                           >
                             <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
                             Play
@@ -1003,19 +1003,19 @@ export function AnimeDetailModal() {
 
               <section
                 aria-label="Similar by theme and synopsis"
-                className="space-y-3 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-5"
+                className="mineral-well space-y-3 p-5"
               >
                 <div className="flex items-center gap-2">
-                  <Sparkles strokeWidth={1.5} className="h-4 w-4 text-[#5CC2D6]" />
-                  <h3 className="text-sm font-medium text-[#EDEDED]">
+                  <Sparkles strokeWidth={1.5} className="h-4 w-4 text-[#67D0E4]" />
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
                     Similar by theme &amp; synopsis
                   </h3>
                 </div>
 
                 {isLoadingSimilar ? (
-                  <p className="text-xs text-[#85858B]">Finding similar titles...</p>
+                  <p className="text-xs text-[#758D9D]">Finding similar titles...</p>
                 ) : similarAnime.length === 0 ? (
-                  <p className="text-xs text-[#85858B]">
+                  <p className="text-xs text-[#758D9D]">
                     No close theme matches available right now.
                   </p>
                 ) : (
@@ -1031,9 +1031,9 @@ export function AnimeDetailModal() {
                       return (
                         <div
                           key={key}
-                          className="flex gap-3 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] p-2.5"
+                          className="mineral-slab flex gap-3 p-2.5"
                         >
-                          <div className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+                          <div className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014]">
                             <ReliablePoster
                               coverUrl={rec.anime.coverUrl}
                               title={rec.anime.title}
@@ -1042,16 +1042,16 @@ export function AnimeDetailModal() {
                           </div>
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-medium tabular-nums text-[#5CC2D6]">
+                              <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
                                 {rec.matchPercent}% match
                               </span>
                               {rec.anime.score !== null && rec.anime.score > 0 && (
-                                <span className="font-mono text-xs tabular-nums text-[#85858B]">
+                                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                                   {rec.anime.score.toFixed(1)}
                                 </span>
                               )}
                             </div>
-                            <p className="line-clamp-1 text-xs font-medium text-[#EDEDED]">
+                            <p className="font-display line-clamp-1 text-xs font-semibold text-[#EDF4F7]">
                               {rec.anime.title}
                             </p>
                             {rec.reasons.length > 0 && (
@@ -1059,7 +1059,7 @@ export function AnimeDetailModal() {
                                 {rec.reasons.slice(0, 3).map((reason) => (
                                   <span
                                     key={reason}
-                                    className="rounded border border-[#7289DA]/30 bg-[#7289DA]/14 px-1.5 py-0.5 text-[11px] text-[#94A7EB]"
+                                    className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
                                   >
                                     {reason}
                                   </span>
@@ -1071,7 +1071,7 @@ export function AnimeDetailModal() {
                                 <button
                                   type="button"
                                   onClick={() => setSelectedAnimeId(existing.id)}
-                                  className="inline-flex h-7 items-center gap-1 rounded border border-[#7289DA]/35 bg-[#7289DA]/14 px-2 text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/24"
+                                  className="gem-btn gem-btn-sapphire gem-btn-sm h-7 gap-1 px-2 text-xs"
                                 >
                                   <CheckCircle2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                                   <span>In List</span>
@@ -1081,7 +1081,7 @@ export function AnimeDetailModal() {
                                   type="button"
                                   onClick={() => void handleAddSimilar(rec.anime)}
                                   disabled={addingSimilarKey !== null}
-                                  className="inline-flex h-7 items-center gap-1 rounded border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="gem-btn gem-btn-beryl gem-btn-sm h-7 gap-1 px-2 text-xs"
                                 >
                                   <span>
                                     {addingSimilarKey === key ? "Adding" : "+ Plan to Watch"}

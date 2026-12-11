@@ -3,19 +3,19 @@ import type { MangaEntry, MangaStatus, PublishingStatus } from "./types";
 export type MangaSortKey = "updated" | "finishDate" | "title" | "progress" | "score";
 
 export const MANGA_STATUS_BADGE_CLASSES: Record<MangaStatus, string> = {
-  reading: "border-[#38A3B8]/35 bg-[#38A3B8]/14 text-[#5CC2D6]",
-  completed: "border-[#4CC38A]/35 bg-[#4CC38A]/14 text-[#4CC38A]",
-  onHold: "border-[#D9A14A]/35 bg-[#D9A14A]/14 text-[#D9A14A]",
-  dropped: "border-[#E5484D]/35 bg-[#E5484D]/14 text-[#E5484D]",
-  planToRead: "border-[#EDEDED]/[0.12] bg-[#232325] text-[#A1A1A6]",
+  reading: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
+  completed: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
+  onHold: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+  dropped: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
+  planToRead: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
 };
 
 export const PUBLISHING_BADGE_CLASSES: Record<PublishingStatus, string> = {
-  currentlyPublishing: "border-[#4CC38A]/35 bg-[#4CC38A]/14 text-[#4CC38A]",
-  finished: "border-[#EDEDED]/[0.12] bg-[#232325] text-[#A1A1A6]",
-  notYetPublished: "border-[#7289DA]/35 bg-[#7289DA]/14 text-[#94A7EB]",
-  onHiatus: "border-[#D9A14A]/35 bg-[#D9A14A]/14 text-[#D9A14A]",
-  discontinued: "border-[#E5484D]/35 bg-[#E5484D]/14 text-[#E5484D]",
+  currentlyPublishing: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
+  finished: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
+  notYetPublished: "border-[#7289DA]/40 bg-[#1F2849] text-[#B7C7FA]",
+  onHiatus: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+  discontinued: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
 };
 
 export function matchesMangaSearch(entry: MangaEntry, query: string): boolean {

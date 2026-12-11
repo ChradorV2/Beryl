@@ -19,12 +19,12 @@ function SkeletonGrid() {
       {Array.from({ length: 6 }, (_, idx) => (
         <div
           key={idx}
-          className="overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+          className="mineral-slab overflow-hidden"
         >
-          <div className="aspect-[2/3] w-full bg-[#1F1F22]" />
+          <div className="poster-shimmer aspect-[2/3] w-full" />
           <div className="space-y-2 p-3">
-            <div className="h-4 w-3/4 rounded bg-[#232325]" />
-            <div className="h-3 w-1/2 rounded bg-[#232325]" />
+            <div className="h-4 w-3/4 rounded bg-[#1B2933]" />
+            <div className="h-3 w-1/2 rounded bg-[#1B2933]" />
           </div>
         </div>
       ))}
@@ -174,13 +174,13 @@ export function ForYouPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles strokeWidth={1.5} className="h-5 w-5 text-[#5CC2D6]" />
-            <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">For You</h1>
+            <Sparkles strokeWidth={1.5} className="h-5 w-5 text-[#67D0E4]" />
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">For You</h1>
           </div>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Local content-based recommendations matched by weighted theme tags, genres, and
             synopsis similarity
           </p>
@@ -189,22 +189,22 @@ export function ForYouPage() {
         <div
           role="tablist"
           aria-label="For You media type"
-          className="flex items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+          className="mineral-well flex items-center gap-1 p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={mediaTab === "anime"}
             onClick={() => setMediaTab("anime")}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+            className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
               mediaTab === "anime"
-                ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                ? "gem-btn gem-btn-beryl gem-btn-sm"
+                : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
             }`}
           >
             <Tv
               strokeWidth={1.5}
-              className={`h-3.5 w-3.5 ${mediaTab === "anime" ? "text-[#5CC2D6]" : "text-[#85858B]"}`}
+              className={`h-3.5 w-3.5 ${mediaTab === "anime" ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
             />
             <span>Anime</span>
           </button>
@@ -214,15 +214,15 @@ export function ForYouPage() {
             role="tab"
             aria-selected={mediaTab === "manga"}
             onClick={() => setMediaTab("manga")}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+            className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
               mediaTab === "manga"
-                ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                ? "gem-btn gem-btn-beryl gem-btn-sm"
+                : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
             }`}
           >
             <BookOpen
               strokeWidth={1.5}
-              className={`h-3.5 w-3.5 ${mediaTab === "manga" ? "text-[#5CC2D6]" : "text-[#85858B]"}`}
+              className={`h-3.5 w-3.5 ${mediaTab === "manga" ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
             />
             <span>Manga</span>
           </button>
@@ -236,16 +236,16 @@ export function ForYouPage() {
               <div
                 role="group"
                 aria-label="Anime recommendation mode"
-                className="flex items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+                className="mineral-well flex items-center gap-1 p-1"
               >
                 <button
                   type="button"
                   aria-pressed={animeMode === "forYou"}
                   onClick={() => setAnimeMode("forYou")}
-                  className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                  className={`h-8 px-3 text-xs transition-colors duration-150 ${
                     animeMode === "forYou"
-                      ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                      ? "gem-btn gem-btn-beryl gem-btn-sm"
+                      : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                   }`}
                 >
                   For You
@@ -254,10 +254,10 @@ export function ForYouPage() {
                   type="button"
                   aria-pressed={animeMode === "similar"}
                   onClick={() => setAnimeMode("similar")}
-                  className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                  className={`h-8 px-3 text-xs transition-colors duration-150 ${
                     animeMode === "similar"
-                      ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                      ? "gem-btn gem-btn-beryl gem-btn-sm"
+                      : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                   }`}
                 >
                   Similar to...
@@ -269,7 +269,7 @@ export function ForYouPage() {
                   aria-label="Reference anime"
                   value={effectiveAnimeSeedId !== null ? String(effectiveAnimeSeedId) : ""}
                   onChange={(e) => setAnimeSeedId(Number(e.target.value))}
-                  className="max-w-xs rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-9 max-w-xs px-3 text-xs font-medium"
                 >
                   {sortedAnimeSeeds.map((entry) => (
                     <option key={entry.id} value={String(entry.id)}>
@@ -285,41 +285,41 @@ export function ForYouPage() {
               type="button"
               onClick={() => void loadAnimeRecs()}
               disabled={isLoadingAnime || sortedAnimeSeeds.length === 0}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn h-9 gap-2 px-3.5 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isLoadingAnime ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isLoadingAnime ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </button>
           </div>
 
           {sortedAnimeSeeds.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 Build your anime library to unlock For You picks
               </h2>
-              <p className="mt-1 max-w-lg text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-lg text-sm text-[#9BB0BE]">
                 Sync or import your MyAnimeList in Settings, or add favorites from Discover so we
                 can match themes and synopses to your taste.
               </p>
               <button
                 type="button"
                 onClick={() => setActiveTab("settings")}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+                className="gem-btn gem-btn-beryl mt-4 h-9 gap-2 px-4 text-xs"
               >
                 <Settings strokeWidth={1.5} className="h-4 w-4" />
                 Open Settings
               </button>
             </div>
           ) : animeError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to compute anime recommendations: {animeError}</span>
               <button
                 type="button"
                 onClick={() => void loadAnimeRecs()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -327,11 +327,11 @@ export function ForYouPage() {
           ) : isLoadingAnime ? (
             <SkeletonGrid />
           ) : animeRecs.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No new anime recommendations found
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Rate more shows in your library or pick another reference title
               </p>
             </div>
@@ -359,16 +359,16 @@ export function ForYouPage() {
               <div
                 role="group"
                 aria-label="Manga recommendation mode"
-                className="flex items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+                className="mineral-well flex items-center gap-1 p-1"
               >
                 <button
                   type="button"
                   aria-pressed={mangaMode === "forYou"}
                   onClick={() => setMangaMode("forYou")}
-                  className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                  className={`h-8 px-3 text-xs transition-colors duration-150 ${
                     mangaMode === "forYou"
-                      ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                      ? "gem-btn gem-btn-beryl gem-btn-sm"
+                      : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                   }`}
                 >
                   For You
@@ -377,10 +377,10 @@ export function ForYouPage() {
                   type="button"
                   aria-pressed={mangaMode === "similar"}
                   onClick={() => setMangaMode("similar")}
-                  className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                  className={`h-8 px-3 text-xs transition-colors duration-150 ${
                     mangaMode === "similar"
-                      ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                      ? "gem-btn gem-btn-beryl gem-btn-sm"
+                      : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:text-[#EDF4F7]"
                   }`}
                 >
                   Similar to...
@@ -392,7 +392,7 @@ export function ForYouPage() {
                   aria-label="Reference manga"
                   value={effectiveMangaSeedId !== null ? String(effectiveMangaSeedId) : ""}
                   onChange={(e) => setMangaSeedId(Number(e.target.value))}
-                  className="max-w-xs rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 py-2 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-9 max-w-xs px-3 text-xs font-medium"
                 >
                   {sortedMangaSeeds.map((entry) => (
                     <option key={entry.id} value={String(entry.id)}>
@@ -408,41 +408,41 @@ export function ForYouPage() {
               type="button"
               onClick={() => void loadMangaRecs()}
               disabled={isLoadingManga || sortedMangaSeeds.length === 0}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn h-9 gap-2 px-3.5 text-xs"
             >
               <RefreshCw
                 strokeWidth={1.5}
-                className={`h-4 w-4 text-[#A1A1A6] ${isLoadingManga ? "animate-spin" : ""}`}
+                className={`h-4 w-4 text-[#9BB0BE] ${isLoadingManga ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </button>
           </div>
 
           {sortedMangaSeeds.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 Build your manga library to unlock For You picks
               </h2>
-              <p className="mt-1 max-w-lg text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-lg text-sm text-[#9BB0BE]">
                 Sync or import your MyAnimeList manga list in Settings, or add favorites from
                 Discover to get content-based manga recommendations.
               </p>
               <button
                 type="button"
                 onClick={() => setActiveTab("settings")}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+                className="gem-btn gem-btn-beryl mt-4 h-9 gap-2 px-4 text-xs"
               >
                 <Settings strokeWidth={1.5} className="h-4 w-4" />
                 Open Settings
               </button>
             </div>
           ) : mangaError ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to compute manga recommendations: {mangaError}</span>
               <button
                 type="button"
                 onClick={() => void loadMangaRecs()}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -450,11 +450,11 @@ export function ForYouPage() {
           ) : isLoadingManga ? (
             <SkeletonGrid />
           ) : mangaRecs.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 No new manga recommendations found
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Rate more manga in your library or pick another reference title
               </p>
             </div>

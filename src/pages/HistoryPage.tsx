@@ -109,27 +109,27 @@ export function HistoryPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">History</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">History</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Recent episode updates, status edits, and sync logs
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xs tabular-nums text-[#85858B]">
+          <span className="font-mono text-xs tabular-nums text-[#758D9D]">
             {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
           </span>
           <button
             type="button"
             onClick={() => void loadHistory()}
             disabled={isLoading}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:opacity-50"
+            className="gem-btn h-9 gap-2 px-3.5 text-xs"
           >
             <RefreshCw
               strokeWidth={1.5}
-              className={`h-4 w-4 text-[#A1A1A6] ${isLoading ? "animate-spin" : ""}`}
+              className={`h-4 w-4 text-[#9BB0BE] ${isLoading ? "animate-spin" : ""}`}
             />
             <span>Refresh</span>
           </button>
@@ -137,7 +137,7 @@ export function HistoryPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1">
+        <div className="mineral-well flex flex-wrap items-center gap-1 p-1">
           {FILTER_PILLS.map((pill) => {
             const active = sourceFilter === pill.id;
             return (
@@ -146,10 +146,10 @@ export function HistoryPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSourceFilter(pill.id)}
-                className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+                className={`h-8 px-3 text-xs transition-colors duration-150 ${
                   active
-                    ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                    ? "gem-btn gem-btn-beryl gem-btn-sm"
+                    : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                 }`}
               >
                 {pill.label}
@@ -161,7 +161,7 @@ export function HistoryPage() {
         <div className="relative flex w-full max-w-sm items-center">
           <Search
             strokeWidth={1.5}
-            className="pointer-events-none absolute left-3 h-4 w-4 text-[#85858B]"
+            className="pointer-events-none absolute left-3 z-10 h-4 w-4 text-[#758D9D]"
           />
           <input
             type="text"
@@ -169,14 +169,14 @@ export function HistoryPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter history"
             aria-label="Filter history events"
-            className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] pl-9 pr-8 text-sm text-[#EDEDED] placeholder:text-[#85858B] transition-colors duration-150 focus:border-[#38A3B8]/70 focus:outline-none"
+            className="mineral-input h-9 w-full pl-9 pr-8 text-sm"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear history search"
-              className="absolute right-2 rounded p-1 text-[#85858B] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+              className="absolute right-2 rounded p-1 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
             >
               <X strokeWidth={1.5} className="h-4 w-4" />
             </button>
@@ -185,12 +185,12 @@ export function HistoryPage() {
       </div>
 
       {error ? (
-        <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+        <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
           <span>Failed to load history: {error}</span>
           <button
             type="button"
             onClick={() => void loadHistory()}
-            className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+            className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
           >
             Retry
           </button>
@@ -200,34 +200,34 @@ export function HistoryPage() {
           {Array.from({ length: 5 }, (_, idx) => (
             <div
               key={idx}
-              className="h-16 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+              className="mineral-slab h-16"
             />
           ))}
         </div>
       ) : filteredEvents.length === 0 ? (
-        <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-          <h2 className="text-base font-medium text-[#EDEDED]">No history events found</h2>
-          <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+        <div className="mineral-panel flex flex-col items-start p-8">
+          <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No history events found</h2>
+          <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
             {events.length === 0
               ? "Episode progress, status updates, and sync summaries appear here"
               : "No timeline entries match the active filters"}
           </p>
         </div>
       ) : (
-        <div className="relative space-y-2 pl-5 before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-px before:bg-[#EDEDED]/[0.08]">
+        <div className="relative space-y-2 pl-5 before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-px before:bg-[#76C6D8]/[0.16]">
           {filteredEvents.map((event) => {
             const actionLabel = normalizeKindLabel(event.kind);
             const sourceLabel = event.source.trim().toLowerCase() || "manual";
-            const dotClass = SOURCE_DOT_CLASSES[sourceLabel] ?? "bg-[#85858B]";
+            const dotClass = SOURCE_DOT_CLASSES[sourceLabel] ?? "bg-[#758D9D]";
 
             return (
               <div
                 key={event.id}
-                className="relative flex flex-col gap-2 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] px-4 py-3 transition-colors duration-150 hover:border-[#EDEDED]/[0.14] sm:flex-row sm:items-center sm:justify-between"
+                className="mineral-slab mineral-slab-interactive relative flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute top-5 -left-[17px] h-2 w-2 rounded-full ring-2 ring-[#141415] ${dotClass}`}
+                  className={`absolute top-5 -left-[17px] h-2 w-2 rotate-45 ring-2 ring-[#0F171D] ${dotClass}`}
                 />
 
                 <div className="min-w-0 flex-1 space-y-1">
@@ -236,32 +236,32 @@ export function HistoryPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedAnimeId(event.animeId)}
-                        className="truncate text-left text-sm font-medium text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+                        className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
                       >
                         {event.animeTitle}
                       </button>
                     ) : (
-                      <span className="truncate text-sm font-medium text-[#EDEDED]">
+                      <span className="font-display truncate text-[15px] font-semibold text-[#EDF4F7]">
                         {event.animeTitle}
                       </span>
                     )}
 
-                    <span className="font-mono text-xs text-[#85858B]">
+                    <span className="font-mono text-xs text-[#758D9D]">
                       {actionLabel} · {sourceLabel}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#A1A1A6]">{event.details}</p>
+                  <p className="text-xs text-[#9BB0BE]">{event.details}</p>
                 </div>
 
                 <div
                   className="shrink-0 text-left font-mono sm:text-right"
                   title={new Date(event.timestamp * 1000).toLocaleString()}
                 >
-                  <div className="text-xs tabular-nums text-[#EDEDED]">
+                  <div className="text-xs tabular-nums text-[#EDF4F7]">
                     {formatRelativeTime(event.timestamp)}
                   </div>
-                  <div className="text-xs tabular-nums text-[#85858B]">
+                  <div className="text-xs tabular-nums text-[#758D9D]">
                     {formatExactTime(event.timestamp)}
                   </div>
                 </div>

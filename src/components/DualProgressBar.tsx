@@ -111,7 +111,7 @@ export function DualProgressBar({
         {Array.from({ length: gridColumns }, (_, idx) => (
           <span
             key={idx}
-            className="h-full border-r border-[#141415]/25 last:border-r-0"
+            className="h-full border-r border-[#0A1014]/40 last:border-r-0"
           />
         ))}
       </div>
@@ -127,10 +127,10 @@ export function DualProgressBar({
       aria-valuemax={denominator}
       className={`flex w-full flex-col gap-1 ${className}`.trim()}
     >
-      <div className="relative h-2 w-full overflow-hidden rounded bg-[#233A40]">
+      <div className="relative h-2 w-full overflow-hidden rounded-xs border border-[#76C6D8]/14 bg-[#0B1217]">
         <div
           data-testid="watched-fill"
-          className="absolute inset-y-0 left-0 rounded-l bg-[#38A3B8]"
+          className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#2D889C] to-[#5CC2D6]"
           style={{ width: `${watchedPercent}%` }}
         />
         {dividerOverlay}
@@ -138,13 +138,13 @@ export function DualProgressBar({
       {segments.length > 0 && (
         <div
           aria-label="Found episodes in library"
-          className="relative h-1.5 w-full overflow-hidden rounded bg-[#2A2F45]"
+          className="relative h-1.5 w-full overflow-hidden rounded-xs border border-[#7289DA]/16 bg-[#111827]"
         >
           {segments.map((seg) => (
             <div
               key={seg.key}
               data-testid="local-episode-segment"
-              className="absolute inset-y-0 bg-[#7289DA]"
+              className="absolute inset-y-0 bg-gradient-to-r from-[#5D75CE] to-[#8EA4F0]"
               style={{
                 left: `${seg.leftPct}%`,
                 width: `${seg.widthPct}%`,

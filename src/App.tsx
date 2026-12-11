@@ -315,13 +315,13 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#141415] text-[#EDEDED]">
+    <div className="beryl-canvas flex h-screen w-screen overflow-hidden text-[#EDF4F7]">
       <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar />
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-6 py-6 lg:px-8 lg:py-8">
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
           <div
             data-testid={`page-slot-${activeTab}`}
             className="mx-auto flex w-full max-w-[1520px] flex-col gap-6"

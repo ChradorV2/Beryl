@@ -16,11 +16,11 @@ export function clearPosterCacheForTesting(): void {
 }
 
 const FALLBACK_GRADIENTS = [
-  "from-[#232325] to-[#161618]",
-  "from-[#222226] to-[#151517]",
-  "from-[#242428] to-[#161619]",
-  "from-[#212124] to-[#141416]",
-  "from-[#252528] to-[#17171A]",
+  "from-[#1B2C38] to-[#0E171E]",
+  "from-[#1D283A] to-[#0F1522]",
+  "from-[#172F32] to-[#0D181B]",
+  "from-[#1E2B36] to-[#101820]",
+  "from-[#222B3D] to-[#101624]",
 ];
 
 const STOP_WORDS = new Set([
@@ -165,7 +165,7 @@ export function ReliablePoster({
       <div
         data-testid="poster-shimmer"
         aria-label={title}
-        className={`poster-shimmer relative overflow-hidden bg-[#1F1F22] ring-1 ring-inset ring-[#EDEDED]/[0.06] ${className}`.trim()}
+        className={`poster-shimmer relative overflow-hidden ring-1 ring-inset ring-[#76C6D8]/[0.1] ${className}`.trim()}
       />
     );
   }
@@ -173,7 +173,7 @@ export function ReliablePoster({
   if (activeSrc && !isErrored) {
     return (
       <div
-        className={`relative overflow-hidden bg-[#19191B] ring-1 ring-inset ring-[#EDEDED]/[0.08] ${className}`.trim()}
+        className={`relative overflow-hidden bg-[#121C24] ring-1 ring-inset ring-[#76C6D8]/[0.12] ${className}`.trim()}
       >
         <img
           src={activeSrc}
@@ -201,15 +201,15 @@ export function ReliablePoster({
   return (
     <div
       data-testid="poster-fallback"
-      className={`relative flex flex-col justify-between overflow-hidden bg-gradient-to-b ${gradientClass} p-3 ring-1 ring-inset ring-[#EDEDED]/[0.08] ${className}`.trim()}
+      className={`relative flex flex-col justify-between overflow-hidden bg-gradient-to-b ${gradientClass} p-3 ring-1 ring-inset ring-[#76C6D8]/[0.14] ${className}`.trim()}
     >
       <div className="relative flex flex-1 items-center justify-center">
-        <span className="select-none font-mono text-2xl font-medium text-[#85858B]">
+        <span className="select-none font-mono text-2xl font-medium text-[#758D9D]">
           {initials}
         </span>
       </div>
       <div className="relative">
-        <p className="line-clamp-2 text-xs font-medium leading-snug text-[#EDEDED]">
+        <p className="font-display line-clamp-2 text-xs font-semibold leading-snug text-[#EDF4F7]">
           {title}
         </p>
       </div>

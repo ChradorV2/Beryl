@@ -795,17 +795,17 @@ export function TorrentsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDEDED]/[0.08] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
         <div>
-          <h1 className="text-2xl font-medium leading-tight text-[#EDEDED]">Torrents</h1>
-          <p className="mt-1 text-sm text-[#A1A1A6]">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] leading-tight text-[#EDF4F7]">Torrents</h1>
+          <p className="mt-1 text-sm text-[#9BB0BE]">
             Search nyaa.si releases and track qBittorrent downloads
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {activeView === "search" && hasSearched && !isSearching && !error && (
-            <span className="font-mono text-xs tabular-nums text-[#85858B]">
+            <span className="font-mono text-xs tabular-nums text-[#758D9D]">
               {visibleResults.length}
               {visibleResults.length !== results.length ? ` / ${results.length}` : ""}{" "}
               {visibleResults.length === 1 ? "release" : "releases"}
@@ -815,17 +815,17 @@ export function TorrentsPage() {
           <div
             role="tablist"
             aria-label="Torrents view"
-            className="flex items-center gap-1 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-1"
+            className="mineral-well flex items-center gap-1 p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeView === "search"}
               onClick={() => setActiveView("search")}
-              className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+              className={`h-8 gap-2 px-3 text-xs transition-colors duration-150 ${
                 activeView === "search"
-                  ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                  ? "gem-btn gem-btn-beryl gem-btn-sm"
+                  : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
               }`}
             >
               <span>Search</span>
@@ -836,15 +836,15 @@ export function TorrentsPage() {
               role="tab"
               aria-selected={activeView === "downloads"}
               onClick={() => setActiveView("downloads")}
-              className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${
+              className={`h-8 gap-2 px-3 text-xs transition-colors duration-150 ${
                 activeView === "downloads"
-                  ? "bg-[#232325] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "text-[#A1A1A6] hover:text-[#EDEDED]"
+                  ? "gem-btn gem-btn-beryl gem-btn-sm"
+                  : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
               }`}
             >
               <span>Downloads</span>
               {activeDownloadsCount > 0 && (
-                <span className="font-mono text-xs tabular-nums text-[#5CC2D6]">
+                <span className="font-mono text-xs tabular-nums text-[#8CE6F7]">
                   {activeDownloadsCount}
                 </span>
               )}
@@ -855,11 +855,11 @@ export function TorrentsPage() {
 
       {activeView === "downloads" ? (
         !isQBitConfigured ? (
-          <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-            <h2 className="text-base font-medium text-[#EDEDED]">
+          <div className="mineral-panel flex flex-col items-start p-8">
+            <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
               qBittorrent WebUI not configured
             </h2>
-            <p className="mt-1 max-w-lg text-sm text-[#A1A1A6]">
+            <p className="mt-1 max-w-lg text-sm text-[#9BB0BE]">
               Switch Torrent Handoff Mode to qBittorrent WebUI API and enter your WebUI URL in
               Settings to track live downloads, control torrents, and auto-rescan completed
               episodes.
@@ -867,7 +867,7 @@ export function TorrentsPage() {
             <button
               type="button"
               onClick={() => setActiveTab("settings")}
-              className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98]"
+              className="gem-btn gem-btn-beryl mt-4 h-9 gap-2 px-4 text-xs"
             >
               <Settings strokeWidth={1.5} className="h-4 w-4" />
               <span>Configure in Settings</span>
@@ -876,7 +876,7 @@ export function TorrentsPage() {
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-mono text-xs tabular-nums text-[#85858B]">
+              <span className="font-mono text-xs tabular-nums text-[#758D9D]">
                 {downloads.length} tracked {downloads.length === 1 ? "torrent" : "torrents"} (tag:
                 beryl)
               </span>
@@ -884,23 +884,23 @@ export function TorrentsPage() {
                 type="button"
                 disabled={isLoadingDownloads}
                 onClick={() => void fetchDownloads(false)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:opacity-50"
+                className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
               >
                 <RefreshCw
                   strokeWidth={1.5}
-                  className={`h-4 w-4 text-[#A1A1A6] ${isLoadingDownloads ? "animate-spin" : ""}`}
+                  className={`h-4 w-4 text-[#9BB0BE] ${isLoadingDownloads ? "animate-spin" : ""}`}
                 />
                 <span>Refresh</span>
               </button>
             </div>
 
             {downloadsError && (
-              <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+              <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
                 <span>qBittorrent error: {downloadsError}</span>
                 <button
                   type="button"
                   onClick={() => void fetchDownloads(false)}
-                  className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                  className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
                 >
                   Retry
                 </button>
@@ -912,22 +912,22 @@ export function TorrentsPage() {
                 {Array.from({ length: 3 }, (_, idx) => (
                   <div
                     key={idx}
-                    className="h-20 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+                    className="mineral-slab h-20"
                   />
                 ))}
               </div>
             ) : downloads.length === 0 ? (
-              <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-                <h2 className="text-base font-medium text-[#EDEDED]">
+              <div className="mineral-panel flex flex-col items-start p-8">
+                <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                   No active downloads
                 </h2>
-                <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+                <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                   Torrents handed off from Beryl are tagged with beryl and appear here with live
                   progress
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#EDEDED]/[0.06] overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]">
+              <div className="mineral-panel divide-y divide-[#76C6D8]/[0.1] overflow-hidden">
                 {downloads.map((torrent) => {
                   const pct = Math.min(100, Math.max(0, torrent.progress * 100));
                   const paused = isTorrentPaused(torrent);
@@ -943,16 +943,16 @@ export function TorrentsPage() {
                     >
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-medium text-[#EDEDED]">
+                          <span className="font-display truncate text-sm font-semibold text-[#EDF4F7]">
                             {torrent.name}
                           </span>
                           <span
-                            className={`rounded border px-2 py-0.5 text-xs ${
+                            className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${
                               completed
-                                ? "border-[#4CC38A]/35 bg-[#4CC38A]/12 text-[#4CC38A]"
+                                ? "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]"
                                 : paused
-                                  ? "border-[#D9A14A]/35 bg-[#D9A14A]/12 text-[#D9A14A]"
-                                  : "border-[#38A3B8]/35 bg-[#38A3B8]/12 text-[#5CC2D6]"
+                                  ? "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]"
+                                  : "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]"
                             }`}
                           >
                             {stateLabel}
@@ -960,29 +960,31 @@ export function TorrentsPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <div className="h-2 flex-1 overflow-hidden rounded bg-[#232325]">
+                          <div className="mineral-well h-2 flex-1 overflow-hidden rounded-xs">
                             <div
-                              className={`h-full rounded-l ${
-                                completed ? "bg-[#4CC38A]" : "bg-[#38A3B8]"
+                              className={`h-full ${
+                                completed
+                                  ? "bg-gradient-to-r from-[#2D9E6C] to-[#72E3AD]"
+                                  : "bg-gradient-to-r from-[#2D889C] to-[#5CC2D6]"
                               }`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="w-12 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-[#EDEDED]">
+                          <span className="w-12 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-[#EDF4F7]">
                             {pct.toFixed(1)}%
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#85858B]">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#758D9D]">
                           <span>{formatFileSize(torrent.size)}</span>
-                          <span className="text-[#5CC2D6]">
+                          <span className="text-[#67D0E4]">
                             DL {formatSpeed(torrent.dlspeed)}
                           </span>
                           <span>ETA {formatEta(torrent.eta)}</span>
                           <span>
                             Peers{" "}
-                            <span className="text-[#4CC38A]">{torrent.numSeeds}</span> /{" "}
-                            <span className="text-[#E5484D]">{torrent.numLeechs}</span>
+                            <span className="text-[#72E3AD]">{torrent.numSeeds}</span> /{" "}
+                            <span className="text-[#FCA5A9]">{torrent.numLeechs}</span>
                           </span>
                         </div>
                       </div>
@@ -993,7 +995,7 @@ export function TorrentsPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => void handleControlTorrent(torrent, "resume")}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-3 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/24 disabled:opacity-40"
+                            className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                           >
                             <Play strokeWidth={1.5} className="h-3.5 w-3.5" />
                             <span>Resume</span>
@@ -1003,9 +1005,9 @@ export function TorrentsPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => void handleControlTorrent(torrent, "pause")}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-40"
+                            className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                           >
-                            <Pause strokeWidth={1.5} className="h-3.5 w-3.5 text-[#A1A1A6]" />
+                            <Pause strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
                             <span>Pause</span>
                           </button>
                         )}
@@ -1015,7 +1017,7 @@ export function TorrentsPage() {
                           disabled={busy}
                           onClick={() => void handleControlTorrent(torrent, "remove")}
                           aria-label={`Remove ${torrent.name}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E5484D]/35 bg-[#E5484D]/12 px-3 text-xs font-medium text-[#E5484D] transition-colors duration-150 hover:bg-[#E5484D]/20 disabled:opacity-40"
+                          className="gem-btn gem-btn-garnet gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                         >
                           <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                           <span>Remove</span>
@@ -1032,13 +1034,13 @@ export function TorrentsPage() {
         <>
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-4 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-4"
+            className="mineral-panel flex flex-col gap-4 p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex min-w-[240px] flex-1 items-center">
                 <Search
                   strokeWidth={1.5}
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#85858B]"
+                  className="pointer-events-none absolute left-3 z-10 h-4 w-4 text-[#758D9D]"
                 />
                 <input
                   type="text"
@@ -1046,14 +1048,14 @@ export function TorrentsPage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search nyaa.si releases"
                   aria-label="Search Nyaa torrents"
-                  className="h-9 w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] pl-9 pr-8 text-sm text-[#EDEDED] placeholder:text-[#85858B] transition-colors duration-150 focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-9 w-full pl-9 pr-8 text-sm"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label="Clear torrent search"
-                    className="absolute right-2 rounded p-1 text-[#85858B] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+                    className="absolute right-2 rounded p-1 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
                   >
                     <X strokeWidth={1.5} className="h-4 w-4" />
                   </button>
@@ -1063,7 +1065,7 @@ export function TorrentsPage() {
               <button
                 type="submit"
                 disabled={isSearching}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
               >
                 <Search strokeWidth={1.5} className="h-4 w-4" />
                 <span>{isSearching ? "Searching" : "Search"}</span>
@@ -1075,24 +1077,24 @@ export function TorrentsPage() {
                 onClick={handleRefreshSearch}
                 aria-label="Refresh torrents"
                 title="Refresh results"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:cursor-not-allowed disabled:opacity-50"
+                className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
               >
                 <RefreshCw
                   strokeWidth={1.5}
-                  className={`h-4 w-4 text-[#A1A1A6] ${isSearching ? "animate-spin" : ""}`}
+                  className={`h-4 w-4 text-[#9BB0BE] ${isSearching ? "animate-spin" : ""}`}
                 />
                 <span>Refresh</span>
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <label className="flex items-center gap-2 text-[#85858B]">
+              <label className="flex items-center gap-2 text-[#758D9D]">
                 <span>Category</span>
                 <select
                   aria-label="Category"
                   value={category}
                   onChange={(e) => handleCategoryChange(e.target.value)}
-                  className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 py-1.5 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-8 px-2.5 text-xs font-medium"
                 >
                   {NYAA_CATEGORIES.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1102,13 +1104,13 @@ export function TorrentsPage() {
                 </select>
               </label>
 
-              <label className="flex items-center gap-2 text-[#85858B]">
+              <label className="flex items-center gap-2 text-[#758D9D]">
                 <span>Filter</span>
                 <select
                   aria-label="Filter"
                   value={filter}
                   onChange={(e) => handleFilterChange(e.target.value)}
-                  className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 py-1.5 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                  className="mineral-input h-8 px-2.5 text-xs font-medium"
                 >
                   {NYAA_FILTERS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1119,13 +1121,13 @@ export function TorrentsPage() {
               </label>
 
               {fansubOptions.length > 0 && (
-                <label className="flex items-center gap-2 text-[#85858B]">
+                <label className="flex items-center gap-2 text-[#758D9D]">
                   <span>Fansub</span>
                   <select
                     aria-label="Fansub"
                     value={fansubFilter}
                     onChange={(e) => handleFansubChange(e.target.value)}
-                    className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 py-1.5 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input h-8 px-2.5 text-xs font-medium"
                   >
                     <option value="all">All fansubs</option>
                     {fansubOptions.map((opt) => (
@@ -1138,13 +1140,13 @@ export function TorrentsPage() {
               )}
 
               {resolutionOptions.length > 0 && (
-                <label className="flex items-center gap-2 text-[#85858B]">
+                <label className="flex items-center gap-2 text-[#758D9D]">
                   <span>Resolution</span>
                   <select
                     aria-label="Resolution"
                     value={resolutionFilter}
                     onChange={(e) => handleResolutionChange(e.target.value)}
-                    className="rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 py-1.5 text-xs font-medium text-[#EDEDED] focus:border-[#38A3B8]/70 focus:outline-none"
+                    className="mineral-input h-8 px-2.5 text-xs font-medium"
                   >
                     <option value="all">All resolutions</option>
                     {resolutionOptions.map((opt) => (
@@ -1159,12 +1161,12 @@ export function TorrentsPage() {
           </form>
 
           {error ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#E5484D]/30 bg-[#E5484D]/10 px-4 py-3 text-sm text-[#EDEDED]">
+            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Nyaa search failed: {error}</span>
               <button
                 type="button"
                 onClick={handleRefreshSearch}
-                className="h-8 rounded-lg border border-[#E5484D]/40 px-3 text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/15"
+                className="gem-btn gem-btn-garnet gem-btn-sm h-8 px-3 text-xs"
               >
                 Retry
               </button>
@@ -1174,24 +1176,24 @@ export function TorrentsPage() {
               {Array.from({ length: 6 }, (_, idx) => (
                 <div
                   key={idx}
-                  className="h-16 rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]"
+                  className="mineral-slab h-16"
                 />
               ))}
             </div>
           ) : !hasSearched ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
                 Search torrents on nyaa.si
               </h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 Enter a release query or click Nyaa on any anime card to search episodes and send
                 magnets to your client
               </p>
             </div>
           ) : visibleResults.length === 0 ? (
-            <div className="flex flex-col items-start rounded-2xl border border-[#EDEDED]/[0.08] bg-[#19191B] p-8">
-              <h2 className="text-base font-medium text-[#EDEDED]">No torrents found</h2>
-              <p className="mt-1 max-w-md text-sm text-[#A1A1A6]">
+            <div className="mineral-panel flex flex-col items-start p-8">
+              <h2 className="font-display text-base font-semibold text-[#EDF4F7]">No torrents found</h2>
+              <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 {results.length > 0
                   ? "No results match the active Fansub or Resolution filters"
                   : "Loosen your category or filter settings, or adjust the release title"}
@@ -1216,24 +1218,24 @@ export function TorrentsPage() {
                       false,
                     );
                   }}
-                  className="mt-4 h-8 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] hover:bg-[#2B2B2E]"
+                  className="gem-btn gem-btn-sm mt-4 h-8 px-3 text-xs"
                 >
                   Clear result filters
                 </button>
               )}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#19191B]">
+            <div className="mineral-panel overflow-hidden">
               {(totalPages > 1 || page > 1 || hasNextPage) && (
                 <div
                   aria-label="Top pagination"
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#76C6D8]/[0.12] bg-[#0B1217] px-4 py-2 text-xs"
                 >
                   <button
                     type="button"
                     disabled={page <= 1 || isSearching}
                     onClick={() => handlePageChange(page - 1)}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-2.5 font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="gem-btn gem-btn-sm h-7 gap-1 px-2.5 text-xs"
                   >
                     <ChevronLeft strokeWidth={1.5} className="h-3.5 w-3.5" />
                     <span>Prev</span>
@@ -1244,7 +1246,7 @@ export function TorrentsPage() {
                       slot === "ellipsis" ? (
                         <span
                           key={`top-ell-${idx}`}
-                          className="px-1.5 font-mono text-xs text-[#85858B]"
+                          className="px-1.5 font-mono text-xs text-[#758D9D]"
                         >
                           …
                         </span>
@@ -1255,10 +1257,10 @@ export function TorrentsPage() {
                           aria-current={slot === page ? "page" : undefined}
                           disabled={isSearching}
                           onClick={() => handlePageChange(slot)}
-                          className={`h-7 min-w-[28px] rounded-lg border px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
+                          className={`h-7 min-w-[28px] px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
                             slot === page
-                              ? "border-[#38A3B8]/40 bg-[#38A3B8]/18 font-semibold text-[#5CC2D6]"
-                              : "border-[#EDEDED]/[0.08] bg-[#19191B] text-[#A1A1A6] hover:bg-[#232325] hover:text-[#EDEDED]"
+                              ? "gem-btn gem-btn-beryl gem-btn-sm"
+                              : "gem-btn gem-btn-sm text-[#9BB0BE]"
                           }`}
                         >
                           {slot}
@@ -1271,7 +1273,7 @@ export function TorrentsPage() {
                     type="button"
                     disabled={!hasNextPage || isSearching}
                     onClick={() => handlePageChange(page + 1)}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-2.5 font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="gem-btn gem-btn-sm h-7 gap-1 px-2.5 text-xs"
                   >
                     <span>Next</span>
                     <ChevronRight strokeWidth={1.5} className="h-3.5 w-3.5" />
@@ -1282,9 +1284,9 @@ export function TorrentsPage() {
               {selectedItems.length > 0 && (
                 <div
                   data-testid="torrent-batch-bar"
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38A3B8]/25 bg-[#38A3B8]/10 px-4 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38A3B8]/30 bg-[#143641]/70 px-4 py-2 text-xs"
                 >
-                  <span className="font-mono font-medium tabular-nums text-[#EDEDED]">
+                  <span className="font-mono font-medium tabular-nums text-[#EDF4F7]">
                     {selectedItems.length} selected
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1292,7 +1294,7 @@ export function TorrentsPage() {
                       type="button"
                       disabled={isBatchDownloading}
                       onClick={() => void handleBatchHandoff("magnet")}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#38A3B8]/40 bg-[#38A3B8]/18 px-3 font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/28 disabled:opacity-50"
+                      className="gem-btn gem-btn-beryl gem-btn-sm h-7 gap-1.5 px-3 text-xs"
                     >
                       <Magnet strokeWidth={1.5} className="h-3.5 w-3.5" />
                       <span>
@@ -1303,7 +1305,7 @@ export function TorrentsPage() {
                       type="button"
                       disabled={isBatchDownloading}
                       onClick={() => void handleBatchHandoff("torrent")}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#7289DA]/40 bg-[#7289DA]/16 px-3 font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/26 disabled:opacity-50"
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-7 gap-1.5 px-3 text-xs"
                     >
                       <FileDown strokeWidth={1.5} className="h-3.5 w-3.5" />
                       <span>Download selected (.torrent)</span>
@@ -1315,7 +1317,7 @@ export function TorrentsPage() {
                         setSelectedKeys(new Set());
                         lastSelectedIdxRef.current = null;
                       }}
-                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-2.5 text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED]"
+                      className="gem-btn gem-btn-sm h-7 gap-1 px-2.5 text-xs"
                     >
                       <X strokeWidth={1.5} className="h-3.5 w-3.5" />
                       <span>Clear</span>
@@ -1324,14 +1326,14 @@ export function TorrentsPage() {
                 </div>
               )}
 
-              <div className="hidden grid-cols-[28px_minmax(0,1fr)_88px_88px_84px_84px_92px_136px_176px] items-center gap-3 border-b border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-2.5 text-xs font-medium text-[#85858B] lg:grid">
+              <div className="hidden grid-cols-[28px_minmax(0,1fr)_88px_88px_84px_84px_92px_136px_176px] items-center gap-3 border-b border-[#76C6D8]/[0.12] bg-[#0B1217] px-4 py-2.5 font-display text-xs font-semibold text-[#758D9D] lg:grid">
                 <div className="flex items-center justify-center">
                   <input
                     type="checkbox"
                     aria-label="Select all torrents on page"
                     checked={allVisibleSelected}
                     onChange={toggleSelectAllVisible}
-                    className="h-4 w-4 cursor-pointer rounded border border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8]"
+                    className="h-4 w-4 cursor-pointer rounded border border-[#76C6D8]/30 bg-[#142029] accent-[#38A3B8]"
                   />
                 </div>
                 <span>Release</span>
@@ -1347,8 +1349,8 @@ export function TorrentsPage() {
                         active ? (order === "asc" ? "ascending" : "descending") : "none"
                       }
                       onClick={() => handleSortHeaderClick(col.id)}
-                      className={`inline-flex items-center justify-end gap-1 text-right transition-colors duration-150 hover:text-[#EDEDED] ${
-                        active ? "text-[#5CC2D6]" : "text-[#85858B]"
+                      className={`inline-flex items-center justify-end gap-1 text-right transition-colors duration-150 hover:text-[#EDF4F7] ${
+                        active ? "text-[#67D0E4]" : "text-[#758D9D]"
                       }`}
                     >
                       <span>{col.label}</span>
@@ -1363,7 +1365,7 @@ export function TorrentsPage() {
                 <span className="text-right">Handoff</span>
               </div>
 
-              <div className="divide-y divide-[#EDEDED]/[0.06]">
+              <div className="divide-y divide-[#76C6D8]/[0.08]">
                 {visibleResults.map((item, idx) => {
                   const magnetBusy = busyHandoffKey === `${idx}:magnet`;
                   const torrentBusy = busyHandoffKey === `${idx}:torrent`;
@@ -1375,7 +1377,7 @@ export function TorrentsPage() {
                       key={`${item.magnetUrl || item.torrentUrl || item.title}-${idx}`}
                       data-testid="torrent-row"
                       className={`grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors duration-150 lg:grid-cols-[28px_minmax(0,1fr)_88px_88px_84px_84px_92px_136px_176px] ${
-                        isSelected ? "bg-[#38A3B8]/[0.08]" : "hover:bg-[#232325]/60"
+                        isSelected ? "bg-[#153540]/55" : "hover:bg-[#192832]/70"
                       }`}
                     >
                       <div className="flex items-center justify-center">
@@ -1387,30 +1389,30 @@ export function TorrentsPage() {
                             const shift = (e.nativeEvent as MouseEvent).shiftKey ?? false;
                             toggleSelectTorrent(item, idx, shift);
                           }}
-                          className="h-4 w-4 cursor-pointer rounded border border-[#EDEDED]/20 bg-[#19191B] accent-[#38A3B8]"
+                          className="h-4 w-4 cursor-pointer rounded border border-[#76C6D8]/30 bg-[#142029] accent-[#38A3B8]"
                         />
                       </div>
                       <div className="min-w-0 space-y-1.5">
                         <button
                           type="button"
                           onClick={() => handleOpenTorrentDetail(item)}
-                          className="block text-left break-words text-sm font-medium leading-snug text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+                          className="block text-left break-words text-sm font-medium leading-snug text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
                         >
                           {item.title}
                         </button>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.category && (
-                            <span className="rounded border border-[#EDEDED]/[0.08] bg-[#141415] px-2 py-0.5 text-xs text-[#A1A1A6]">
+                            <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217] px-2 py-0.5 text-xs text-[#9BB0BE]">
                               {item.category}
                             </span>
                           )}
                           {group && (
-                            <span className="rounded border border-[#7289DA]/30 bg-[#7289DA]/12 px-2 py-0.5 font-mono text-xs text-[#94A7EB]">
+                            <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-2 py-0.5 font-mono text-xs text-[#B7C7FA]">
                               {group}
                             </span>
                           )}
                           {resolution && (
-                            <span className="rounded border border-[#EDEDED]/[0.08] bg-[#232325] px-2 py-0.5 font-mono text-xs text-[#EDEDED]">
+                            <span className="mineral-clasp border border-[#76C6D8]/20 bg-[#1B2933] px-2 py-0.5 font-mono text-xs text-[#EDF4F7]">
                               {resolution}
                             </span>
                           )}
@@ -1422,53 +1424,53 @@ export function TorrentsPage() {
                         className="flex items-center"
                       >
                         {item.isTrusted ? (
-                          <span className="inline-flex items-center gap-1 rounded border border-[#4CC38A]/40 bg-[#4CC38A]/14 px-2 py-0.5 text-xs font-medium text-[#4CC38A]">
+                          <span className="mineral-clasp inline-flex items-center gap-1 border border-[#4CC38A]/40 bg-[#14392C] px-2 py-0.5 text-xs font-medium text-[#7BE8B4]">
                             <ShieldCheck strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
                             <span>Trusted</span>
                           </span>
                         ) : item.isRemake ? (
-                          <span className="inline-flex items-center gap-1 rounded border border-[#D9A14A]/40 bg-[#D9A14A]/14 px-2 py-0.5 text-xs font-medium text-[#D9A14A]">
+                          <span className="mineral-clasp inline-flex items-center gap-1 border border-[#D9A14A]/40 bg-[#362814] px-2 py-0.5 text-xs font-medium text-[#ECC06D]">
                             <ShieldAlert strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
                             <span>Remake</span>
                           </span>
                         ) : (
-                          <span className="text-xs text-[#85858B]/50">—</span>
+                          <span className="text-xs text-[#758D9D]/60">—</span>
                         )}
                       </div>
 
-                      <div className="font-mono text-xs tabular-nums text-[#EDEDED] lg:text-right">
-                        <span className="mr-1.5 font-sans text-[#85858B] lg:hidden">Size:</span>
+                      <div className="font-mono text-xs tabular-nums text-[#EDF4F7] lg:text-right">
+                        <span className="mr-1.5 font-sans text-[#758D9D] lg:hidden">Size:</span>
                         {item.size}
                       </div>
 
                       <div
-                        className="font-mono text-xs font-medium tabular-nums text-[#4CC38A] lg:text-right"
+                        className="font-mono text-xs font-medium tabular-nums text-[#72E3AD] lg:text-right"
                         title="Seeders"
                       >
-                        <span className="mr-1.5 font-sans font-normal text-[#85858B] lg:hidden">
+                        <span className="mr-1.5 font-sans font-normal text-[#758D9D] lg:hidden">
                           Seeders:
                         </span>
                         {item.seeders}
                       </div>
 
                       <div
-                        className="font-mono text-xs font-medium tabular-nums text-[#E5484D] lg:text-right"
+                        className="font-mono text-xs font-medium tabular-nums text-[#FCA5A9] lg:text-right"
                         title="Leechers"
                       >
-                        <span className="mr-1.5 font-sans font-normal text-[#85858B] lg:hidden">
+                        <span className="mr-1.5 font-sans font-normal text-[#758D9D] lg:hidden">
                           Leechers:
                         </span>
                         {item.leechers}
                       </div>
 
-                      <div className="font-mono text-xs tabular-nums text-[#A1A1A6] lg:text-right">
-                        <span className="mr-1.5 font-sans text-[#85858B] lg:hidden">
+                      <div className="font-mono text-xs tabular-nums text-[#9BB0BE] lg:text-right">
+                        <span className="mr-1.5 font-sans text-[#758D9D] lg:hidden">
                           Downloads:
                         </span>
                         {item.downloads}
                       </div>
 
-                      <div className="font-mono text-xs tabular-nums text-[#85858B] lg:text-right">
+                      <div className="font-mono text-xs tabular-nums text-[#758D9D] lg:text-right">
                         {item.publishedAt}
                       </div>
 
@@ -1479,7 +1481,7 @@ export function TorrentsPage() {
                           onClick={() =>
                             void handleHandoff("magnet", item.magnetUrl, item.title, idx)
                           }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/14 px-2.5 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform] duration-150 hover:bg-[#38A3B8]/24 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                          className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-2.5 text-xs"
                         >
                           <Magnet strokeWidth={1.5} className="h-3.5 w-3.5" />
                           <span>{magnetBusy ? "Sending" : "Magnet"}</span>
@@ -1491,9 +1493,9 @@ export function TorrentsPage() {
                           onClick={() =>
                             void handleHandoff("torrent", item.torrentUrl, item.title, idx)
                           }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-2.5 text-xs font-medium text-[#EDEDED] transition-[background-color,transform] duration-150 hover:bg-[#2B2B2E] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                          className="gem-btn gem-btn-sm h-8 gap-1.5 px-2.5 text-xs"
                         >
-                          <FileDown strokeWidth={1.5} className="h-3.5 w-3.5 text-[#A1A1A6]" />
+                          <FileDown strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
                           <span>{torrentBusy ? "Sending" : ".torrent"}</span>
                         </button>
                       </div>
@@ -1505,13 +1507,13 @@ export function TorrentsPage() {
               {(totalPages > 1 || page > 1 || hasNextPage) && (
                 <div
                   aria-label="Bottom pagination"
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[#76C6D8]/[0.12] bg-[#0B1217] px-4 py-2.5 text-xs"
                 >
                   <button
                     type="button"
                     disabled={page <= 1 || isSearching}
                     onClick={() => handlePageChange(page - 1)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="gem-btn gem-btn-sm h-8 gap-1 px-3 text-xs"
                   >
                     <ChevronLeft strokeWidth={1.5} className="h-4 w-4" />
                     <span>Previous</span>
@@ -1522,7 +1524,7 @@ export function TorrentsPage() {
                       slot === "ellipsis" ? (
                         <span
                           key={`bot-ell-${idx}`}
-                          className="px-1.5 font-mono text-xs text-[#85858B]"
+                          className="px-1.5 font-mono text-xs text-[#758D9D]"
                         >
                           …
                         </span>
@@ -1533,10 +1535,10 @@ export function TorrentsPage() {
                           aria-current={slot === page ? "page" : undefined}
                           disabled={isSearching}
                           onClick={() => handlePageChange(slot)}
-                          className={`h-8 min-w-[32px] rounded-lg border px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
+                          className={`h-8 min-w-[32px] px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
                             slot === page
-                              ? "border-[#38A3B8]/40 bg-[#38A3B8]/18 font-semibold text-[#5CC2D6]"
-                              : "border-[#EDEDED]/[0.08] bg-[#19191B] text-[#A1A1A6] hover:bg-[#232325] hover:text-[#EDEDED]"
+                              ? "gem-btn gem-btn-beryl gem-btn-sm"
+                              : "gem-btn gem-btn-sm text-[#9BB0BE]"
                           }`}
                         >
                           {slot}
@@ -1549,7 +1551,7 @@ export function TorrentsPage() {
                     type="button"
                     disabled={!hasNextPage || isSearching}
                     onClick={() => handlePageChange(page + 1)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#232325] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="gem-btn gem-btn-sm h-8 gap-1 px-3 text-xs"
                   >
                     <span>Next</span>
                     <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
@@ -1571,31 +1573,31 @@ export function TorrentsPage() {
               setSelectedTorrent(null);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
         >
-          <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#EDEDED]/[0.1] bg-[#19191B] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
-            <div className="flex items-start justify-between gap-3 border-b border-[#EDEDED]/[0.08] bg-[#141415] px-5 py-4">
+          <div className="mineral-panel relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#76C6D8]/[0.12] bg-[#0B1217] px-5 py-4">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   {(torrentDetail?.isTrusted ?? selectedTorrent.isTrusted) && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#4CC38A]/40 bg-[#4CC38A]/14 px-2 py-0.5 text-xs font-medium text-[#4CC38A]">
+                    <span className="mineral-clasp inline-flex items-center gap-1 border border-[#4CC38A]/40 bg-[#14392C] px-2 py-0.5 text-xs font-medium text-[#7BE8B4]">
                       <ShieldCheck strokeWidth={1.5} className="h-3.5 w-3.5" />
                       Trusted
                     </span>
                   )}
                   {(torrentDetail?.isRemake ?? selectedTorrent.isRemake) && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#D9A14A]/40 bg-[#D9A14A]/14 px-2 py-0.5 text-xs font-medium text-[#D9A14A]">
+                    <span className="mineral-clasp inline-flex items-center gap-1 border border-[#D9A14A]/40 bg-[#362814] px-2 py-0.5 text-xs font-medium text-[#ECC06D]">
                       <ShieldAlert strokeWidth={1.5} className="h-3.5 w-3.5" />
                       Remake
                     </span>
                   )}
                   {(torrentDetail?.category || selectedTorrent.category) && (
-                    <span className="rounded border border-[#EDEDED]/[0.08] bg-[#19191B] px-2 py-0.5 text-xs text-[#A1A1A6]">
+                    <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#142029] px-2 py-0.5 text-xs text-[#9BB0BE]">
                       {torrentDetail?.category || selectedTorrent.category}
                     </span>
                   )}
                 </div>
-                <h2 className="break-words text-base font-medium leading-snug text-[#EDEDED]">
+                <h2 className="font-display break-words text-base font-semibold leading-snug text-[#EDF4F7]">
                   {torrentDetail?.title || selectedTorrent.title}
                 </h2>
               </div>
@@ -1604,54 +1606,54 @@ export function TorrentsPage() {
                 type="button"
                 onClick={() => setSelectedTorrent(null)}
                 aria-label="Close torrent details"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#19191B] text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+                className="gem-btn gem-btn-sm h-8 w-8 shrink-0 text-[#9BB0BE] hover:text-[#EDF4F7]"
               >
                 <X strokeWidth={1.5} className="h-4 w-4" />
               </button>
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-4 text-xs sm:grid-cols-3">
+              <div className="mineral-well grid grid-cols-2 gap-3 p-4 text-xs sm:grid-cols-3">
                 <div>
-                  <span className="text-[#85858B]">Size</span>
-                  <div className="mt-0.5 font-mono text-[#EDEDED]">
+                  <span className="text-[#758D9D]">Size</span>
+                  <div className="mt-0.5 font-mono text-[#EDF4F7]">
                     {torrentDetail?.fileSize || selectedTorrent.size}
                   </div>
                 </div>
                 <div>
-                  <span className="text-[#85858B]">Seeders / Leechers</span>
+                  <span className="text-[#758D9D]">Seeders / Leechers</span>
                   <div className="mt-0.5 font-mono tabular-nums">
-                    <span className="text-[#4CC38A]">
+                    <span className="text-[#72E3AD]">
                       {torrentDetail?.seeders ?? selectedTorrent.seeders}
                     </span>
-                    <span className="text-[#85858B]"> / </span>
-                    <span className="text-[#E5484D]">
+                    <span className="text-[#758D9D]"> / </span>
+                    <span className="text-[#FCA5A9]">
                       {torrentDetail?.leechers ?? selectedTorrent.leechers}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[#85858B]">Completed</span>
-                  <div className="mt-0.5 font-mono tabular-nums text-[#EDEDED]">
+                  <span className="text-[#758D9D]">Completed</span>
+                  <div className="mt-0.5 font-mono tabular-nums text-[#EDF4F7]">
                     {torrentDetail?.downloads ?? selectedTorrent.downloads}
                   </div>
                 </div>
                 <div>
-                  <span className="text-[#85858B]">Published</span>
-                  <div className="mt-0.5 font-mono text-[#A1A1A6]">
+                  <span className="text-[#758D9D]">Published</span>
+                  <div className="mt-0.5 font-mono text-[#9BB0BE]">
                     {torrentDetail?.publishedAt || selectedTorrent.publishedAt}
                   </div>
                 </div>
                 {torrentDetail?.submitter && (
                   <div>
-                    <span className="text-[#85858B]">Submitter</span>
-                    <div className="mt-0.5 text-[#EDEDED]">{torrentDetail.submitter}</div>
+                    <span className="text-[#758D9D]">Submitter</span>
+                    <div className="mt-0.5 text-[#EDF4F7]">{torrentDetail.submitter}</div>
                   </div>
                 )}
                 {torrentDetail?.infoHash && (
                   <div className="col-span-2 sm:col-span-3">
-                    <span className="text-[#85858B]">Info Hash</span>
-                    <div className="mt-0.5 break-all font-mono text-[11px] text-[#A1A1A6]">
+                    <span className="text-[#758D9D]">Info Hash</span>
+                    <div className="mt-0.5 break-all font-mono text-[11px] text-[#9BB0BE]">
                       {torrentDetail.infoHash}
                     </div>
                   </div>
@@ -1659,17 +1661,17 @@ export function TorrentsPage() {
               </div>
 
               {isLoadingDetail ? (
-                <p className="text-xs text-[#85858B]">Loading torrent details from nyaa.si...</p>
+                <p className="text-xs text-[#758D9D]">Loading torrent details from nyaa.si...</p>
               ) : detailError ? (
-                <p className="text-xs text-[#E5484D]">
+                <p className="text-xs text-[#FCA5A9]">
                   Could not load full Nyaa page: {detailError}
                 </p>
               ) : (
                 <>
                   {torrentDetail?.description && (
                     <section className="space-y-2">
-                      <h3 className="text-xs font-medium text-[#85858B]">Description</h3>
-                      <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] p-3.5 font-sans text-xs leading-relaxed text-[#A1A1A6]">
+                      <h3 className="font-display text-xs font-semibold text-[#758D9D]">Description</h3>
+                      <pre className="mineral-well max-h-48 overflow-y-auto whitespace-pre-wrap p-3.5 font-sans text-xs leading-relaxed text-[#9BB0BE]">
                         {torrentDetail.description}
                       </pre>
                     </section>
@@ -1678,12 +1680,12 @@ export function TorrentsPage() {
                   {torrentDetail && torrentDetail.files.length > 0 && (
                     <section className="space-y-2">
                       <div className="flex items-center gap-1.5">
-                        <FileText strokeWidth={1.5} className="h-3.5 w-3.5 text-[#85858B]" />
-                        <h3 className="text-xs font-medium text-[#85858B]">
+                        <FileText strokeWidth={1.5} className="h-3.5 w-3.5 text-[#758D9D]" />
+                        <h3 className="font-display text-xs font-semibold text-[#758D9D]">
                           Files ({torrentDetail.files.length})
                         </h3>
                       </div>
-                      <ul className="max-h-48 divide-y divide-[#EDEDED]/[0.06] overflow-y-auto rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] font-mono text-xs text-[#EDEDED]">
+                      <ul className="mineral-well max-h-48 divide-y divide-[#76C6D8]/[0.08] overflow-y-auto font-mono text-xs text-[#EDF4F7]">
                         {torrentDetail.files.map((file, fileIdx) => (
                           <li key={fileIdx} className="break-all px-3 py-2">
                             {file}
@@ -1696,7 +1698,7 @@ export function TorrentsPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDEDED]/[0.08] bg-[#141415] px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#76C6D8]/[0.12] bg-[#0B1217] px-5 py-3">
               {selectedTorrent.viewUrl ? (
                 <button
                   type="button"
@@ -1707,7 +1709,7 @@ export function TorrentsPage() {
                       window.open(url, "_blank", "noopener,noreferrer");
                     });
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#19191B] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+                  className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                 >
                   <ExternalLink strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Open on Nyaa</span>
@@ -1728,7 +1730,7 @@ export function TorrentsPage() {
                       -1,
                     )
                   }
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-3 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/26 disabled:opacity-40"
+                  className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                 >
                   <Magnet strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Magnet</span>
@@ -1745,9 +1747,9 @@ export function TorrentsPage() {
                       -2,
                     )
                   }
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-40"
+                  className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
                 >
-                  <FileDown strokeWidth={1.5} className="h-3.5 w-3.5 text-[#A1A1A6]" />
+                  <FileDown strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
                   <span>.torrent</span>
                 </button>
               </div>

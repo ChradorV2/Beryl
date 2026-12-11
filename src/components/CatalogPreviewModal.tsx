@@ -235,20 +235,20 @@ export function CatalogPreviewModal() {
       onClick={(e) => {
         if (e.target === e.currentTarget) closeModal();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#EDEDED]/[0.1] bg-[#19191B] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
+      <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
         <button
           type="button"
           onClick={closeModal}
           aria-label="Close preview modal"
-          className="absolute top-4 right-4 z-30 flex h-8 w-8 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#141415]/90 text-[#A1A1A6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#EDEDED]"
+          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
         >
           <X strokeWidth={1.5} className="h-4 w-4" />
         </button>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="relative min-h-[192px] overflow-hidden border-b border-[#EDEDED]/[0.08] bg-[#0F0F10]">
+          <div className="relative min-h-[192px] overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <ReliablePoster
                 coverUrl={activeItem.coverUrl}
@@ -256,7 +256,7 @@ export function CatalogPreviewModal() {
                 className="h-full w-full scale-105 opacity-25 blur-xl"
               />
             </div>
-            <div className="absolute inset-0 bg-gradient-to-t from-[#19191B] via-[#19191B]/75 to-[#0F0F10]/40" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#121C24] via-[#121C24]/78 to-[#0A1014]/45" />
 
             <div className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-end">
               {malUrl ? (
@@ -265,22 +265,22 @@ export function CatalogPreviewModal() {
                   onClick={() => handleOpenExternal(malUrl)}
                   title="Click to open in MyAnimeList"
                   aria-label={`Open ${activeItem.title} on MyAnimeList`}
-                  className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/70"
+                  className="group flex shrink-0 flex-col items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/70"
                 >
-                  <div className="h-44 w-28 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] transition-colors duration-150 group-hover:border-[#38A3B8]/70 sm:h-48 sm:w-32">
+                  <div className="h-44 w-28 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] transition-colors duration-150 group-hover:border-[#5CC2D6]/75 sm:h-48 sm:w-32">
                     <ReliablePoster
                       coverUrl={activeItem.coverUrl}
                       title={activeItem.title}
                       className="h-full w-full"
                     />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-[#85858B] transition-colors duration-150 group-hover:text-[#5CC2D6]">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#758D9D] transition-colors duration-150 group-hover:text-[#67D0E4]">
                     <ExternalLink strokeWidth={1.5} className="h-3 w-3" />
                     <span>Click to open in MyAnimeList</span>
                   </span>
                 </button>
               ) : (
-                <div className="h-44 w-28 shrink-0 overflow-hidden rounded-xl border border-[#EDEDED]/[0.12] bg-[#0F0F10] sm:h-48 sm:w-32">
+                <div className="h-44 w-28 shrink-0 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] sm:h-48 sm:w-32">
                   <ReliablePoster
                     coverUrl={activeItem.coverUrl}
                     title={activeItem.title}
@@ -293,61 +293,61 @@ export function CatalogPreviewModal() {
                 <div className="flex flex-wrap items-center gap-2">
                   {previewAnime?.airingStatus && (
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-normal ${AIRING_BADGE_CLASSES[previewAnime.airingStatus]}`}
+                      className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${AIRING_BADGE_CLASSES[previewAnime.airingStatus]}`}
                     >
                       {AIRING_STATUS_LABELS[previewAnime.airingStatus]}
                     </span>
                   )}
                   {previewManga?.publishingStatus && (
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-normal ${PUBLISHING_BADGE_CLASSES[previewManga.publishingStatus]}`}
+                      className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${PUBLISHING_BADGE_CLASSES[previewManga.publishingStatus]}`}
                     >
                       {PUBLISHING_STATUS_LABELS[previewManga.publishingStatus]}
                     </span>
                   )}
                   {activeItem.score !== null && activeItem.score > 0 && (
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded border border-[#EDEDED]/[0.1] bg-[#141415]/90 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(activeItem.score)}`}
+                      className={`mineral-clasp inline-flex items-center gap-1.5 border border-[#76C6D8]/25 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(activeItem.score)}`}
                     >
                       <ScoreIcon score={activeItem.score} className="h-4 w-4" />
                       {activeItem.score.toFixed(1)}
                     </span>
                   )}
                   {previewAnime?.episodesTotal !== null && previewAnime?.episodesTotal !== undefined && (
-                    <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                    <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                       {previewAnime.episodesTotal} eps
                     </span>
                   )}
-                  {seasonLabel && <span className="text-xs text-[#A1A1A6]">{seasonLabel}</span>}
+                  {seasonLabel && <span className="text-xs text-[#9BB0BE]">{seasonLabel}</span>}
                   {previewAnime?.studio && (
-                    <span className="text-xs text-[#85858B]">· {previewAnime.studio}</span>
+                    <span className="text-xs text-[#758D9D]">· {previewAnime.studio}</span>
                   )}
                   {mediaTypeLabel && (
-                    <span className="text-xs text-[#A1A1A6]">{mediaTypeLabel}</span>
+                    <span className="text-xs text-[#9BB0BE]">{mediaTypeLabel}</span>
                   )}
                   {previewManga?.chaptersTotal !== null && previewManga?.chaptersTotal !== undefined && (
-                    <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                    <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                       {previewManga.chaptersTotal} ch
                     </span>
                   )}
                   {previewManga?.volumesTotal !== null && previewManga?.volumesTotal !== undefined && (
-                    <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                    <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                       {previewManga.volumesTotal} vol
                     </span>
                   )}
                 </div>
 
-                <h2 className="text-2xl font-medium leading-tight text-[#EDEDED]">
+                <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
                   {activeItem.title}
                 </h2>
 
                 {activeItem.titleEnglish &&
                   activeItem.titleEnglish.toLowerCase() !== activeItem.title.toLowerCase() && (
-                    <p className="text-xs text-[#A1A1A6]">{activeItem.titleEnglish}</p>
+                    <p className="text-xs text-[#9BB0BE]">{activeItem.titleEnglish}</p>
                   )}
 
                 {previewManga && previewManga.authors.length > 0 && (
-                  <p className="text-xs text-[#85858B]">
+                  <p className="text-xs text-[#758D9D]">
                     By {previewManga.authors.join(", ")}
                   </p>
                 )}
@@ -357,7 +357,7 @@ export function CatalogPreviewModal() {
                     {activeItem.genres.map((genre) => (
                       <span
                         key={genre}
-                        className="rounded border border-[#EDEDED]/[0.08] bg-[#141415]/80 px-2 py-0.5 text-xs text-[#A1A1A6]"
+                        className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217]/90 px-2 py-0.5 text-xs text-[#9BB0BE]"
                       >
                         {genre}
                       </span>
@@ -368,12 +368,12 @@ export function CatalogPreviewModal() {
                 {resolvedSynopsis ? (
                   <p
                     data-testid="catalog-preview-synopsis"
-                    className="pt-2 text-xs leading-relaxed text-[#A1A1A6]"
+                    className="pt-2 text-xs leading-relaxed text-[#9BB0BE]"
                   >
                     {resolvedSynopsis}
                   </p>
                 ) : isLoadingSynopsis ? (
-                  <p className="pt-2 text-xs text-[#85858B]">Loading description...</p>
+                  <p className="pt-2 text-xs text-[#758D9D]">Loading description...</p>
                 ) : null}
               </div>
             </div>
@@ -389,7 +389,7 @@ export function CatalogPreviewModal() {
                       closeModal();
                       setSelectedAnimeId(existingAnime.id);
                     }}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/16 px-4 text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/26"
+                    className="gem-btn gem-btn-sapphire h-9 gap-2 px-4 text-xs"
                   >
                     <CheckCircle2 strokeWidth={1.5} className="h-4 w-4" />
                     <span>
@@ -402,7 +402,7 @@ export function CatalogPreviewModal() {
                       type="button"
                       onClick={() => void handleAddAnime("watching")}
                       disabled={adding !== null}
-                      className="inline-flex h-9 items-center justify-center rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/26 disabled:opacity-50"
+                      className="gem-btn gem-btn-beryl h-9 px-4 text-xs"
                     >
                       {adding === "watching" ? "Adding" : "+ Currently Watching"}
                     </button>
@@ -410,7 +410,7 @@ export function CatalogPreviewModal() {
                       type="button"
                       onClick={() => void handleAddAnime("planToWatch")}
                       disabled={adding !== null}
-                      className="inline-flex h-9 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-50"
+                      className="gem-btn h-9 px-4 text-xs"
                     >
                       {adding === "planToWatch" ? "Adding" : "+ Plan to Watch"}
                     </button>
@@ -423,7 +423,7 @@ export function CatalogPreviewModal() {
                     closeModal();
                     setSelectedMangaId(existingManga.id);
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#7289DA]/35 bg-[#7289DA]/16 px-4 text-xs font-medium text-[#94A7EB] transition-colors duration-150 hover:bg-[#7289DA]/26"
+                  className="gem-btn gem-btn-sapphire h-9 gap-2 px-4 text-xs"
                 >
                   <CheckCircle2 strokeWidth={1.5} className="h-4 w-4" />
                   <span>
@@ -436,7 +436,7 @@ export function CatalogPreviewModal() {
                     type="button"
                     onClick={() => void handleAddManga("reading")}
                     disabled={adding !== null}
-                    className="inline-flex h-9 items-center justify-center rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-colors duration-150 hover:bg-[#38A3B8]/26 disabled:opacity-50"
+                    className="gem-btn gem-btn-beryl h-9 px-4 text-xs"
                   >
                     {adding === "reading" ? "Adding" : "+ Reading"}
                   </button>
@@ -444,7 +444,7 @@ export function CatalogPreviewModal() {
                     type="button"
                     onClick={() => void handleAddManga("planToRead")}
                     disabled={adding !== null}
-                    className="inline-flex h-9 items-center justify-center rounded-lg border border-[#EDEDED]/[0.1] bg-[#232325] px-4 text-xs font-medium text-[#EDEDED] transition-colors duration-150 hover:bg-[#2B2B2E] disabled:opacity-50"
+                    className="gem-btn h-9 px-4 text-xs"
                   >
                     {adding === "planToRead" ? "Adding" : "+ Plan to Read"}
                   </button>
@@ -458,7 +458,7 @@ export function CatalogPreviewModal() {
                     closeModal();
                     openTorrentsSearch(previewAnime.title);
                   }}
-                  className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED]"
+                  className="gem-btn ml-auto h-9 gap-1.5 px-3.5 text-xs"
                 >
                   <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
                   <span>Find on Nyaa</span>

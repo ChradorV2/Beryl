@@ -5,4 +5,9 @@ src-tauri/gen/schemas/
 *.db
 *.db-wal
 *.db-shm
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/questions/
+.impeccable/build/
+.superpowers/
 

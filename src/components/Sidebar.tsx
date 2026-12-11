@@ -80,46 +80,42 @@ export function Sidebar() {
         key={item.id}
         type="button"
         onClick={() => setActiveTab(item.id)}
-        title={collapsed ? item.label : undefined}
+        title={item.label}
         aria-label={item.label}
         aria-current={isActive ? "page" : undefined}
-        className={`group relative flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm font-normal transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60 ${
-          collapsed ? "justify-center px-0" : ""
+        className={`group relative flex h-9 w-full items-center gap-2.5 text-sm transition-colors duration-150 ${
+          collapsed
+            ? "justify-center px-0"
+            : "justify-center px-0 md:justify-start md:px-3"
         } ${
           isActive
-            ? "bg-[#232325] font-medium text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-            : "text-[#A1A1A6] hover:bg-[#19191B] hover:text-[#EDEDED]"
+            ? "mineral-nav-active font-display font-semibold text-[#F1FAFC]"
+            : "rounded-md font-normal text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/75"
         }`}
       >
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute top-2 bottom-2 left-0 w-0.5 rounded-r bg-[#38A3B8]"
-          />
-        )}
         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
           <Icon
             strokeWidth={1.5}
             className={`h-4 w-4 transition-colors duration-150 ${
               isActive
-                ? "text-[#5CC2D6]"
-                : "text-[#85858B] group-hover:text-[#A1A1A6]"
+                ? "text-[#79E1F4]"
+                : "text-[#758D9D] group-hover:text-[#A9C2D0]"
             }`}
           />
         </span>
         {!collapsed && (
           <>
-            <span className="truncate">{item.label}</span>
+            <span className="hidden truncate md:inline">{item.label}</span>
             {showWatchingMeta && (playbackState || watchingCount > 0) && (
-              <span className="ml-auto flex items-center gap-2 font-mono text-xs tabular-nums">
+              <span className="ml-auto hidden items-center gap-2 font-mono text-xs tabular-nums md:flex">
                 {playbackState && (
                   <span
                     aria-label="Playing"
-                    className="h-1.5 w-1.5 rounded-full bg-[#38A3B8]"
+                    className="h-1.5 w-1.5 rotate-45 bg-[#5CC2D6]"
                   />
                 )}
                 {watchingCount > 0 && (
-                  <span className={isActive ? "text-[#EDEDED]" : "text-[#85858B]"}>
+                  <span className={isActive ? "text-[#8CE6F7]" : "text-[#758D9D]"}>
                     {watchingCount}
                   </span>
                 )}
@@ -127,8 +123,8 @@ export function Sidebar() {
             )}
             {showReadingMeta && readingCount > 0 && (
               <span
-                className={`ml-auto font-mono text-xs tabular-nums ${
-                  isActive ? "text-[#EDEDED]" : "text-[#85858B]"
+                className={`ml-auto hidden font-mono text-xs tabular-nums md:inline ${
+                  isActive ? "text-[#8CE6F7]" : "text-[#758D9D]"
                 }`}
               >
                 {readingCount}
@@ -143,13 +139,15 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Primary Navigation"
-      className={`flex h-full shrink-0 flex-col border-r border-[#EDEDED]/[0.08] bg-[#0F0F10] ${
-        collapsed ? "w-16" : "w-60"
+      className={`flex h-full shrink-0 flex-col border-r border-[#76C6D8]/[0.13] bg-[#0A1014] ${
+        collapsed ? "w-16" : "w-14 md:w-60"
       }`}
     >
       <div
-        className={`flex h-14 shrink-0 items-center border-b border-[#EDEDED]/[0.08] ${
-          collapsed ? "justify-center px-2" : "justify-between px-4"
+        className={`flex h-14 shrink-0 items-center border-b border-[#76C6D8]/[0.12] ${
+          collapsed
+            ? "justify-center px-2"
+            : "justify-center px-2 md:justify-between md:px-4"
         }`}
       >
         {!collapsed && (
@@ -170,7 +168,7 @@ export function Sidebar() {
               <polygon points="10.2,9.1 15.2,12 10.2,12" fill="#E8FAFD" />
               <polygon points="10.2,12 15.2,12 10.2,14.9" fill="#8CDDF0" />
             </svg>
-            <span className="truncate text-base font-medium tracking-tight leading-none text-[#EDEDED]">
+            <span className="font-display hidden truncate text-lg font-semibold tracking-[0.02em] leading-none text-[#EDF4F7] md:inline">
               Beryl
             </span>
           </div>
@@ -180,7 +178,9 @@ export function Sidebar() {
           onClick={toggleSidebar}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#85858B] transition-colors duration-150 hover:bg-[#19191B] hover:text-[#EDEDED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60"
+          className={`gem-btn gem-btn-sm h-8 w-8 text-[#8BA3B2] hover:text-[#EDF4F7] ${
+            collapsed ? "" : "hidden md:inline-flex"
+          }`}
         >
           {collapsed ? (
             <PanelLeftOpen strokeWidth={1.5} className="h-4 w-4" />
@@ -190,45 +190,54 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex flex-1 flex-col overflow-y-auto px-3 py-4">
+      <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-4 md:px-3">
         {!collapsed && (
-          <div className="mb-2 px-3 text-xs font-normal text-[#85858B]">
+          <div className="mb-1.5 hidden px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-[#758D9D] uppercase md:block">
             Anime
           </div>
         )}
         <div className="space-y-1">{PRIMARY_NAV.map(renderItem)}</div>
 
         {!collapsed ? (
-          <div className="mt-6 mb-2 px-3 text-xs font-normal text-[#85858B]">
-            Manga
-          </div>
+          <>
+            <div className="my-3 border-t border-[#76C6D8]/[0.12] md:hidden" />
+            <div className="mt-5 mb-1.5 hidden px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-[#758D9D] uppercase md:block">
+              Manga
+            </div>
+          </>
         ) : (
-          <div className="my-4 border-t border-[#EDEDED]/[0.08]" />
+          <div className="my-4 border-t border-[#76C6D8]/[0.12]" />
         )}
         <div className="space-y-1">{MANGA_NAV.map(renderItem)}</div>
 
         {!collapsed ? (
-          <div className="mt-6 mb-2 px-3 text-xs font-normal text-[#85858B]">
-            Overview
-          </div>
+          <>
+            <div className="my-3 border-t border-[#76C6D8]/[0.12] md:hidden" />
+            <div className="mt-5 mb-1.5 hidden px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-[#758D9D] uppercase md:block">
+              Overview
+            </div>
+          </>
         ) : (
-          <div className="my-4 border-t border-[#EDEDED]/[0.08]" />
+          <div className="my-4 border-t border-[#76C6D8]/[0.12]" />
         )}
         <div className="space-y-1">{OVERVIEW_NAV.map(renderItem)}</div>
 
         {!collapsed ? (
-          <div className="mt-6 mb-2 px-3 text-xs font-normal text-[#85858B]">
-            Discover
-          </div>
+          <>
+            <div className="my-3 border-t border-[#76C6D8]/[0.12] md:hidden" />
+            <div className="mt-5 mb-1.5 hidden px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-[#758D9D] uppercase md:block">
+              Discover
+            </div>
+          </>
         ) : (
-          <div className="my-4 border-t border-[#EDEDED]/[0.08]" />
+          <div className="my-4 border-t border-[#76C6D8]/[0.12]" />
         )}
 
         <div className="space-y-1">{DISCOVERY_NAV.map(renderItem)}</div>
       </nav>
 
       {activeDownloads.length > 0 && (
-        <div className="border-t border-[#EDEDED]/[0.08] px-3 py-2.5">
+        <div className="border-t border-[#76C6D8]/[0.12] px-3 py-2.5">
           {collapsed ? (
             <button
               type="button"
@@ -240,17 +249,17 @@ export function Sidebar() {
                 totalDownloadSpeed > 0 ? ` · ${formatSpeed(totalDownloadSpeed)}` : ""
               })`}
               aria-label={`Open active downloads (${activeDownloads.length})`}
-              className="relative flex h-10 w-full flex-col items-center justify-center gap-1 rounded-lg border border-[#38A3B8]/25 bg-[#141415] px-1.5 text-[#5CC2D6] transition-colors duration-150 hover:border-[#38A3B8]/45 hover:bg-[#19191B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60"
+              className="gem-btn gem-btn-beryl gem-btn-sm flex h-10 w-full flex-col items-center justify-center gap-1 px-1.5"
             >
               <div className="relative flex items-center justify-center">
                 <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
-                <span className="ml-1 font-mono text-[10px] font-medium tabular-nums text-[#EDEDED]">
+                <span className="ml-1 font-mono text-[10px] font-medium tabular-nums text-[#EDF4F7]">
                   {activeDownloads.length}
                 </span>
               </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-[#233A40]">
+              <div className="h-1 w-full overflow-hidden rounded-xs bg-[#0A1217]">
                 <div
-                  className="h-full rounded-full bg-[#38A3B8]"
+                  className="h-full bg-[#5CC2D6]"
                   style={{ width: `${Math.round(overallProgress * 100)}%` }}
                 />
               </div>
@@ -261,17 +270,17 @@ export function Sidebar() {
               data-testid="sidebar-downloads-widget"
               onClick={openTorrentsDownloads}
               aria-label={`Open active downloads (${activeDownloads.length})`}
-              className="w-full rounded-lg border border-[#EDEDED]/[0.08] bg-[#141415] p-2.5 text-left transition-colors duration-150 hover:border-[#38A3B8]/35 hover:bg-[#19191B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60"
+              className="mineral-slab mineral-slab-interactive w-full p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
             >
               <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="flex items-center gap-1.5 font-medium text-[#EDEDED]">
-                  <Download strokeWidth={1.5} className="h-3.5 w-3.5 text-[#5CC2D6]" />
+                <span className="flex items-center gap-1.5 font-display font-semibold text-[#EDF4F7]">
+                  <Download strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
                   <span>Downloading</span>
-                  <span className="rounded bg-[#232325] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#A1A1A6]">
+                  <span className="mineral-clasp bg-[#1B2933] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#9BB0BE]">
                     {activeDownloads.length}
                   </span>
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-[#5CC2D6]">
+                <span className="font-mono text-[10px] tabular-nums text-[#67D0E4]">
                   {formatSpeed(totalDownloadSpeed)}
                 </span>
               </div>
@@ -283,21 +292,23 @@ export function Sidebar() {
                   return (
                     <div key={item.hash} className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="truncate text-[#A1A1A6]" title={item.name}>
+                        <span className="truncate text-[#9BB0BE]" title={item.name}>
                           {item.name}
                         </span>
                         <span
                           className={`shrink-0 font-mono text-[10px] tabular-nums ${
-                            paused ? "text-[#D9A14A]" : "text-[#EDEDED]"
+                            paused ? "text-[#ECC06D]" : "text-[#EDF4F7]"
                           }`}
                         >
                           {pct}%
                         </span>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#233A40]">
+                      <div className="h-1 w-full overflow-hidden rounded-xs bg-[#0B1217]">
                         <div
-                          className={`h-full rounded-full ${
-                            paused ? "bg-[#D9A14A]" : "bg-[#38A3B8]"
+                          className={`h-full ${
+                            paused
+                              ? "bg-[#D9A14A]"
+                              : "bg-gradient-to-r from-[#2F8FA3] to-[#67D0E4]"
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -306,7 +317,7 @@ export function Sidebar() {
                   );
                 })}
                 {activeDownloads.length > 2 && (
-                  <p className="font-mono text-[10px] text-[#85858B]">
+                  <p className="font-mono text-[10px] text-[#758D9D]">
                     +{activeDownloads.length - 2} more in queue
                   </p>
                 )}
@@ -316,7 +327,7 @@ export function Sidebar() {
         </div>
       )}
 
-      <div className="border-t border-[#EDEDED]/[0.08] p-3">
+      <div className="border-t border-[#76C6D8]/[0.12] p-2 md:p-3">
         {renderItem({ id: "settings", label: "Settings", icon: Settings })}
       </div>
     </aside>

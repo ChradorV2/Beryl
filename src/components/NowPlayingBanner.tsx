@@ -21,31 +21,27 @@ export function NowPlayingBanner() {
       <section
         aria-label="Now Playing"
         data-testid="now-playing-idle"
-        className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-xl border border-[#EDEDED]/[0.08] bg-[#141415] px-4 py-3 pl-5"
+        className="mineral-panel mineral-reveal flex flex-wrap items-center justify-between gap-3 px-4 py-3"
       >
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-0 w-1 bg-[#EDEDED]/15"
-        />
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#EDEDED]/[0.06] bg-[#19191B] text-[#85858B]">
+          <span className="mineral-clasp flex h-8 w-8 shrink-0 items-center justify-center bg-[#0B1217] text-[#758D9D]">
             <Tv strokeWidth={1.5} className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-[#A1A1A6]">
+            <p className="font-display text-sm font-semibold text-[#B4C6D2]">
               Nothing playing at the moment
             </p>
-            <p className="text-xs text-[#85858B]">
+            <p className="text-xs text-[#758D9D]">
               {detectionEnabled
                 ? "Listening for anime episodes in supported media players"
                 : "Automatic playback detection is turned off in Settings"}
             </p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#EDEDED]/[0.06] bg-[#19191B] px-2.5 py-1 font-mono text-[11px] text-[#85858B]">
+        <span className="mineral-clasp inline-flex shrink-0 items-center gap-2 bg-[#0B1217] px-2.5 py-1 font-mono text-[11px] text-[#758D9D]">
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-[#85858B]/60"
+            className="h-1.5 w-1.5 rotate-45 bg-[#758D9D]/70"
           />
           {detectionEnabled ? "Idle" : "Paused"}
         </span>
@@ -92,26 +88,29 @@ export function NowPlayingBanner() {
     }
   };
 
-  const railColor =
-    playbackState.isPaused && !playbackState.committed ? "bg-[#D9A14A]" : "bg-[#38A3B8]";
+  const barGradient =
+    playbackState.isPaused && !playbackState.committed
+      ? "bg-gradient-to-r from-[#C18935] to-[#ECC06D]"
+      : "bg-gradient-to-r from-[#2F8FA3] to-[#67D0E4]";
+
+  const slabTone = playbackState.committed
+    ? "mineral-slab-emerald"
+    : playbackState.isPaused
+      ? "mineral-slab-amber"
+      : "mineral-slab-beryl";
 
   return (
     <section
       aria-label="Now Playing"
-      className="relative overflow-hidden rounded-2xl border border-[#EDEDED]/[0.1] bg-[#19191B]"
+      className={`mineral-slab mineral-reveal overflow-hidden ${slabTone}`}
     >
-      <span
-        aria-hidden="true"
-        className={`absolute inset-y-0 left-0 w-1 ${railColor}`}
-      />
-
-      <div className="flex flex-col gap-4 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pl-6">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex min-w-0 items-center gap-4">
           <button
             type="button"
             onClick={() => setSelectedAnimeId(playbackState.animeId)}
             aria-label={`Open ${playbackState.animeTitle} details`}
-            className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-[#EDEDED]/[0.08] bg-[#0F0F10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CC2D6]/60"
+            className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[#76C6D8]/25 bg-[#0A1014] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
           >
             <ReliablePoster
               coverUrl={playbackState.coverUrl}
@@ -124,38 +123,38 @@ export function NowPlayingBanner() {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {playbackState.committed ? (
                 playbackState.isRewatch ? (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#94A7EB]">
+                  <span className="mineral-clasp inline-flex items-center gap-1.5 bg-[#1F2849] px-2 py-0.5 font-display font-semibold text-[#B7C7FA]">
                     <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5" />
                     Rewatch
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#4CC38A]">
+                  <span className="mineral-clasp inline-flex items-center gap-1.5 bg-[#14392C] px-2 py-0.5 font-display font-semibold text-[#7BE8B4]">
                     <CheckCircle2 strokeWidth={1.5} className="h-3.5 w-3.5" />
                     Tracked
                   </span>
                 )
               ) : playbackState.isPaused ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#D9A14A]">
+                <span className="mineral-clasp inline-flex items-center gap-1.5 bg-[#362814] px-2 py-0.5 font-display font-semibold text-[#ECC06D]">
                   <Pause strokeWidth={1.5} className="h-3.5 w-3.5" />
                   Paused
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#5CC2D6]">
+                <span className="mineral-clasp inline-flex items-center gap-1.5 bg-[#143641] px-2 py-0.5 font-display font-semibold text-[#8CE6F7]">
                   <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
                   Now Playing
                 </span>
               )}
 
-              <span className="text-[#85858B]">·</span>
+              <span className="text-[#758D9D]">·</span>
 
-              <span className="inline-flex items-center gap-1 text-[#A1A1A6]">
-                <Tv strokeWidth={1.5} className="h-3.5 w-3.5 text-[#85858B]" />
+              <span className="inline-flex items-center gap-1 text-[#9BB0BE]">
+                <Tv strokeWidth={1.5} className="h-3.5 w-3.5 text-[#758D9D]" />
                 {playbackState.playerName}
               </span>
 
-              <span className="text-[#85858B]">·</span>
+              <span className="text-[#758D9D]">·</span>
 
-              <span className="font-mono font-medium tabular-nums text-[#EDEDED]">
+              <span className="font-mono font-medium tabular-nums text-[#EDF4F7]">
                 Episode {playbackState.episode}
               </span>
             </div>
@@ -163,31 +162,31 @@ export function NowPlayingBanner() {
             <button
               type="button"
               onClick={() => setSelectedAnimeId(playbackState.animeId)}
-              className="block truncate text-left text-lg font-medium text-[#EDEDED] transition-colors duration-150 hover:text-[#5CC2D6]"
+              className="font-display block truncate text-left text-xl font-semibold tracking-[-0.01em] text-[#F1FAFC] transition-colors duration-150 hover:text-[#67D0E4]"
             >
               {playbackState.animeTitle}
             </button>
 
-            <p className="truncate font-mono text-xs text-[#85858B]" title={playbackState.rawTitle}>
+            <p className="truncate font-mono text-xs text-[#758D9D]" title={playbackState.rawTitle}>
               {playbackState.rawTitle}
             </p>
 
             <div className="flex items-center gap-3 pt-1">
-              <div className="h-1.5 w-36 overflow-hidden rounded bg-[#232325] sm:w-48">
+              <div className="mineral-well h-2 w-36 overflow-hidden rounded-xs sm:w-48">
                 <div
-                  className={`h-full rounded-l ${railColor}`}
+                  className={`h-full ${barGradient}`}
                   style={{ width: `${elapsedPct}%` }}
                 />
               </div>
 
               {playbackState.committed ? (
-                <span className="text-xs font-medium text-[#4CC38A]">
+                <span className="text-xs font-medium text-[#72E3AD]">
                   {playbackState.isRewatch
                     ? "Rewatch detected · progress unchanged"
                     : "Episode progress saved"}
                 </span>
               ) : (
-                <span className="font-mono text-xs tabular-nums text-[#A1A1A6]">
+                <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                   {formatCountdown(playbackState.remainingSecs)}
                 </span>
               )}
@@ -201,7 +200,7 @@ export function NowPlayingBanner() {
               type="button"
               onClick={() => void handleUpdateNow()}
               disabled={isCommitting}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#38A3B8]/35 bg-[#38A3B8]/16 px-4 text-xs font-medium text-[#5CC2D6] transition-[background-color,transform,opacity] duration-150 hover:bg-[#38A3B8]/26 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="gem-btn gem-btn-beryl h-9 gap-2 px-4 text-xs"
             >
               <CheckCircle2 strokeWidth={1.5} className="h-4 w-4" />
               {isCommitting ? "Updating" : "Update Now"}
@@ -211,7 +210,7 @@ export function NowPlayingBanner() {
             type="button"
             onClick={() => void handleDismiss()}
             disabled={isDismissing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EDEDED]/[0.08] bg-[#232325] px-3 text-xs font-medium text-[#A1A1A6] transition-colors duration-150 hover:bg-[#2B2B2E] hover:text-[#EDEDED] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
           >
             <X strokeWidth={1.5} className="h-4 w-4" />
             Dismiss
