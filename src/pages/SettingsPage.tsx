@@ -88,6 +88,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   qbittorrentSavePath: null,
   minimizeToTray: true,
   launchOnStartup: false,
+  startMinimized: false,
   githubRepo: null,
 };
 
@@ -161,7 +162,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [appVersion, setAppVersion] = useState("1.0.1");
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -1439,15 +1440,28 @@ export function SettingsPage() {
           <span>Minimize to system tray on close</span>
         </label>
 
-        <label className="flex cursor-not-allowed items-center gap-2.5 text-sm text-[#85858B] opacity-70">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
           <input
             type="checkbox"
-            disabled
-            checked={false}
-            readOnly
+            checked={draft.launchOnStartup}
+            onChange={(e) =>
+              void persistSettings({ ...draft, launchOnStartup: e.target.checked })
+            }
             className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
           />
-          <span>Launch on Windows startup (Available in packaged builds)</span>
+          <span>Launch on Windows startup</span>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#EDEDED]">
+          <input
+            type="checkbox"
+            checked={Boolean(draft.startMinimized)}
+            onChange={(e) =>
+              void persistSettings({ ...draft, startMinimized: e.target.checked })
+            }
+            className="h-4 w-4 rounded border-[#EDEDED]/20 bg-[#141415] accent-[#38A3B8]"
+          />
+          <span>Start minimized to system tray</span>
         </label>
       </div>
 

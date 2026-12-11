@@ -250,6 +250,7 @@ export interface AppSettings {
   qbittorrentSavePath: string | null;
   minimizeToTray: boolean;
   launchOnStartup: boolean;
+  startMinimized?: boolean;
   githubRepo?: string | null;
 }
 

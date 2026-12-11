@@ -273,11 +273,26 @@ describe("SettingsPage", () => {
 
     // Application sub-nav
     fireEvent.click(screen.getByRole("button", { name: "Application" }));
-    const launchOnStartupCheckbox = screen.getByLabelText(
-      /Launch on Windows startup \(Available in packaged builds\)/i,
-    );
-    expect(launchOnStartupCheckbox).toBeDisabled();
+    const launchOnStartupCheckbox = screen.getByLabelText(/Launch on Windows startup/i);
+    const startMinimizedCheckbox = screen.getByLabelText(/Start minimized to system tray/i);
+    expect(launchOnStartupCheckbox).not.toBeDisabled();
     expect(launchOnStartupCheckbox).not.toBeChecked();
+    expect(startMinimizedCheckbox).not.toBeDisabled();
+    expect(startMinimizedCheckbox).not.toBeChecked();
+
+    fireEvent.click(launchOnStartupCheckbox);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+        settings: expect.objectContaining({ launchOnStartup: true }),
+      });
+    });
+
+    fireEvent.click(startMinimizedCheckbox);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+        settings: expect.objectContaining({ startMinimized: true }),
+      });
+    });
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("get_cache_stats");

@@ -1,6 +1,6 @@
 [package]
 name = "beryl"
-version = "1.0.0"
+version = "1.0.1"
 description = "Beryl — local-first Windows desktop anime and manga tracker"
 authors = ["bugra"]
 edition = "2021"
@@ -41,6 +41,7 @@ windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
     "Win32_System_Com",
+    "Win32_System_Registry",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_Threading",
     "Media_Control",

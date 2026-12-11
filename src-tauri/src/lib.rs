@@ -51,6 +51,14 @@ pub fn run() {
             }
 
             setup_tray(app_handle)?;
+
+            let initial_settings = state.db.load_settings().unwrap_or_default();
+            let _ = commands::refresh_windows_startup_if_enabled(&initial_settings);
+            let launched_minimized_arg = std::env::args().any(|arg| arg == "--minimized");
+            if !(launched_minimized_arg || initial_settings.start_minimized) {
+                show_main_window(app_handle);
+            }
+
             spawn_playback_poller(app_handle.clone(), state.clone());
             spawn_startup_tasks(app_handle.clone(), state);
 

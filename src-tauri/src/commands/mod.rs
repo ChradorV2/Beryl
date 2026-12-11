@@ -1639,6 +1639,14 @@ pub async fn save_settings(
 ) -> Result<(), String> {
     let prev = state.db.load_settings().map_err(err_str)?;
     let normalized = normalize_settings(settings);
+
+    let startup_changed = prev.launch_on_startup != normalized.launch_on_startup
+        || (normalized.launch_on_startup && prev.start_minimized != normalized.start_minimized);
+    if startup_changed {
+        sync_windows_startup_registry(normalized.launch_on_startup, normalized.start_minimized)
+            .map_err(err_str)?;
+    }
+
     state.db.save_settings(&normalized).map_err(err_str)?;
 
     if !normalized.recognition_enabled {
@@ -1671,7 +1679,110 @@ pub async fn save_settings(
         emit_manga_list_updated(&app, normalized.active_service, "service_switched");
     }
 
-    // Note: `launch_on_startup` is persisted in settings; OS autorun hook is deferred until packaged installer integration.
+    Ok(())
+}
+
+pub fn format_windows_startup_command(exe_path: &std::path::Path, start_minimized: bool) -> String {
+    if start_minimized {
+        format!("\"{}\" --minimized", exe_path.display())
+    } else {
+        format!("\"{}\"", exe_path.display())
+    }
+}
+
+pub fn refresh_windows_startup_if_enabled(settings: &AppSettings) -> Result<()> {
+    if settings.launch_on_startup {
+        sync_windows_startup_registry(true, settings.start_minimized)?;
+    }
+    Ok(())
+}
+
+#[cfg(all(target_os = "windows", not(test)))]
+fn sync_windows_startup_registry(enabled: bool, start_minimized: bool) -> Result<()> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
+        RegCreateKeyExW, RegDeleteValueW, RegSetValueExW,
+    };
+
+    const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const VALUE_NAME: &str = "Beryl";
+
+    let to_wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let subkey_w = to_wide(RUN_SUBKEY);
+    let value_name_w = to_wide(VALUE_NAME);
+
+    let mut hkey = HKEY::default();
+    let open_status = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey_w.as_ptr()),
+            Some(0),
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            None,
+            &mut hkey,
+            None,
+        )
+    };
+    if open_status.is_err() {
+        anyhow::bail!(
+            "Failed to open Windows startup registry key: {:?}",
+            open_status
+        );
+    }
+
+    let result = if enabled {
+        let exe_path = std::env::current_exe()
+            .map_err(|err| anyhow::anyhow!("Failed to locate Beryl executable: {err}"))?;
+        let command = format_windows_startup_command(&exe_path, start_minimized);
+        let data_w = to_wide(&command);
+        let data_bytes = unsafe {
+            std::slice::from_raw_parts(
+                data_w.as_ptr() as *const u8,
+                data_w.len() * std::mem::size_of::<u16>(),
+            )
+        };
+        let set_status = unsafe {
+            RegSetValueExW(
+                hkey,
+                PCWSTR(value_name_w.as_ptr()),
+                Some(0),
+                REG_SZ,
+                Some(data_bytes),
+            )
+        };
+        if set_status.is_err() {
+            Err(anyhow::anyhow!(
+                "Failed to write Windows startup entry: {:?}",
+                set_status
+            ))
+        } else {
+            Ok(())
+        }
+    } else {
+        let del_status = unsafe { RegDeleteValueW(hkey, PCWSTR(value_name_w.as_ptr())) };
+        if del_status.is_err() && del_status != ERROR_FILE_NOT_FOUND {
+            Err(anyhow::anyhow!(
+                "Failed to remove Windows startup entry: {:?}",
+                del_status
+            ))
+        } else {
+            Ok(())
+        }
+    };
+
+    unsafe {
+        let _ = RegCloseKey(hkey);
+    }
+
+    result
+}
+
+#[cfg(any(not(target_os = "windows"), test))]
+fn sync_windows_startup_registry(_enabled: bool, _start_minimized: bool) -> Result<()> {
     Ok(())
 }
 
@@ -4045,5 +4156,22 @@ mod tests {
         );
         assert!(sanitize_update_asset_name("../setup.exe").is_err());
         assert!(sanitize_update_asset_name("Beryl.zip").is_err());
+    }
+
+    #[test]
+    fn windows_startup_command_formats_normal_and_minimized_args() {
+        let exe = std::path::Path::new(r"C:\Program Files\Beryl\beryl.exe");
+        assert_eq!(
+            format_windows_startup_command(exe, false),
+            r#""C:\Program Files\Beryl\beryl.exe""#
+        );
+        assert_eq!(
+            format_windows_startup_command(exe, true),
+            r#""C:\Program Files\Beryl\beryl.exe" --minimized"#
+        );
+
+        let legacy: AppSettings = serde_json::from_str(r#"{"launchOnStartup":true}"#).unwrap();
+        assert!(legacy.launch_on_startup);
+        assert!(!legacy.start_minimized);
     }
 }

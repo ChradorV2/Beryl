@@ -234,6 +234,7 @@ pub struct AppSettings {
     pub qbittorrent_save_path: Option<String>,
     pub minimize_to_tray: bool,
     pub launch_on_startup: bool,
+    pub start_minimized: bool,
     pub github_repo: Option<String>,
 }
 
@@ -268,6 +269,7 @@ impl Default for AppSettings {
             qbittorrent_save_path: None,
             minimize_to_tray: true,
             launch_on_startup: false,
+            start_minimized: false,
             github_repo: None,
         }
     }
