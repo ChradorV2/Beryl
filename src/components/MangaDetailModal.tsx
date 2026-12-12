@@ -1,0 +1,696 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  MANGA_STATUS_BADGE_CLASSES,
+  PUBLISHING_BADGE_CLASSES,
+  formatMediaType,
+} from "../lib/mangaHelpers";
+import { tauriApi } from "../lib/tauri";
+import {
+  MANGA_STATUS_LABELS,
+  PUBLISHING_STATUS_LABELS,
+  SERVICE_LABELS,
+  type MangaPatch,
+  type MangaStatus,
+  type RelatedMediaItem,
+} from "../lib/types";
+import { useAppStore } from "../store/appStore";
+import { RelatedEntriesSection } from "./RelatedEntriesSection";
+import { ReliablePoster } from "./ReliablePoster";
+import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
+import { ScoreSelect } from "./ScoreSelect";
+
+export function MangaDetailModal() {
+  const selectedMangaId = useAppStore((s) => s.selectedMangaId);
+  const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
+  const animeList = useAppStore((s) => s.animeList);
+  const mangaList = useAppStore((s) => s.mangaList);
+  const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
+  const updateMangaProgress = useAppStore((s) => s.updateMangaProgress);
+  const removeMangaEntry = useAppStore((s) => s.removeMangaEntry);
+  const addToast = useAppStore((s) => s.addToast);
+
+  const entry = useMemo(
+    () => mangaList.find((m) => m.id === selectedMangaId) ?? null,
+    [mangaList, selectedMangaId],
+  );
+
+  const [status, setStatus] = useState<MangaStatus>("reading");
+  const [chaptersRead, setChaptersRead] = useState(0);
+  const [volumesRead, setVolumesRead] = useState(0);
+  const [score, setScore] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [isRereading, setIsRereading] = useState(false);
+  const [numTimesReread, setNumTimesReread] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [resolvedSynopsis, setResolvedSynopsis] = useState<string | null>(null);
+  const [isLoadingSynopsis, setIsLoadingSynopsis] = useState(false);
+  const [relatedTitles, setRelatedTitles] = useState<RelatedMediaItem[]>([]);
+  const [isLoadingRelated, setIsLoadingRelated] = useState(false);
+  const notesDebounceRef = useRef<number | null>(null);
+  const savedTimerRef = useRef<number | null>(null);
+  const lastSavedNotesRef = useRef("");
+
+  useEffect(() => {
+    if (notesDebounceRef.current !== null) {
+      window.clearTimeout(notesDebounceRef.current);
+      notesDebounceRef.current = null;
+    }
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+    setSaveStatus("idle");
+
+    const currentEntry =
+      selectedMangaId !== null
+        ? (useAppStore.getState().mangaList.find((m) => m.id === selectedMangaId) ?? null)
+        : null;
+
+    if (!currentEntry) {
+      setResolvedSynopsis(null);
+      setIsLoadingSynopsis(false);
+      setRelatedTitles([]);
+      setIsLoadingRelated(false);
+      return;
+    }
+    setStatus(currentEntry.status);
+    setChaptersRead(currentEntry.chaptersRead);
+    setVolumesRead(currentEntry.volumesRead);
+    setScore(currentEntry.score > 0 ? Math.round(currentEntry.score) : 0);
+    const initialNotes = currentEntry.notes ?? "";
+    setNotes(initialNotes);
+    lastSavedNotesRef.current = initialNotes.trim();
+    setIsRereading(Boolean(currentEntry.isRereading));
+    setNumTimesReread(currentEntry.numTimesReread ?? 0);
+
+    let cancelled = false;
+    const targetId = currentEntry.id;
+
+    if (currentEntry.malId) {
+      setIsLoadingRelated(true);
+      setRelatedTitles([]);
+      void tauriApi
+        .getRelatedTitles("manga", currentEntry.malId)
+        .then((items) => {
+          if (!cancelled) setRelatedTitles(Array.isArray(items) ? items : []);
+        })
+        .catch(() => {
+          if (!cancelled) setRelatedTitles([]);
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingRelated(false);
+        });
+    } else {
+      setRelatedTitles([]);
+      setIsLoadingRelated(false);
+    }
+
+    if (currentEntry.synopsis && currentEntry.synopsis.trim()) {
+      setResolvedSynopsis(currentEntry.synopsis);
+      setIsLoadingSynopsis(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setResolvedSynopsis(null);
+    setIsLoadingSynopsis(true);
+    void tauriApi
+      .resolveMangaSynopsis(targetId)
+      .then((text) => {
+        if (cancelled) return;
+        if (text && text.trim()) {
+          setResolvedSynopsis(text);
+          const current = useAppStore
+            .getState()
+            .mangaList.find((m) => m.id === targetId);
+          if (current) {
+            upsertMangaEntry({ ...current, synopsis: text });
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore synopsis fetch failure
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingSynopsis(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMangaId, upsertMangaEntry]);
+
+  useEffect(() => {
+    if (selectedMangaId === null) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedMangaId(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedMangaId, setSelectedMangaId]);
+
+  if (selectedMangaId === null || !entry) {
+    return null;
+  }
+
+  const chapterCap =
+    entry.chaptersTotal !== null && entry.chaptersTotal > 0 ? entry.chaptersTotal : null;
+  const volumeCap =
+    entry.volumesTotal !== null && entry.volumesTotal > 0 ? entry.volumesTotal : null;
+
+  const clampChapter = (value: number): number => {
+    const safe = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+    return chapterCap !== null ? Math.min(safe, chapterCap) : safe;
+  };
+
+  const clampVolume = (value: number): number => {
+    const safe = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+    return volumeCap !== null ? Math.min(safe, volumeCap) : safe;
+  };
+
+  const persistMangaPatch = async (patch: MangaPatch) => {
+    const targetId = entry.id;
+    setSaveStatus("saving");
+    try {
+      const updated = await updateMangaProgress(targetId, patch);
+      if (useAppStore.getState().selectedMangaId !== targetId) return;
+      if (
+        patch.status !== undefined ||
+        patch.chaptersRead !== undefined ||
+        patch.volumesRead !== undefined ||
+        patch.isRereading !== undefined
+      ) {
+        setStatus(updated.status);
+        setChaptersRead(updated.chaptersRead);
+        setVolumesRead(updated.volumesRead);
+        setIsRereading(Boolean(updated.isRereading));
+        setNumTimesReread(updated.numTimesReread ?? 0);
+      }
+      if (patch.score !== undefined) {
+        setScore(updated.score > 0 ? Math.round(updated.score) : 0);
+      }
+      if (patch.notes !== undefined) {
+        lastSavedNotesRef.current = (updated.notes ?? "").trim();
+      }
+      setSaveStatus("saved");
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+      savedTimerRef.current = window.setTimeout(() => {
+        setSaveStatus("idle");
+      }, 1500);
+    } catch (err) {
+      setSaveStatus("idle");
+      addToast({
+        title: "Failed to save manga",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    }
+  };
+
+  const handleOpenRelated = (rel: RelatedMediaItem) => {
+    if (rel.mediaType === "manga") {
+      const tracked = mangaList.find((m) => m.malId === rel.malId);
+      if (tracked) {
+        setSelectedMangaId(tracked.id);
+        return;
+      }
+    } else if (rel.mediaType === "anime") {
+      const tracked = animeList.find((a) => a.malId === rel.malId);
+      if (tracked) {
+        setSelectedMangaId(null);
+        setSelectedAnimeId(tracked.id);
+        return;
+      }
+    }
+    void tauriApi.openExternalUrl(rel.url).catch(() => {
+      window.open(rel.url, "_blank", "noopener,noreferrer");
+    });
+  };
+
+  const handleDelete = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await tauriApi.deleteMangaEntry(entry.id);
+      removeMangaEntry(entry.id);
+      addToast({
+        title: "Removed from Manga List",
+        description: entry.title,
+        variant: "info",
+      });
+    } catch (err) {
+      addToast({
+        title: "Failed to remove manga",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const mediaTypeLabel = formatMediaType(entry.mediaType);
+  const malUrl = entry.malId ? `https://myanimelist.net/manga/${entry.malId}` : null;
+  const displaySynopsis = entry.synopsis || resolvedSynopsis;
+
+  const handleOpenMal = () => {
+    if (!malUrl) return;
+    void tauriApi.openExternalUrl(malUrl).catch(() => {
+      window.open(malUrl, "_blank", "noopener,noreferrer");
+    });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={entry.title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          setSelectedMangaId(null);
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
+    >
+      <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
+        <button
+          type="button"
+          onClick={() => setSelectedMangaId(null)}
+          aria-label="Close manga modal"
+          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
+        >
+          <X strokeWidth={1.5} className="h-4 w-4" />
+        </button>
+
+        <div className="flex-1 overflow-y-auto">
+          <div className="relative min-h-[176px] overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <ReliablePoster
+                coverUrl={entry.coverUrl}
+                title={entry.title}
+                className="h-full w-full scale-105 opacity-25 blur-xl"
+              />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#121C24] via-[#121C24]/78 to-[#0A1014]/45" />
+
+            <div className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-end">
+              {malUrl ? (
+                <button
+                  type="button"
+                  onClick={handleOpenMal}
+                  title="Click to open in MyAnimeList"
+                  aria-label={`Open ${entry.title} on MyAnimeList`}
+                  className="group flex shrink-0 flex-col items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/70"
+                >
+                  <div className="h-44 w-28 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] transition-colors duration-150 group-hover:border-[#5CC2D6]/75 sm:h-48 sm:w-32">
+                    <ReliablePoster
+                      coverUrl={entry.coverUrl}
+                      title={entry.title}
+                      className="h-full w-full"
+                    />
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#758D9D] transition-colors duration-150 group-hover:text-[#67D0E4]">
+                    <ExternalLink strokeWidth={1.5} className="h-3 w-3" />
+                    <span>Click to open in MyAnimeList</span>
+                  </span>
+                </button>
+              ) : (
+                <div className="h-44 w-28 shrink-0 overflow-hidden rounded border border-[#76C6D8]/24 bg-[#0A1014] sm:h-48 sm:w-32">
+                  <ReliablePoster
+                    coverUrl={entry.coverUrl}
+                    title={entry.title}
+                    className="h-full w-full"
+                  />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
+                  >
+                    {MANGA_STATUS_LABELS[entry.status]}
+                  </span>
+                  {entry.publishingStatus && (
+                    <span
+                      className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${PUBLISHING_BADGE_CLASSES[entry.publishingStatus]}`}
+                    >
+                      {PUBLISHING_STATUS_LABELS[entry.publishingStatus]}
+                    </span>
+                  )}
+                  <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#142029] px-2 py-0.5 text-xs text-[#9BB0BE]">
+                    {SERVICE_LABELS[entry.service]}
+                  </span>
+                  {mediaTypeLabel && (
+                    <span className="text-xs text-[#9BB0BE]">{mediaTypeLabel}</span>
+                  )}
+                </div>
+
+                <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
+                  {entry.title}
+                </h2>
+
+                {(entry.titleEnglish || entry.titleNative) && (
+                  <p className="text-xs text-[#9BB0BE]">
+                    {[
+                      entry.titleEnglish && entry.titleEnglish !== entry.title
+                        ? entry.titleEnglish
+                        : null,
+                      entry.titleNative,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+
+                {entry.authors.length > 0 && (
+                  <p className="text-xs text-[#758D9D]">
+                    By {entry.authors.join(", ")}
+                  </p>
+                )}
+
+                {entry.genres.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {entry.genres.map((genre) => (
+                      <span
+                        key={genre}
+                        className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217]/90 px-2 py-0.5 text-xs text-[#9BB0BE]"
+                      >
+                        {genre}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {displaySynopsis ? (
+                  <p className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#9BB0BE]">
+                    {displaySynopsis
+                      .replace(/<br\s*\/?>/gi, "\n")
+                      .replace(/<[^>]+>/g, "")
+                      .replace(/\n{3,}/g, "\n\n")
+                      .trim()}
+                  </p>
+                ) : isLoadingSynopsis ? (
+                  <p className="pt-2 text-xs text-[#758D9D]">Loading description...</p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6 p-6">
+            <section className="mineral-well space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">Reading Progress</h3>
+                  <span
+                    className={`mineral-clasp inline-flex items-center gap-1.5 border border-[#76C6D8]/22 bg-[#142029] px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(score)}`}
+                  >
+                    <ScoreIcon score={score} className="h-5 w-5" />
+                    <span>{score > 0 ? String(Math.round(score)) : "Unscored"}</span>
+                  </span>
+                </div>
+                <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
+                  Ch {chaptersRead} / {entry.chaptersTotal ?? "?"} · Vol {volumesRead} /{" "}
+                  {entry.volumesTotal ?? "?"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block space-y-2">
+                  <span className="text-xs text-[#758D9D]">Status</span>
+                  <select
+                    aria-label="Manga Status"
+                    value={status}
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as MangaStatus;
+                      setStatus(nextStatus);
+                      void persistMangaPatch({ status: nextStatus });
+                    }}
+                    className="mineral-input h-9 w-full px-3 text-sm"
+                  >
+                    {(Object.keys(MANGA_STATUS_LABELS) as MangaStatus[]).map((key) => (
+                      <option key={key} value={key}>
+                        {MANGA_STATUS_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="space-y-2">
+                  <span className="flex items-center gap-1.5 text-xs text-[#758D9D]">
+                    <ScoreIcon score={score} className="h-4 w-4" />
+                    <span>Score</span>
+                  </span>
+                  <ScoreSelect
+                    value={score}
+                    onChange={(nextScore) => {
+                      setScore(nextScore);
+                      void persistMangaPatch({ score: nextScore });
+                    }}
+                    ariaLabel="Manga Score"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="manga-chapters-read"
+                    className="block text-xs text-[#758D9D]"
+                  >
+                    Chapters Read
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampChapter(chaptersRead - 1);
+                        setChaptersRead(next);
+                        void persistMangaPatch({ chaptersRead: next });
+                      }}
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-9 px-3 font-mono text-xs"
+                    >
+                      -1
+                    </button>
+                    <input
+                      id="manga-chapters-read"
+                      aria-label="Chapters Read"
+                      type="number"
+                      min={0}
+                      max={chapterCap ?? undefined}
+                      value={chaptersRead}
+                      onChange={(e) => {
+                        const next = clampChapter(Number(e.target.value));
+                        setChaptersRead(next);
+                        void persistMangaPatch({ chaptersRead: next });
+                      }}
+                      className="mineral-input h-9 w-full px-3 text-center font-mono text-sm tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampChapter(chaptersRead + 1);
+                        setChaptersRead(next);
+                        void persistMangaPatch({ chaptersRead: next });
+                      }}
+                      className="gem-btn gem-btn-beryl gem-btn-sm h-9 px-3 font-mono text-xs"
+                    >
+                      +1
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="manga-volumes-read"
+                    className="block text-xs text-[#758D9D]"
+                  >
+                    Volumes Read
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampVolume(volumesRead - 1);
+                        setVolumesRead(next);
+                        void persistMangaPatch({ volumesRead: next });
+                      }}
+                      className="gem-btn gem-btn-sapphire gem-btn-sm h-9 px-3 font-mono text-xs"
+                    >
+                      -1
+                    </button>
+                    <input
+                      id="manga-volumes-read"
+                      aria-label="Volumes Read"
+                      type="number"
+                      min={0}
+                      max={volumeCap ?? undefined}
+                      value={volumesRead}
+                      onChange={(e) => {
+                        const next = clampVolume(Number(e.target.value));
+                        setVolumesRead(next);
+                        void persistMangaPatch({ volumesRead: next });
+                      }}
+                      className="mineral-input h-9 w-full px-3 text-center font-mono text-sm tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampVolume(volumesRead + 1);
+                        setVolumesRead(next);
+                        void persistMangaPatch({ volumesRead: next });
+                      }}
+                      className="gem-btn gem-btn-amber gem-btn-sm h-9 px-3 font-mono text-xs"
+                    >
+                      +1
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mineral-panel flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[#EDF4F7]">
+                  <input
+                    type="checkbox"
+                    aria-label="Rereading"
+                    checked={isRereading}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setIsRereading(checked);
+                      void persistMangaPatch({ isRereading: checked });
+                    }}
+                    className="h-4 w-4 rounded border border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
+                  />
+                  <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
+                  <span>Rereading</span>
+                </label>
+
+                <div className="flex items-center gap-2">
+                  <label htmlFor="manga-times-reread" className="text-xs text-[#758D9D]">
+                    Times Reread
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = Math.max(0, numTimesReread - 1);
+                      setNumTimesReread(next);
+                      void persistMangaPatch({ numTimesReread: next });
+                    }}
+                    aria-label="Decrease times reread"
+                    className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2 font-mono text-xs"
+                  >
+                    -1
+                  </button>
+                  <input
+                    id="manga-times-reread"
+                    aria-label="Times Reread"
+                    type="number"
+                    min={0}
+                    value={numTimesReread}
+                    onChange={(e) => {
+                      const next = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                      setNumTimesReread(next);
+                      void persistMangaPatch({ numTimesReread: next });
+                    }}
+                    className="mineral-input h-7 w-16 px-2 text-center font-mono text-xs tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = numTimesReread + 1;
+                      setNumTimesReread(next);
+                      void persistMangaPatch({ numTimesReread: next });
+                    }}
+                    aria-label="Increase times reread"
+                    className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2 font-mono text-xs"
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+
+              <label className="block space-y-2">
+                <span className="text-xs text-[#758D9D]">Notes</span>
+                <textarea
+                  aria-label="Manga Notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => {
+                    const nextNotes = e.target.value;
+                    setNotes(nextNotes);
+                    if (notesDebounceRef.current !== null) {
+                      window.clearTimeout(notesDebounceRef.current);
+                    }
+                    notesDebounceRef.current = window.setTimeout(() => {
+                      notesDebounceRef.current = null;
+                      const trimmed = nextNotes.trim();
+                      if (trimmed !== lastSavedNotesRef.current) {
+                        void persistMangaPatch({ notes: trimmed });
+                      }
+                    }, 450);
+                  }}
+                  onBlur={() => {
+                    if (notesDebounceRef.current !== null) {
+                      window.clearTimeout(notesDebounceRef.current);
+                      notesDebounceRef.current = null;
+                    }
+                    const trimmed = notes.trim();
+                    if (trimmed !== lastSavedNotesRef.current) {
+                      void persistMangaPatch({ notes: trimmed });
+                    }
+                  }}
+                  placeholder="Favorite arc, release schedule, or reading notes"
+                  className="mineral-input w-full px-3 py-2 text-sm"
+                />
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  disabled={isDeleting}
+                  className="gem-btn gem-btn-garnet h-9 gap-1.5 px-3.5 text-xs"
+                >
+                  <Trash2 strokeWidth={1.5} className="h-4 w-4" />
+                  <span>{isDeleting ? "Removing" : "Remove"}</span>
+                </button>
+
+                <span
+                  className={`font-mono text-[11px] ${
+                    saveStatus === "saved"
+                      ? "text-[#72E3AD]"
+                      : saveStatus === "saving"
+                        ? "text-[#67D0E4]"
+                        : "text-[#758D9D]"
+                  }`}
+                >
+                  {saveStatus === "saving"
+                    ? "Saving..."
+                    : saveStatus === "saved"
+                      ? "Saved"
+                      : "Auto-saves changes"}
+                </span>
+              </div>
+            </section>
+
+            {entry.malId && (
+              <RelatedEntriesSection
+                items={relatedTitles}
+                isLoading={isLoadingRelated}
+                animeList={animeList}
+                mangaList={mangaList}
+                onSelect={handleOpenRelated}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

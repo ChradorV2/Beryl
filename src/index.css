@@ -1,0 +1,747 @@
+@import "tailwindcss";
+
+/* Self-hosted fonts (local-first offline desktop bundle under public/fonts/) */
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-700-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --color-sidebar: #0a1014;
+  --color-canvas: #0f171d;
+  --color-surface: #141f27;
+  --color-surface-deep: #0b1217;
+  --color-raised: #1b2933;
+  --color-raised-hover: #233542;
+  --color-accent: #38a3b8;
+  --color-accent-ink: #67d0e4;
+  --color-secondary: #7289da;
+  --color-secondary-ink: #a2b4f2;
+  --color-positive: #4cc38a;
+  --color-positive-ink: #72e3ad;
+  --color-warning: #d9a14a;
+  --color-negative: #e5484d;
+  --color-text-primary: #edf4f7;
+  --color-text-secondary: #9bb0be;
+  --color-text-muted: #758d9d;
+  --font-display: "Barlow", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+:root {
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --beryl-border: rgba(118, 198, 216, 0.14);
+  --beryl-border-strong: rgba(132, 214, 232, 0.28);
+  --beryl-specular: rgba(176, 236, 248, 0.16);
+}
+
+@keyframes mineral-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0f171d;
+    color: #edf4f7;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background-color: rgba(56, 163, 184, 0.34);
+    color: #f4fbfe;
+  }
+
+  input,
+  textarea {
+    caret-color: #67d0e4;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  select {
+    line-height: 1.25;
+  }
+
+  select option {
+    background-color: #141f27;
+    color: #edf4f7;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-timing-function: var(--ease-ui);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(118, 198, 216, 0.22) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(118, 198, 216, 0.2);
+    border-radius: 3px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(118, 198, 216, 0.36);
+  }
+}
+
+@layer components {
+  .beryl-canvas {
+    background:
+      radial-gradient(880px 440px at 82% -12%, rgba(56, 163, 184, 0.07), transparent 64%),
+      radial-gradient(560px 360px at 12% 108%, rgba(114, 137, 218, 0.045), transparent 62%),
+      #0f171d;
+  }
+
+  .poster-shimmer {
+    background: linear-gradient(155deg, #16232c 0%, #101920 100%);
+  }
+
+  .mineral-reveal {
+    animation: mineral-reveal 180ms var(--ease-ui) both;
+  }
+
+  /* Honed mineral slab cards and active banners — 45° diagonal chamfers + continuous 1px faceted rim */
+  .mineral-slab {
+    --slab-hi: rgba(154, 224, 238, 0.26);
+    --slab-mid: rgba(118, 198, 216, 0.16);
+    --slab-lo: rgba(34, 62, 76, 0.72);
+
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, #17242d 0%, #121c24 100%);
+    border: 0;
+    clip-path: polygon(
+      8px 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%,
+      0 8px
+    );
+    transition:
+      background-color 150ms var(--ease-ui),
+      filter 150ms var(--ease-ui);
+  }
+
+  .mineral-slab::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    box-shadow:
+      inset 0 1px 0 var(--slab-hi),
+      inset 1px 0 0 var(--slab-mid),
+      inset -1px 0 0 var(--slab-lo),
+      inset 0 -1px 0 var(--slab-lo);
+    background-image:
+      linear-gradient(135deg, var(--slab-hi) 0, var(--slab-hi) 6.65px, transparent 6.8px),
+      linear-gradient(315deg, var(--slab-lo) 0, var(--slab-lo) 6.65px, transparent 6.8px);
+    background-position:
+      top left,
+      bottom right;
+    background-size: 11px 11px;
+    background-repeat: no-repeat;
+    transition: box-shadow 150ms var(--ease-ui);
+  }
+
+  .mineral-slab-interactive:hover {
+    --slab-hi: rgba(176, 236, 248, 0.44);
+    --slab-mid: rgba(118, 198, 216, 0.3);
+    --slab-lo: rgba(56, 114, 134, 0.8);
+  }
+
+  .mineral-slab-beryl {
+    --slab-hi: rgba(142, 234, 250, 0.52);
+    --slab-mid: rgba(56, 163, 184, 0.36);
+    --slab-lo: rgba(24, 78, 94, 0.85);
+  }
+
+  .mineral-slab-emerald {
+    --slab-hi: rgba(140, 238, 194, 0.5);
+    --slab-mid: rgba(76, 195, 138, 0.34);
+    --slab-lo: rgba(24, 80, 56, 0.85);
+  }
+
+  .mineral-slab-amber {
+    --slab-hi: rgba(246, 210, 136, 0.5);
+    --slab-mid: rgba(217, 161, 74, 0.34);
+    --slab-lo: rgba(94, 66, 24, 0.85);
+  }
+
+  /* Chamfered mineral panel — outer rim via ::before & face via ::after so child popovers never clip */
+  .mineral-panel {
+    --panel-rim: linear-gradient(
+      145deg,
+      rgba(154, 224, 238, 0.28) 0%,
+      rgba(118, 198, 216, 0.14) 55%,
+      rgba(30, 54, 66, 0.72) 100%
+    );
+    --panel-face: linear-gradient(180deg, #16232c 0%, #111b22 100%);
+
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+    border: 0;
+  }
+
+  .mineral-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--panel-rim);
+    clip-path: polygon(
+      8px 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%,
+      0 8px
+    );
+  }
+
+  .mineral-panel::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--panel-face);
+    box-shadow: inset 0 1px 0 rgba(176, 236, 248, 0.09);
+    clip-path: polygon(
+      7.4px 0,
+      100% 0,
+      100% calc(100% - 7.4px),
+      calc(100% - 7.4px) 100%,
+      0 100%,
+      0 7.4px
+    );
+  }
+
+  /* Chamfered recessed mineral well — octagonal bevel via pseudo-elements (unclipped for popovers) */
+  .mineral-well {
+    --well-rim: linear-gradient(
+      145deg,
+      rgba(118, 198, 216, 0.16) 0%,
+      rgba(74, 134, 152, 0.12) 55%,
+      rgba(154, 224, 238, 0.2) 100%
+    );
+
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+    border: 0;
+  }
+
+  .mineral-well::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--well-rim);
+    clip-path: polygon(
+      5px 0,
+      calc(100% - 5px) 0,
+      100% 5px,
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      5px 100%,
+      0 calc(100% - 5px),
+      0 5px
+    );
+  }
+
+  .mineral-well::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #0b1217;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    clip-path: polygon(
+      4.5px 0,
+      calc(100% - 4.5px) 0,
+      100% 4.5px,
+      100% calc(100% - 4.5px),
+      calc(100% - 4.5px) 100%,
+      4.5px 100%,
+      0 calc(100% - 4.5px),
+      0 4.5px
+    );
+  }
+
+  /* Single-element chamfered mineral inputs, textareas, selects, and combobox triggers */
+  .mineral-input {
+    --field-rim: rgba(118, 198, 216, 0.24);
+
+    background-color: #0b1217;
+    border: 0;
+    color: #edf4f7;
+    clip-path: polygon(
+      6px 0,
+      100% 0,
+      100% calc(100% - 6px),
+      calc(100% - 6px) 100%,
+      0 100%,
+      0 6px
+    );
+    box-shadow:
+      inset 0 0 0 1px var(--field-rim),
+      inset 0 1px 2px rgba(0, 0, 0, 0.42);
+    background-image:
+      linear-gradient(135deg, var(--field-rim) 0, var(--field-rim) 5.25px, transparent 5.4px),
+      linear-gradient(315deg, var(--field-rim) 0, var(--field-rim) 5.25px, transparent 5.4px);
+    background-position:
+      top left,
+      bottom right;
+    background-size: 9px 9px;
+    background-repeat: no-repeat;
+    transition:
+      box-shadow 150ms var(--ease-ui),
+      background-color 150ms var(--ease-ui),
+      color 150ms var(--ease-ui);
+  }
+
+  .mineral-input::placeholder {
+    color: #758d9d;
+  }
+
+  .mineral-input:hover:not(:disabled) {
+    --field-rim: rgba(132, 214, 232, 0.42);
+    background-color: #0d161d;
+  }
+
+  .mineral-input:focus,
+  .mineral-input:focus-visible {
+    --field-rim: #67d0e4;
+    background-color: #0d161d;
+    box-shadow:
+      inset 0 0 0 1.5px #67d0e4,
+      inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    outline: none;
+  }
+
+  select.mineral-input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.1rem !important;
+    cursor: pointer;
+    background-image:
+      linear-gradient(135deg, var(--field-rim) 0, var(--field-rim) 5.25px, transparent 5.4px),
+      linear-gradient(315deg, var(--field-rim) 0, var(--field-rim) 5.25px, transparent 5.4px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239BB0BE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position:
+      top left,
+      bottom right,
+      right 0.65rem center;
+    background-size:
+      9px 9px,
+      9px 9px,
+      14px 14px;
+    background-repeat: no-repeat;
+  }
+
+  /* Faceted chamfered gem-cut buttons — single-element tactile mineral bevel */
+  .gem-btn {
+    --gem-cut: 5px;
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(166, 224, 236, 0.36) 0%,
+      rgba(104, 174, 190, 0.16) 52%,
+      rgba(24, 42, 52, 0.75) 100%
+    );
+    --gem-face: linear-gradient(180deg, #21313c 0%, #17232c 50%, #141e26 100%);
+    --gem-face-hover: linear-gradient(180deg, #283c49 0%, #1d2c37 50%, #18252f 100%);
+    --gem-face-active: linear-gradient(180deg, #131e26 0%, #18252f 52%, #1d2d38 100%);
+    --gem-top-edge: rgba(204, 240, 248, 0.14);
+
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #dce9f0;
+    background: var(--gem-rim);
+    border: 0;
+    clip-path: polygon(
+      var(--gem-cut) 0,
+      calc(100% - var(--gem-cut)) 0,
+      100% var(--gem-cut),
+      100% calc(100% - var(--gem-cut)),
+      calc(100% - var(--gem-cut)) 100%,
+      var(--gem-cut) 100%,
+      0 calc(100% - var(--gem-cut)),
+      0 var(--gem-cut)
+    );
+    transition:
+      transform 130ms var(--ease-ui),
+      filter 150ms var(--ease-ui),
+      color 150ms var(--ease-ui),
+      opacity 150ms var(--ease-ui);
+  }
+
+  .gem-btn::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background: var(--gem-face);
+    box-shadow: inset 0 1px 0 var(--gem-top-edge);
+    clip-path: polygon(
+      calc(var(--gem-cut) - 0.5px) 0,
+      calc(100% - var(--gem-cut) + 0.5px) 0,
+      100% calc(var(--gem-cut) - 0.5px),
+      100% calc(100% - var(--gem-cut) + 0.5px),
+      calc(100% - var(--gem-cut) + 0.5px) 100%,
+      calc(var(--gem-cut) - 0.5px) 100%,
+      0 calc(100% - var(--gem-cut) + 0.5px),
+      0 calc(var(--gem-cut) - 0.5px)
+    );
+    transition:
+      background 150ms var(--ease-ui),
+      box-shadow 150ms var(--ease-ui);
+  }
+
+  /* Quiet diagonal specular sheen crossing the facet once on hover */
+  .gem-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      118deg,
+      transparent 32%,
+      rgba(224, 248, 255, 0.14) 49%,
+      transparent 66%
+    );
+    transform: translateX(-115%);
+    transition: transform 280ms var(--ease-ui);
+  }
+
+  .gem-btn:hover:not(:disabled)::before {
+    background: var(--gem-face-hover);
+    box-shadow: inset 0 1px 0 rgba(220, 248, 255, 0.24);
+  }
+
+  .gem-btn:hover:not(:disabled)::after {
+    transform: translateX(115%);
+  }
+
+  .gem-btn:active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  .gem-btn:active:not(:disabled)::before {
+    background: var(--gem-face-active);
+  }
+
+  .gem-btn:focus-visible {
+    outline: none;
+    background: #7de6fa;
+    filter: drop-shadow(0 0 2px rgba(103, 208, 228, 0.78));
+  }
+
+  .gem-btn:focus-visible::before {
+    box-shadow: inset 0 0 0 1.5px #7de6fa;
+  }
+
+  .gem-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.42;
+  }
+
+  .gem-btn-sm {
+    --gem-cut: 4px;
+  }
+
+  .gem-btn-beryl {
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(148, 236, 252, 0.72) 0%,
+      rgba(56, 163, 184, 0.42) 52%,
+      rgba(20, 74, 88, 0.8) 100%
+    );
+    --gem-face: linear-gradient(180deg, #215766 0%, #18424f 50%, #133540 100%);
+    --gem-face-hover: linear-gradient(180deg, #286a7c 0%, #1e5161 50%, #18414e 100%);
+    --gem-face-active: linear-gradient(180deg, #13343f 0%, #194552 52%, #1f5464 100%);
+    --gem-top-edge: rgba(186, 246, 255, 0.28);
+    color: #a9effc;
+  }
+
+  .gem-btn-sapphire {
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(182, 198, 255, 0.64) 0%,
+      rgba(114, 137, 218, 0.38) 54%,
+      rgba(38, 50, 96, 0.8) 100%
+    );
+    --gem-face: linear-gradient(180deg, #2c3866 0%, #222c52 50%, #1b2342 100%);
+    --gem-face-hover: linear-gradient(180deg, #35447a 0%, #293664 50%, #222c52 100%);
+    --gem-face-active: linear-gradient(180deg, #1b2342 0%, #232d54 52%, #2b3868 100%);
+    --gem-top-edge: rgba(212, 222, 255, 0.26);
+    color: #c5d3ff;
+  }
+
+  .gem-btn-emerald {
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(154, 242, 202, 0.66) 0%,
+      rgba(76, 195, 138, 0.4) 54%,
+      rgba(22, 76, 52, 0.8) 100%
+    );
+    --gem-face: linear-gradient(180deg, #1d4e3c 0%, #163d2f 50%, #123126 100%);
+    --gem-face-hover: linear-gradient(180deg, #235f49 0%, #1b4b3a 50%, #163d2f 100%);
+    --gem-face-active: linear-gradient(180deg, #123126 0%, #174031 52%, #1d4e3c 100%);
+    --gem-top-edge: rgba(188, 252, 222, 0.26);
+    color: #9bf3ca;
+  }
+
+  .gem-btn-amber {
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(246, 212, 138, 0.64) 0%,
+      rgba(217, 161, 74, 0.4) 54%,
+      rgba(88, 60, 22, 0.8) 100%
+    );
+    --gem-face: linear-gradient(180deg, #4b381b 0%, #3a2b14 50%, #2f2210 100%);
+    --gem-face-hover: linear-gradient(180deg, #5c4522 0%, #483519 50%, #3a2b14 100%);
+    --gem-face-active: linear-gradient(180deg, #2f2210 0%, #3c2d15 52%, #4a371b 100%);
+    --gem-top-edge: rgba(255, 228, 168, 0.24);
+    color: #f4ce84;
+  }
+
+  .gem-btn-garnet {
+    --gem-rim: linear-gradient(
+      145deg,
+      rgba(248, 152, 158, 0.64) 0%,
+      rgba(229, 72, 77, 0.42) 54%,
+      rgba(92, 24, 28, 0.82) 100%
+    );
+    --gem-face: linear-gradient(180deg, #4e2126 0%, #3d191d 50%, #311317 100%);
+    --gem-face-hover: linear-gradient(180deg, #61292f 0%, #4c1f24 50%, #3d191d 100%);
+    --gem-face-active: linear-gradient(180deg, #311317 0%, #3f1a1e 52%, #4e2126 100%);
+    --gem-top-edge: rgba(255, 184, 188, 0.24);
+    color: #ffb2b6;
+  }
+
+  /* Chamfered mineral clasp chip with unbroken 1px octagonal rim (never sliced CSS borders) */
+  .mineral-clasp {
+    --clasp-rim: rgba(118, 198, 216, 0.24);
+
+    border: 0 !important;
+    clip-path: polygon(
+      4px 0,
+      calc(100% - 4px) 0,
+      100% 4px,
+      100% calc(100% - 4px),
+      calc(100% - 4px) 100%,
+      4px 100%,
+      0 calc(100% - 4px),
+      0 4px
+    );
+    box-shadow: inset 0 0 0 1px var(--clasp-rim);
+    background-image:
+      linear-gradient(135deg, var(--clasp-rim) 0, var(--clasp-rim) 3.75px, transparent 3.9px),
+      linear-gradient(225deg, var(--clasp-rim) 0, var(--clasp-rim) 3.75px, transparent 3.9px),
+      linear-gradient(315deg, var(--clasp-rim) 0, var(--clasp-rim) 3.75px, transparent 3.9px),
+      linear-gradient(45deg, var(--clasp-rim) 0, var(--clasp-rim) 3.75px, transparent 3.9px);
+    background-position:
+      top left,
+      top right,
+      bottom right,
+      bottom left;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+  }
+
+  /* Faceted active nav pill (full rim highlight, no one-sided stripe bar, clip-path-safe focus) */
+  .mineral-nav-active {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(
+      135deg,
+      rgba(130, 226, 244, 0.5) 0%,
+      rgba(56, 163, 184, 0.28) 55%,
+      rgba(24, 52, 66, 0.72) 100%
+    );
+    clip-path: polygon(
+      5px 0,
+      calc(100% - 5px) 0,
+      100% 5px,
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      5px 100%,
+      0 calc(100% - 5px),
+      0 5px
+    );
+  }
+
+  .mineral-nav-active::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background: linear-gradient(135deg, #1b3b47 0%, #152b35 55%, #12232c 100%);
+    box-shadow: inset 0 1px 0 rgba(164, 236, 250, 0.22);
+    clip-path: polygon(
+      4.5px 0,
+      calc(100% - 4.5px) 0,
+      100% 4.5px,
+      100% calc(100% - 4.5px),
+      calc(100% - 4.5px) 100%,
+      4.5px 100%,
+      0 calc(100% - 4.5px),
+      0 4.5px
+    );
+  }
+
+  .mineral-nav-active:focus-visible {
+    outline: none;
+    background: #7de6fa;
+    filter: drop-shadow(0 0 2px rgba(103, 208, 228, 0.78));
+  }
+
+  .mineral-nav-active:focus-visible::before {
+    box-shadow: inset 0 0 0 1.5px #7de6fa;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mineral-reveal {
+    animation: none;
+  }
+
+  .gem-btn::after {
+    display: none;
+  }
+
+  .gem-btn,
+  .gem-btn::before,
+  .mineral-slab,
+  .mineral-slab::after,
+  .mineral-input {
+    transition-duration: 0.01ms !important;
+  }
+}

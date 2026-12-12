@@ -1,0 +1,296 @@
+import type { AiringStatus, AnimeEntry, AnimeStatus } from "./types";
+
+export type AnimeSortKey =
+  | "updated"
+  | "finishDate"
+  | "title"
+  | "progress"
+  | "score"
+  | "season";
+
+const SEASON_ORDER: Record<string, number> = {
+  winter: 1,
+  spring: 2,
+  summer: 3,
+  fall: 4,
+};
+
+export const STATUS_BADGE_CLASSES: Record<AnimeStatus, string> = {
+  watching: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
+  completed: "border-[#7289DA]/40 bg-[#1F2849] text-[#B7C7FA]",
+  onHold: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+  dropped: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
+  planToWatch: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
+};
+
+export function matchesAnimeSearch(entry: AnimeEntry, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+
+  const fields = [
+    entry.title,
+    entry.titleEnglish,
+    entry.titleNative,
+    entry.studio,
+    ...entry.synonyms,
+    ...entry.genres,
+  ];
+
+  return fields.some((value) => value?.toLowerCase().includes(needle));
+}
+
+function progressRatio(entry: AnimeEntry): number {
+  if (entry.episodesTotal && entry.episodesTotal > 0) {
+    return entry.episodesWatched / entry.episodesTotal;
+  }
+  return entry.episodesWatched > 0 ? entry.episodesWatched / 1000 : 0;
+}
+
+function seasonSortValue(entry: AnimeEntry): number {
+  const year = entry.seasonYear ?? 0;
+  const seasonRank = entry.season ? (SEASON_ORDER[entry.season.toLowerCase()] ?? 0) : 0;
+  return year * 10 + seasonRank;
+}
+
+export function sortAnimeEntries(entries: AnimeEntry[], sortBy: AnimeSortKey): AnimeEntry[] {
+  const sorted = [...entries];
+  sorted.sort((a, b) => {
+    switch (sortBy) {
+      case "title":
+        return a.title.localeCompare(b.title);
+      case "score":
+        return b.score - a.score || a.title.localeCompare(b.title);
+      case "progress":
+        return (
+          progressRatio(b) - progressRatio(a) ||
+          b.episodesWatched - a.episodesWatched ||
+          a.title.localeCompare(b.title)
+        );
+      case "season":
+        return seasonSortValue(b) - seasonSortValue(a) || a.title.localeCompare(b.title);
+      case "finishDate": {
+        const aDate = a.userFinishDate ?? "";
+        const bDate = b.userFinishDate ?? "";
+        if (aDate !== bDate) {
+          if (!aDate) return 1;
+          if (!bDate) return -1;
+          return bDate.localeCompare(aDate);
+        }
+        return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
+      }
+      case "updated":
+      default:
+        return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
+    }
+  });
+  return sorted;
+}
+
+export function formatScore(score: number): string {
+  return score % 1 === 0 ? score.toFixed(0) : score.toFixed(1);
+}
+
+export function formatSeasonLabel(season: string | null, year: number | null): string | null {
+  if (!season && !year) return null;
+  const formattedSeason = season
+    ? season.charAt(0).toUpperCase() + season.slice(1).toLowerCase()
+    : "";
+  return [formattedSeason, year].filter(Boolean).join(" ");
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  const decimals = unitIndex >= 2 ? 1 : 0;
+  return `${value.toFixed(decimals)} ${units[unitIndex]}`;
+}
+
+export function extractFilename(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, "/");
+  const lastSlash = normalized.lastIndexOf("/");
+  return lastSlash >= 0 ? normalized.slice(lastSlash + 1) : filePath;
+}
+
+export function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function getNextPlayableEpisode(entry: AnimeEntry): number | null {
+  const nextEp = entry.episodesWatched + 1;
+  if (entry.episodesTotal !== null && entry.episodesTotal > 0 && nextEp > entry.episodesTotal) {
+    return null;
+  }
+  return entry.localEpisodes.includes(nextEp) ? nextEp : null;
+}
+
+export const AIRING_BADGE_CLASSES: Record<AiringStatus, string> = {
+  currentlyAiring: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
+  finishedAiring: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",
+  notYetAired: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+};
+
+export interface AiringFinaleEstimate {
+  finaleDate: Date;
+  formattedShort: string;
+  formattedLong: string;
+  weeksRemaining: number;
+  isEstimated: boolean;
+  episodesReleased: number | null;
+}
+
+const MS_PER_DAY = 86_400_000;
+const MS_PER_WEEK = 7 * MS_PER_DAY;
+const ISO_FULL_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseIsoUtcDate(raw: string | null | undefined): Date | null {
+  if (!raw) return null;
+  const match = ISO_FULL_DATE_RE.exec(raw.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function formatUtcDate(date: Date, includeYear: boolean): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/**
+ * Estimates the finale date and weeks remaining for a currently airing anime.
+ * Priority: exact `endDate` -> `nextAiringAt` anchor -> `startDate + 7 * (episodesTotal - 1)` days.
+ * Returns `null` when not currently airing or required date/episode bounds are undetermined.
+ */
+export function estimateAiringFinale(
+  entry: Pick<
+    AnimeEntry,
+    "airingStatus" | "episodesTotal" | "startDate" | "endDate" | "nextAiringEpisode" | "nextAiringAt"
+  >,
+  nowMs: number = Date.now(),
+): AiringFinaleEstimate | null {
+  if (entry.airingStatus !== "currentlyAiring") {
+    return null;
+  }
+
+  let finaleMs: number | null = null;
+  let isEstimated = true;
+
+  const exactEnd = parseIsoUtcDate(entry.endDate);
+  if (exactEnd) {
+    finaleMs = exactEnd.getTime();
+    isEstimated = false;
+  } else if (
+    entry.episodesTotal !== null &&
+    entry.episodesTotal > 0 &&
+    entry.nextAiringEpisode != null &&
+    entry.nextAiringAt != null &&
+    entry.nextAiringAt > 0
+  ) {
+    const remainingAfterNext = Math.max(0, entry.episodesTotal - entry.nextAiringEpisode);
+    finaleMs = entry.nextAiringAt * 1000 + remainingAfterNext * MS_PER_WEEK;
+  } else if (entry.episodesTotal !== null && entry.episodesTotal > 0) {
+    const start = parseIsoUtcDate(entry.startDate);
+    if (start) {
+      finaleMs = start.getTime() + (entry.episodesTotal - 1) * MS_PER_WEEK;
+    }
+  }
+
+  if (finaleMs === null || !Number.isFinite(finaleMs)) {
+    return null;
+  }
+
+  const finaleDate = new Date(finaleMs);
+  const diffMs = finaleMs - nowMs;
+  const weeksRemaining = diffMs <= 0 ? 0 : Math.ceil(diffMs / MS_PER_WEEK);
+
+  let episodesReleased: number | null = null;
+  if (entry.nextAiringEpisode != null && entry.nextAiringEpisode > 0) {
+    episodesReleased = Math.max(0, entry.nextAiringEpisode - 1);
+  } else {
+    const start = parseIsoUtcDate(entry.startDate);
+    if (start) {
+      const daysElapsed = Math.floor((nowMs - start.getTime()) / MS_PER_DAY);
+      episodesReleased = daysElapsed < 0 ? 0 : Math.floor(daysElapsed / 7) + 1;
+    }
+  }
+  if (
+    episodesReleased !== null &&
+    entry.episodesTotal !== null &&
+    entry.episodesTotal > 0
+  ) {
+    episodesReleased = Math.min(episodesReleased, entry.episodesTotal);
+  }
+
+  return {
+    finaleDate,
+    formattedShort: formatUtcDate(finaleDate, false),
+    formattedLong: formatUtcDate(finaleDate, true),
+    weeksRemaining,
+    isEstimated,
+    episodesReleased,
+  };
+}
+
+export function formatWeeksRemaining(weeks: number): string {
+  if (weeks <= 0) return "Final week";
+  return weeks === 1 ? "1w left" : `${weeks}w left`;
+}
+
+export type PlanToWatchSectionId = AiringStatus | "unknown";
+
+export interface PlanToWatchSection {
+  id: PlanToWatchSectionId;
+  label: string;
+  entries: AnimeEntry[];
+}
+
+export function groupPlanToWatchByAiring(entries: AnimeEntry[]): PlanToWatchSection[] {
+  const buckets: Record<PlanToWatchSectionId, AnimeEntry[]> = {
+    currentlyAiring: [],
+    finishedAiring: [],
+    notYetAired: [],
+    unknown: [],
+  };
+
+  for (const entry of entries) {
+    const key: PlanToWatchSectionId = entry.airingStatus ?? "unknown";
+    buckets[key].push(entry);
+  }
+
+  const ordered: Array<{ id: PlanToWatchSectionId; label: string }> = [
+    { id: "currentlyAiring", label: "Currently Airing" },
+    { id: "finishedAiring", label: "Finished Airing" },
+    { id: "notYetAired", label: "Not Aired Yet" },
+    { id: "unknown", label: "Unknown Airing Status" },
+  ];
+
+  return ordered
+    .filter((section) => buckets[section.id].length > 0)
+    .map((section) => ({
+      ...section,
+      entries: buckets[section.id],
+    }));
+}
