@@ -1,0 +1,385 @@
+pub mod commands;
+pub mod db;
+pub mod library;
+pub mod media_cache;
+pub mod models;
+pub mod recognition;
+pub mod recommendations;
+pub mod sync;
+pub mod torrents;
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+
+use crate::commands::{
+    AnimeListUpdatedPayload, AppState, EVENT_ANIME_LIST_UPDATED, EVENT_PLAYBACK_STATE_CHANGED,
+};
+use crate::models::PlaybackState;
+use crate::recognition::windows::WindowsMediaDetector;
+use crate::recognition::{MediaDetector, TrackerAction};
+
+const PLAYBACK_POLL_INTERVAL: Duration = Duration::from_secs(3);
+const PENDING_SYNC_RETRY_INTERVAL: Duration = Duration::from_secs(60);
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let app_handle = app.handle();
+            let data_root = resolve_data_root(app_handle)?;
+            let db_path = data_root.join("data.db");
+            let cache_dir = data_root.join("cache").join("images");
+            std::fs::create_dir_all(&cache_dir)?;
+
+            let _ = app.asset_protocol_scope().allow_directory(&cache_dir, true);
+
+            let db = db::Database::open(&db_path)?;
+            let media_cache = media_cache::MediaCache::new(cache_dir, 6);
+            let relations = recognition::relations::RelationTable::bundled();
+            let token_store = sync::TokenStore::with_dir(data_root.join("tokens"));
+            let state = AppState::with_token_store(db, media_cache, relations, token_store);
+
+            app.manage(state.clone());
+
+            if let Err(err) = commands::configure_library_watcher(app_handle, &state) {
+                eprintln!("failed to start initial library watcher: {err}");
+            }
+
+            setup_tray(app_handle)?;
+
+            let initial_settings = state.db.load_settings().unwrap_or_default();
+            let _ = commands::refresh_windows_startup_if_enabled(&initial_settings);
+            let launched_minimized_arg = std::env::args().any(|arg| arg == "--minimized");
+            if !(launched_minimized_arg || initial_settings.start_minimized) {
+                show_main_window(app_handle);
+            }
+
+            spawn_playback_poller(app_handle.clone(), state.clone());
+            spawn_pending_sync_retry_loop(state.clone());
+            spawn_startup_tasks(app_handle.clone(), state);
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    let minimize_to_tray = window
+                        .state::<AppState>()
+                        .db
+                        .load_settings()
+                        .map(|s| s.minimize_to_tray)
+                        .unwrap_or(true);
+                    if minimize_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_anime_list,
+            commands::get_anime_detail,
+            commands::resolve_anime_banner,
+            commands::update_anime_entry,
+            commands::add_anime_to_list,
+            commands::delete_anime_entry,
+            commands::open_anime_folder,
+            commands::get_related_titles,
+            commands::resolve_catalog_synopsis,
+            commands::set_anime_override,
+            commands::play_local_episode,
+            commands::get_playback_state,
+            commands::commit_playback_now,
+            commands::dismiss_playback,
+            commands::rescan_library,
+            commands::sync_now,
+            commands::start_mal_auth,
+            commands::import_public_mal_profile,
+            commands::get_anilist_auth_url,
+            commands::save_anilist_token,
+            commands::login_kitsu,
+            commands::logout_service,
+            commands::get_auth_status,
+            commands::search_catalog,
+            commands::fetch_season,
+            commands::discover_catalog,
+            commands::fetch_top_anime,
+            commands::get_recommendations_for_user,
+            commands::get_similar_anime,
+            commands::search_nyaa,
+            commands::search_nyaa_paged,
+            commands::handoff_torrent,
+            commands::get_qbittorrent_downloads,
+            commands::control_qbittorrent_torrent,
+            commands::get_history,
+            commands::get_statistics,
+            commands::get_manga_statistics,
+            commands::get_settings,
+            commands::save_settings,
+            commands::get_cached_image,
+            commands::get_cache_stats,
+            commands::clear_image_cache,
+            commands::get_manga_list,
+            commands::update_manga_entry,
+            commands::add_manga_to_list,
+            commands::delete_manga_entry,
+            commands::search_manga_catalog,
+            commands::sync_manga_now,
+            commands::import_public_mal_manga_profile,
+            commands::fetch_torrent_detail,
+            commands::open_external_url,
+            commands::send_recognition_notification,
+            commands::get_app_version,
+            commands::check_for_updates,
+            commands::install_update,
+            commands::resolve_anime_synopsis,
+            commands::resolve_manga_synopsis,
+            commands::discover_manga_catalog,
+            commands::fetch_top_manga,
+            commands::get_manga_recommendations_for_user,
+            commands::get_similar_manga,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+pub fn resolve_portable_data_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+    let portable_data = exe_dir.join("data");
+    if portable_data.is_dir() || exe_dir.join("portable.txt").is_file() {
+        return Some(portable_data);
+    }
+    None
+}
+
+pub fn is_running_portable() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(resolve_portable_data_dir))
+        .flatten()
+        .is_some()
+}
+
+fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            if let Some(portable_dir) = resolve_portable_data_dir(exe_dir) {
+                return Ok(portable_dir);
+            }
+        }
+    }
+
+    let base = if let Ok(local_data) = app.path().local_data_dir() {
+        Some(local_data)
+    } else if let Some(env_local) = std::env::var_os("LOCALAPPDATA") {
+        if !env_local.is_empty() {
+            Some(PathBuf::from(env_local))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    if let Some(local_base) = base {
+        let beryl_dir = local_base.join("Beryl");
+        let legacy_dir = local_base.join("AnimeTracker");
+        if !beryl_dir.exists() && legacy_dir.exists() {
+            if std::fs::rename(&legacy_dir, &beryl_dir).is_ok() {
+                return Ok(beryl_dir);
+            }
+            return Ok(legacy_dir);
+        }
+        return Ok(beryl_dir);
+    }
+    Ok(app.path().app_local_data_dir()?)
+}
+
+fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "tray_show", "Show", true, None::<&str>)?;
+    let sync_item = MenuItem::with_id(app, "tray_sync", "Sync Now", true, None::<&str>)?;
+    let rescan_item = MenuItem::with_id(app, "tray_rescan", "Rescan Library", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let quit_item = MenuItem::with_id(app, "tray_quit", "Quit", true, None::<&str>)?;
+
+    let menu = Menu::with_items(
+        app,
+        &[&show_item, &sync_item, &rescan_item, &separator, &quit_item],
+    )?;
+
+    let mut builder = TrayIconBuilder::with_id("main-tray")
+        .menu(&menu)
+        .tooltip("Beryl")
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "tray_show" => show_main_window(app),
+            "tray_sync" => {
+                let app_handle = app.clone();
+                let state = app.state::<AppState>().inner().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = commands::run_sync_with_events(&app_handle, &state).await;
+                });
+            }
+            "tray_rescan" => {
+                let app_handle = app.clone();
+                let state = app.state::<AppState>().inner().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = commands::run_library_scan_with_events(&app_handle, &state).await;
+                });
+            }
+            "tray_quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+            | TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+
+    builder.build(app)?;
+    Ok(())
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn spawn_playback_poller(app: AppHandle, state: AppState) {
+    tauri::async_runtime::spawn(async move {
+        let start = Instant::now();
+        let mut interval = tokio::time::interval(PLAYBACK_POLL_INTERVAL);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        loop {
+            interval.tick().await;
+
+            let Ok(settings) = state.db.load_settings() else {
+                continue;
+            };
+            let detected = if settings.recognition_enabled {
+                let detector = WindowsMediaDetector::from_settings(&settings);
+                detector.detect_active().await
+            } else {
+                None
+            };
+
+            let now_secs = start.elapsed().as_secs();
+            let action = {
+                let Ok(mut tracker) = state.tracker.lock() else {
+                    continue;
+                };
+                tracker.tick(detected, now_secs, &state.db, &state.relations)
+            };
+
+            match action {
+                TrackerAction::None => {}
+                TrackerAction::Updated(pb) => {
+                    let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Some(&pb));
+                }
+                TrackerAction::Committed(pb) => {
+                    let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Some(&pb));
+                    if !pb.is_rewatch {
+                        let _ = app.emit(
+                            EVENT_ANIME_LIST_UPDATED,
+                            &AnimeListUpdatedPayload {
+                                service: settings.active_service,
+                                reason: "playback_committed".to_string(),
+                            },
+                        );
+                        commands::spawn_background_push_sync(&state, settings.active_service);
+                    }
+                }
+                TrackerAction::Cleared => {
+                    let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Option::<PlaybackState>::None);
+                }
+            }
+        }
+    });
+}
+
+fn spawn_pending_sync_retry_loop(state: AppState) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(PENDING_SYNC_RETRY_INTERVAL);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Skip immediate tick; startup tasks handle initial sync/flush.
+        interval.tick().await;
+
+        loop {
+            interval.tick().await;
+            let Ok(settings) = state.db.load_settings() else {
+                continue;
+            };
+            if commands::has_pending_sync_ops(&state.db, settings.active_service) {
+                commands::spawn_background_push_sync(&state, settings.active_service);
+            }
+        }
+    });
+}
+
+fn spawn_startup_tasks(app: AppHandle, state: AppState) {
+    tauri::async_runtime::spawn(async move {
+        let Ok(settings) = state.db.load_settings() else {
+            return;
+        };
+
+        if settings.auto_sync_on_startup
+            && commands::has_service_credentials(&state.token_store, settings.active_service)
+        {
+            let _ = commands::run_sync_with_events(&app, &state).await;
+        } else if commands::has_pending_sync_ops(&state.db, settings.active_service) {
+            commands::spawn_background_push_sync(&state, settings.active_service);
+        }
+
+        if settings.live_watch_enabled || !settings.library_folders.is_empty() {
+            let _ = commands::run_library_scan_with_events(&app, &state).await;
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_portable_data_dir_triggers_on_data_folder_or_marker_file() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(resolve_portable_data_dir(dir.path()), None);
+
+        std::fs::write(dir.path().join("portable.txt"), "portable").unwrap();
+        assert_eq!(
+            resolve_portable_data_dir(dir.path()),
+            Some(dir.path().join("data"))
+        );
+
+        std::fs::remove_file(dir.path().join("portable.txt")).unwrap();
+        assert_eq!(resolve_portable_data_dir(dir.path()), None);
+
+        std::fs::create_dir(dir.path().join("data")).unwrap();
+        assert_eq!(
+            resolve_portable_data_dir(dir.path()),
+            Some(dir.path().join("data"))
+        );
+    }
+}

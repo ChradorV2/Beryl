@@ -1,0 +1,52 @@
+[package]
+name = "beryl"
+version = "1.1.2"
+description = "Beryl — local-first Windows desktop anime and manga tracker"
+authors = ["bugra"]
+edition = "2021"
+
+[lib]
+name = "beryl_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+anyhow = "1"
+walkdir = "2"
+notify = "9"
+async-trait = "0.1"
+reqwest = { version = "0.12", features = ["json", "cookies", "multipart"] }
+scraper = "0.29"
+quick-xml = "0.42"
+keyring = { version = "3", features = ["windows-native"] }
+url = "2"
+rand = "0.8"
+base64 = "0.23"
+open = "5"
+sha2 = "0.11"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+    "Media_Control",
+    "Foundation",
+] }
+
+[dev-dependencies]
+tempfile = "3"
