@@ -643,6 +643,70 @@ impl MalProvider {
             .collect())
     }
 
+    /// Immediately pushes queued `pending_manga_sync_ops` without performing a full manga pull.
+    ///
+    /// Coalesces ops targeting the same `service_id` in FIFO order and preserves failed/remaining
+    /// ops in SQLite for retry.
+    pub async fn push_pending_manga_ops(&self, db: &Database) -> Result<usize> {
+        if !self.is_authenticated() {
+            return Ok(0);
+        }
+
+        let pending = db.list_pending_manga_sync_ops(ServiceKind::MyAnimeList)?;
+        if pending.is_empty() {
+            return Ok(0);
+        }
+
+        let mut batches: Vec<(PendingMangaSyncOp, Vec<i64>)> = Vec::new();
+        let mut index_by_service_id: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::new();
+
+        for op in pending {
+            if let Some(&idx) = index_by_service_id.get(&op.service_id) {
+                let (ref mut merged, ref mut ids) = batches[idx];
+                if op.chapters_read.is_some() {
+                    merged.chapters_read = op.chapters_read;
+                }
+                if op.volumes_read.is_some() {
+                    merged.volumes_read = op.volumes_read;
+                }
+                if op.status.is_some() {
+                    merged.status = op.status;
+                }
+                if op.score.is_some() {
+                    merged.score = op.score;
+                }
+                if op.notes.is_some() {
+                    merged.notes = op.notes;
+                }
+                if op.is_rereading.is_some() {
+                    merged.is_rereading = op.is_rereading;
+                }
+                if op.num_times_reread.is_some() {
+                    merged.num_times_reread = op.num_times_reread;
+                }
+                merged.queued_at = op.queued_at;
+                ids.push(op.id);
+            } else {
+                let idx = batches.len();
+                index_by_service_id.insert(op.service_id.clone(), idx);
+                let op_id = op.id;
+                batches.push((op, vec![op_id]));
+            }
+        }
+
+        let mut drained = 0usize;
+        for (merged, op_ids) in batches {
+            self.push_manga_entry(&merged).await?;
+            for id in op_ids {
+                db.remove_manga_sync_op(id)?;
+                drained += 1;
+            }
+        }
+
+        Ok(drained)
+    }
+
     pub async fn sync_manga_with_db(&self, db: &Database) -> Result<SyncSummary> {
         let synced_at = Utc::now().timestamp();
         if !self.is_authenticated() {
@@ -916,6 +980,7 @@ fn map_list_item_to_entry(item: MalListItem) -> AnimeEntry {
         episodes_watched: list_status.num_episodes_watched,
         episodes_total: node.num_episodes.filter(|&n| n > 0),
         score: list_status.score as f32,
+        mean_score: node.mean.filter(|&s| s > 0.0),
         synopsis: non_empty(node.synopsis),
         genres: node.genres.into_iter().map(|g| g.name).collect(),
         studio,
@@ -1329,6 +1394,7 @@ fn map_public_item_to_entry(
         episodes_watched: item.num_watched_episodes.unwrap_or(0),
         episodes_total: item.anime_num_episodes.filter(|&n| n > 0),
         score: item.score.unwrap_or(0.0),
+        mean_score: item.anime_score_val.filter(|&s| s > 0.0),
         synopsis: None,
         genres: item.genres.into_iter().map(|g| g.name).collect(),
         studio,
@@ -1665,6 +1731,8 @@ struct PublicMalListItem {
     anime_title: Option<serde_json::Value>,
     anime_title_eng: Option<serde_json::Value>,
     anime_num_episodes: Option<u32>,
+    #[serde(default)]
+    anime_score_val: Option<f32>,
     anime_airing_status: Option<i64>,
     anime_image_path: Option<String>,
     anime_start_date_string: Option<String>,
@@ -1963,7 +2031,9 @@ mod tests {
         assert_eq!(list[0].episodes_watched, 7);
         assert_eq!(list[0].episodes_total, Some(28));
         assert_eq!(list[0].score, 9.0);
+        assert_eq!(list[0].mean_score, Some(9.31));
         assert_eq!(list[1].episodes_total, None);
+        assert_eq!(list[1].mean_score, None);
 
         provider
             .push_entry(&PendingSyncOp {
@@ -2557,5 +2627,122 @@ mod tests {
         assert_eq!(items[0].media_type, "anime");
         assert_eq!(items[1].relation, "Adaptation");
         assert_eq!(items[1].media_type, "manga");
+    }
+
+    #[tokio::test]
+    async fn push_pending_manga_ops_coalesces_and_preserves_failed_ops_for_retry() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let fail_second = std::sync::Arc::new(AtomicBool::new(true));
+        let fail_flag = fail_second.clone();
+
+        let (base_url, requests) = spawn_mock_server(move |req| {
+            if req.method == "PATCH" && req.target == "/manga/2/my_list_status" {
+                MockResponse::json(200, r#"{"status":"reading","num_chapters_read":11}"#)
+            } else if req.method == "PATCH" && req.target == "/manga/13/my_list_status" {
+                if fail_flag.load(Ordering::SeqCst) {
+                    MockResponse::json(503, r#"{"error":"service_unavailable"}"#)
+                } else {
+                    MockResponse::json(200, r#"{"status":"reading","num_chapters_read":5}"#)
+                }
+            } else {
+                MockResponse::json(404, "{}")
+            }
+        })
+        .await;
+
+        let store = TokenStore::in_memory();
+        store
+            .save_json(
+                ServiceKind::MyAnimeList,
+                &MalTokens {
+                    access_token: "mal-tok".into(),
+                    refresh_token: "mal-ref".into(),
+                    expires_at: Utc::now().timestamp() + 3600,
+                    username: Some("Chrador".into()),
+                },
+            )
+            .unwrap();
+
+        let provider = MalProvider::with_endpoints(
+            Some("cid".into()),
+            store,
+            base_url.clone(),
+            format!("{base_url}/token"),
+        );
+
+        let db = crate::db::Database::open_in_memory().unwrap();
+        db.enqueue_manga_sync_op(&PendingMangaSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "2".into(),
+            chapters_read: Some(10),
+            volumes_read: None,
+            status: Some(MangaStatus::Reading),
+            score: None,
+            notes: None,
+            is_rereading: None,
+            num_times_reread: None,
+            queued_at: 100,
+        })
+        .unwrap();
+        db.enqueue_manga_sync_op(&PendingMangaSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "2".into(),
+            chapters_read: Some(11),
+            volumes_read: Some(2),
+            status: None,
+            score: Some(9.0),
+            notes: None,
+            is_rereading: None,
+            num_times_reread: None,
+            queued_at: 101,
+        })
+        .unwrap();
+        db.enqueue_manga_sync_op(&PendingMangaSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "13".into(),
+            chapters_read: Some(5),
+            volumes_read: None,
+            status: Some(MangaStatus::Reading),
+            score: None,
+            notes: None,
+            is_rereading: None,
+            num_times_reread: None,
+            queued_at: 102,
+        })
+        .unwrap();
+
+        assert!(provider.push_pending_manga_ops(&db).await.is_err());
+
+        // Manga 2 succeeded as one coalesced PATCH and was cleared; manga 13 remains queued.
+        let remaining = db
+            .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].service_id, "13");
+
+        {
+            let reqs = requests.lock().unwrap();
+            let m2_reqs: Vec<_> = reqs
+                .iter()
+                .filter(|r| r.target == "/manga/2/my_list_status")
+                .collect();
+            assert_eq!(m2_reqs.len(), 1);
+            assert!(m2_reqs[0].body.contains("num_chapters_read=11"));
+            assert!(m2_reqs[0].body.contains("num_volumes_read=2"));
+            assert!(m2_reqs[0].body.contains("score=9"));
+        }
+
+        // Back online -> retry drains manga 13.
+        fail_second.store(false, Ordering::SeqCst);
+        let drained = provider.push_pending_manga_ops(&db).await.unwrap();
+        assert_eq!(drained, 1);
+        assert!(db
+            .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
     }
 }

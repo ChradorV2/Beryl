@@ -555,6 +555,7 @@ fn map_library_item_to_entry(item: JsonApiResource, index: &IncludedIndex<'_>) -
         episodes_watched: lib_attrs.progress.unwrap_or(0),
         episodes_total: catalog.episodes_total,
         score: lib_attrs.rating_twenty.map(|r| r as f32 / 2.0).unwrap_or(0.0),
+        mean_score: catalog.score.filter(|&s| s > 0.0),
         synopsis: catalog.synopsis,
         genres: catalog.genres,
         studio: None,

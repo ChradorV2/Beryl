@@ -71,12 +71,14 @@ beforeEach(() => {
   invokeMock.mockReset();
   invokeMock.mockResolvedValue(null);
   useAppStore.setState({
+    activeTab: "currentlyWatching",
     animeList: [],
     mangaList: [],
     selectedAnimeId: null,
     selectedMangaId: null,
     previewCatalogAnime: null,
     previewCatalogManga: null,
+    pendingNyaaQuery: null,
     toasts: [],
   });
 });
@@ -155,6 +157,56 @@ describe("AnimeCard right-click context menu & 2-line airing finale", () => {
         },
       });
     });
+  });
+
+  it("searches Nyaa with entry title only in grid card, list card, and context menu", () => {
+    const anime = makeAnime({ episodesWatched: 5, episodesTotal: 12 });
+
+    const { unmount } = render(<AnimeCard entry={anime} variant="grid" />);
+    const gridNyaaBtn = screen.getByRole("button", { name: "Search on Nyaa" });
+    expect(gridNyaaBtn).toHaveAttribute("title", 'Search "Sousou no Frieren" on Nyaa');
+    fireEvent.click(gridNyaaBtn);
+    expect(useAppStore.getState().activeTab).toBe("torrents");
+    expect(useAppStore.getState().pendingNyaaQuery).toBe("Sousou no Frieren");
+    unmount();
+
+    useAppStore.setState({ activeTab: "animeList", pendingNyaaQuery: null });
+    const { container } = render(<AnimeCard entry={anime} variant="list" />);
+    const listNyaaBtn = screen.getByRole("button", { name: "Search on Nyaa" });
+    expect(listNyaaBtn).toHaveAttribute("title", 'Search "Sousou no Frieren" on Nyaa');
+    fireEvent.click(listNyaaBtn);
+    expect(useAppStore.getState().activeTab).toBe("torrents");
+    expect(useAppStore.getState().pendingNyaaQuery).toBe("Sousou no Frieren");
+
+    useAppStore.setState({ activeTab: "animeList", pendingNyaaQuery: null });
+    fireEvent.contextMenu(container.querySelector("article")!, { clientX: 50, clientY: 60 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Search on Nyaa" }));
+    expect(useAppStore.getState().activeTab).toBe("torrents");
+    expect(useAppStore.getState().pendingNyaaQuery).toBe("Sousou no Frieren");
+  });
+
+  it("displays average MAL score with gem icon between +1 and Nyaa on grid and list cards", () => {
+    const anime = makeAnime({ score: 9, meanScore: 7.58, localEpisodes: [] });
+
+    const { unmount } = render(<AnimeCard entry={anime} variant="grid" />);
+    const gridScore = screen.getByTestId("card-mean-score");
+    expect(gridScore).toHaveTextContent("7.58");
+    expect(gridScore.querySelector('[data-testid="score-icon-7"]')).toBeInTheDocument();
+    expect(gridScore.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
+
+    const gridPlusOne = screen.getByTitle(`Increase episode for ${anime.title}`);
+    const gridNyaa = screen.getByRole("button", { name: "Search on Nyaa" });
+    expect(gridPlusOne.compareDocumentPosition(gridScore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(gridScore.compareDocumentPosition(gridNyaa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    render(<AnimeCard entry={anime} variant="list" />);
+    const listScore = screen.getByTestId("card-mean-score");
+    expect(listScore).toHaveTextContent("7.58");
+    const listPlusOne = screen.getByTitle(`Increase episode for ${anime.title}`);
+    const listNyaa = screen.getByRole("button", { name: "Search on Nyaa" });
+    expect(listPlusOne.compareDocumentPosition(listScore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(listScore.compareDocumentPosition(listNyaa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

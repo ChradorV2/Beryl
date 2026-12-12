@@ -68,13 +68,13 @@ impl Database {
             r#"
             INSERT INTO anime_entries (
                 service, service_id, mal_id, title, title_english, title_native,
-                synonyms_json, status, episodes_watched, episodes_total, score,
+                synonyms_json, status, episodes_watched, episodes_total, score, mean_score,
                 synopsis, genres_json, studio, season, season_year,
                 cover_url, banner_url, notes, updated_at,
                 airing_status, start_date, end_date, next_airing_episode, next_airing_at,
                 is_rewatching, num_times_rewatched, user_finish_date
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
             ON CONFLICT(service, service_id) DO UPDATE SET
                 mal_id = COALESCE(excluded.mal_id, anime_entries.mal_id),
                 title = excluded.title,
@@ -85,6 +85,7 @@ impl Database {
                 episodes_watched = excluded.episodes_watched,
                 episodes_total = COALESCE(excluded.episodes_total, anime_entries.episodes_total),
                 score = excluded.score,
+                mean_score = COALESCE(excluded.mean_score, anime_entries.mean_score),
                 synopsis = COALESCE(excluded.synopsis, anime_entries.synopsis),
                 genres_json = excluded.genres_json,
                 studio = COALESCE(excluded.studio, anime_entries.studio),
@@ -116,6 +117,7 @@ impl Database {
                 i64::from(entry.episodes_watched),
                 entry.episodes_total.map(i64::from),
                 f64::from(entry.score),
+                entry.mean_score.map(f64::from),
                 entry.synopsis,
                 genres_json,
                 entry.studio,
@@ -155,7 +157,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score
                     FROM anime_entries
                     WHERE service = ?1 AND status = ?2
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -172,7 +174,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score
                     FROM anime_entries
                     WHERE service = ?1
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -229,7 +231,7 @@ impl Database {
                        synopsis, genres_json, studio, season, season_year,
                        cover_url, banner_url, notes, updated_at,
                        airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                       is_rewatching, num_times_rewatched, user_finish_date
+                       is_rewatching, num_times_rewatched, user_finish_date, mean_score
                 FROM anime_entries
                 WHERE id = ?1
                 "#,
@@ -964,6 +966,7 @@ fn row_to_anime_entry(row: &Row<'_>) -> rusqlite::Result<AnimeEntry> {
     let ep_watched: i64 = row.get(9)?;
     let ep_total: Option<i64> = row.get(10)?;
     let score: f64 = row.get(11)?;
+    let mean_score: Option<f64> = row.get(29)?;
     let genres_raw: String = row.get(13)?;
 
     let service = ServiceKind::parse(&service_str)
@@ -1011,6 +1014,7 @@ fn row_to_anime_entry(row: &Row<'_>) -> rusqlite::Result<AnimeEntry> {
         episodes_watched,
         episodes_total,
         score: score as f32,
+        mean_score: mean_score.map(|v| v as f32),
         synopsis: row.get(12)?,
         genres: parse_json_vec(&genres_raw, 13)?,
         studio: row.get(14)?,
@@ -1080,6 +1084,7 @@ mod tests {
             episodes_watched: watched,
             episodes_total: Some(28),
             score: 9.0,
+            mean_score: Some(9.31),
             synopsis: Some("An elf mage travels north.".to_string()),
             genres: vec!["Adventure".to_string(), "Drama".to_string()],
             studio: Some("Madhouse".to_string()),

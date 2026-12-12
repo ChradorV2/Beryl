@@ -59,6 +59,9 @@ pub struct AppState {
     pub tracker: Arc<Mutex<PlaybackTracker>>,
     pub watcher: Arc<Mutex<Option<LibraryWatcher>>>,
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
+    pub full_sync_in_flight: Arc<AtomicBool>,
+    pub push_in_flight: Arc<AtomicBool>,
+    pub push_dirty: Arc<AtomicBool>,
     pub last_sync_at: Arc<Mutex<Option<i64>>>,
     pub scan_in_flight: Arc<AtomicBool>,
     pub rec_cache: Arc<Mutex<RecommendationCache>>,
@@ -83,6 +86,9 @@ impl AppState {
             tracker: Arc::new(Mutex::new(PlaybackTracker::new())),
             watcher: Arc::new(Mutex::new(None)),
             sync_lock: Arc::new(tokio::sync::Mutex::new(())),
+            full_sync_in_flight: Arc::new(AtomicBool::new(false)),
+            push_in_flight: Arc::new(AtomicBool::new(false)),
+            push_dirty: Arc::new(AtomicBool::new(false)),
             last_sync_at: Arc::new(Mutex::new(None)),
             scan_in_flight: Arc::new(AtomicBool::new(false)),
             rec_cache: Arc::new(Mutex::new(RecommendationCache::default())),
@@ -335,6 +341,7 @@ pub async fn update_anime_entry(
 ) -> Result<AnimeEntry, String> {
     let updated = update_anime_entry_in_db(&state.db, anime_id, patch).map_err(err_str)?;
     emit_anime_list_updated(&app, updated.service, "manual_update");
+    spawn_background_push_sync(&state, updated.service);
     Ok(updated)
 }
 
@@ -349,6 +356,7 @@ pub async fn add_anime_to_list(
     let entry = add_anime_to_list_in_db(&state.db, settings.active_service, catalog_item, status)
         .map_err(err_str)?;
     emit_anime_list_updated(&app, entry.service, "added");
+    spawn_background_push_sync(&state, entry.service);
     Ok(entry)
 }
 
@@ -561,6 +569,7 @@ pub async fn commit_playback_now(
         if !pb.is_rewatch {
             if let Ok(settings) = state.db.load_settings() {
                 emit_anime_list_updated(&app, settings.active_service, "playback_committed");
+                spawn_background_push_sync(&state, settings.active_service);
             }
         }
     }
@@ -1832,6 +1841,7 @@ pub async fn update_manga_entry(
 ) -> Result<MangaEntry, String> {
     let updated = update_manga_entry_in_db(&state.db, manga_id, patch).map_err(err_str)?;
     emit_manga_list_updated(&app, updated.service, "manual_update");
+    spawn_background_push_sync(&state, updated.service);
     Ok(updated)
 }
 
@@ -1846,6 +1856,7 @@ pub async fn add_manga_to_list(
     let entry = add_manga_to_list_in_db(&state.db, settings.active_service, catalog_item, status)
         .map_err(err_str)?;
     emit_manga_list_updated(&app, entry.service, "added");
+    spawn_background_push_sync(&state, entry.service);
     Ok(entry)
 }
 
@@ -2266,12 +2277,103 @@ fn manga_status_label(status: MangaStatus) -> &'static str {
     }
 }
 
+struct AtomicBoolResetGuard(Arc<AtomicBool>);
+
+impl Drop for AtomicBoolResetGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Triggers an immediate, non-blocking background push of queued anime and manga sync ops
+/// for `service`. Concurrent calls coalesce via `push_dirty` so rapid updates flush cleanly
+/// without spawning redundant tasks; network/API errors leave ops queued in SQLite for retry.
+pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
+    if service == ServiceKind::LocalOnly || !has_service_credentials(&state.token_store, service) {
+        return;
+    }
+
+    state.push_dirty.store(true, Ordering::Release);
+    if state
+        .push_in_flight
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+
+    let state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        let _in_flight_guard = AtomicBoolResetGuard(state.push_in_flight.clone());
+
+        while state.push_dirty.swap(false, Ordering::AcqRel) {
+            let _sync_guard = state.sync_lock.lock().await;
+            let Ok(settings) = state.db.load_settings() else {
+                break;
+            };
+            let active = settings.active_service;
+            if active == ServiceKind::LocalOnly
+                || !has_service_credentials(&state.token_store, active)
+            {
+                break;
+            }
+
+            let provider = build_provider_for_service(active, &settings, state.token_store.clone());
+            if let Err(err) = SyncEngine::new()
+                .push_pending_ops(&state.db, provider.as_ref())
+                .await
+            {
+                eprintln!("background anime push-sync deferred (kept in retry queue): {err}");
+                state.push_dirty.store(false, Ordering::Release);
+                break;
+            }
+
+            if active == ServiceKind::MyAnimeList {
+                let mal_provider =
+                    MalProvider::new(settings.mal_client_id.clone(), state.token_store.clone());
+                if let Err(err) = mal_provider.push_pending_manga_ops(&state.db).await {
+                    eprintln!("background manga push-sync deferred (kept in retry queue): {err}");
+                    state.push_dirty.store(false, Ordering::Release);
+                    break;
+                }
+            }
+        }
+    });
+}
+
+/// Returns true if any anime or manga sync ops are currently waiting in SQLite for `service`.
+pub fn has_pending_sync_ops(db: &Database, service: ServiceKind) -> bool {
+    if service == ServiceKind::LocalOnly {
+        return false;
+    }
+    let anime_pending = db
+        .list_pending_sync_ops(service)
+        .map(|ops| !ops.is_empty())
+        .unwrap_or(false);
+    if anime_pending {
+        return true;
+    }
+    if service == ServiceKind::MyAnimeList {
+        return db
+            .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
+            .map(|ops| !ops.is_empty())
+            .unwrap_or(false);
+    }
+    false
+}
+
 /// Runs a full `SyncEngine::sync_now` pass for the active service, emitting `sync-status-changed`
 /// and `anime-list-updated` events.
 pub async fn run_sync_with_events(app: &AppHandle, state: &AppState) -> Result<SyncSummary> {
-    let Ok(_guard) = state.sync_lock.try_lock() else {
+    if state
+        .full_sync_in_flight
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
         bail!("a sync is already in progress");
-    };
+    }
+    let _full_sync_guard = AtomicBoolResetGuard(state.full_sync_in_flight.clone());
+    let _guard = state.sync_lock.lock().await;
 
     let settings = state.db.load_settings()?;
     let service = settings.active_service;
@@ -2888,6 +2990,7 @@ pub fn add_anime_to_list_in_db(
         episodes_watched: 0,
         episodes_total: catalog_item.episodes_total,
         score: 0.0,
+        mean_score: catalog_item.score.filter(|&s| s > 0.0),
         synopsis: catalog_item.synopsis,
         genres: catalog_item.genres,
         studio: catalog_item.studio,
@@ -3807,6 +3910,7 @@ mod tests {
                 episodes_watched: 24,
                 episodes_total: Some(24),
                 score: 9.0,
+                mean_score: None,
                 synopsis: None,
                 genres: vec!["Action".into(), "Drama".into()],
                 studio: None,
@@ -3839,6 +3943,7 @@ mod tests {
                 episodes_watched: 36,
                 episodes_total: Some(50),
                 score: 8.0,
+                mean_score: None,
                 synopsis: None,
                 genres: vec!["Drama".into(), "Fantasy".into()],
                 studio: None,
@@ -3871,6 +3976,7 @@ mod tests {
                 episodes_watched: 0,
                 episodes_total: Some(12),
                 score: 0.0,
+                mean_score: None,
                 synopsis: None,
                 genres: vec!["Comedy".into()],
                 studio: None,
@@ -4087,6 +4193,7 @@ mod tests {
             episodes_watched: 12,
             episodes_total: Some(28),
             score: 9.0,
+            mean_score: None,
             synopsis: None,
             genres: vec!["Adventure".into()],
             studio: Some("Madhouse".into()),

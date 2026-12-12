@@ -23,6 +23,7 @@ use crate::recognition::windows::WindowsMediaDetector;
 use crate::recognition::{MediaDetector, TrackerAction};
 
 const PLAYBACK_POLL_INTERVAL: Duration = Duration::from_secs(3);
+const PENDING_SYNC_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -60,6 +61,7 @@ pub fn run() {
             }
 
             spawn_playback_poller(app_handle.clone(), state.clone());
+            spawn_pending_sync_retry_loop(state.clone());
             spawn_startup_tasks(app_handle.clone(), state);
 
             Ok(())
@@ -306,11 +308,31 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
                                 reason: "playback_committed".to_string(),
                             },
                         );
+                        commands::spawn_background_push_sync(&state, settings.active_service);
                     }
                 }
                 TrackerAction::Cleared => {
                     let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Option::<PlaybackState>::None);
                 }
+            }
+        }
+    });
+}
+
+fn spawn_pending_sync_retry_loop(state: AppState) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(PENDING_SYNC_RETRY_INTERVAL);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Skip immediate tick; startup tasks handle initial sync/flush.
+        interval.tick().await;
+
+        loop {
+            interval.tick().await;
+            let Ok(settings) = state.db.load_settings() else {
+                continue;
+            };
+            if commands::has_pending_sync_ops(&state.db, settings.active_service) {
+                commands::spawn_background_push_sync(&state, settings.active_service);
             }
         }
     });
@@ -326,6 +348,8 @@ fn spawn_startup_tasks(app: AppHandle, state: AppState) {
             && commands::has_service_credentials(&state.token_store, settings.active_service)
         {
             let _ = commands::run_sync_with_events(&app, &state).await;
+        } else if commands::has_pending_sync_ops(&state.db, settings.active_service) {
+            commands::spawn_background_push_sync(&state, settings.active_service);
         }
 
         if settings.live_watch_enabled || !settings.library_folders.is_empty() {

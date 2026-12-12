@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Download, HardDrive, Play } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
-  buildNyaaEpisodeQuery,
   estimateAiringFinale,
   formatScore,
   formatSeasonLabel,
@@ -105,7 +104,7 @@ export function AnimeCard({
   };
 
   const handleSearchNyaa = () => {
-    openTorrentsSearch(buildNyaaEpisodeQuery(entry));
+    openTorrentsSearch(entry.title);
   };
 
   const malUrl = entry.malId ? `https://myanimelist.net/anime/${entry.malId}` : null;
@@ -144,6 +143,16 @@ export function AnimeCard({
       >
         +1
       </button>
+      {entry.meanScore != null && entry.meanScore > 0 && (
+        <span
+          data-testid="card-mean-score"
+          title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+          className={`inline-flex shrink-0 items-center gap-1 px-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+        >
+          <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+          <span>{entry.meanScore.toFixed(2)}</span>
+        </span>
+      )}
       {nextLocalEp !== null && (
         <button
           type="button"
@@ -160,7 +169,7 @@ export function AnimeCard({
         type="button"
         onClick={handleSearchNyaa}
         aria-label="Search on Nyaa"
-        title={`Search "${buildNyaaEpisodeQuery(entry)}" on Nyaa`}
+        title={`Search "${entry.title}" on Nyaa`}
         className="gem-btn gem-btn-sm h-7 gap-1.5 whitespace-nowrap px-2.5 text-xs"
       >
         <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
@@ -190,12 +199,24 @@ export function AnimeCard({
         >
           +1
         </button>
+        <div className="flex min-w-0 flex-1 justify-center">
+          {entry.meanScore != null && entry.meanScore > 0 && (
+            <span
+              data-testid="card-mean-score"
+              title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+              className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+            >
+              <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+              <span>{entry.meanScore.toFixed(2)}</span>
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={handleSearchNyaa}
           aria-label="Search on Nyaa"
-          title={`Search "${buildNyaaEpisodeQuery(entry)}" on Nyaa`}
-          className="gem-btn gem-btn-sm ml-auto h-7 gap-1.5 px-2.5 text-xs"
+          title={`Search "${entry.title}" on Nyaa`}
+          className="gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs"
         >
           <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
           <span>Nyaa</span>

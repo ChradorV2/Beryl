@@ -1,16 +1,43 @@
 export interface ScoreIconProps {
   score: number | null | undefined;
   className?: string;
+  decimals?: number;
 }
 
-function resolveScoreTier(score: number | null | undefined): number {
-  const s = score ?? 0;
-  if (!Number.isFinite(s) || s <= 0) return 0;
-  return Math.min(10, Math.max(1, Math.round(s)));
+export interface ScoreVisual {
+  tier: number;
+  hasSparkles: boolean;
 }
 
-export function getScoreColorClass(score: number | null | undefined): string {
-  switch (resolveScoreTier(score)) {
+export function resolveScoreVisual(
+  score: number | null | undefined,
+  decimals: number = 1,
+): ScoreVisual {
+  const raw = score ?? 0;
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return { tier: 0, hasSparkles: false };
+  }
+  const factor = 10 ** Math.max(0, Math.floor(decimals));
+  const displayed = Math.round(raw * factor) / factor;
+  if (displayed >= 10) {
+    return { tier: 10, hasSparkles: true };
+  }
+  if (displayed < 1) {
+    return { tier: 1, hasSparkles: false };
+  }
+  const tier = Math.floor(displayed);
+  const frac = displayed - tier;
+  return {
+    tier,
+    hasSparkles: frac >= 0.5 - 1e-9,
+  };
+}
+
+export function getScoreColorClass(
+  score: number | null | undefined,
+  decimals: number = 1,
+): string {
+  switch (resolveScoreVisual(score, decimals).tier) {
     case 0:
       return "text-[#85858B]";
     case 1:
@@ -38,22 +65,40 @@ export function getScoreColorClass(score: number | null | undefined): string {
   }
 }
 
+const HALF_TIER_SPARKLE_COLORS: Record<number, string> = {
+  1: "#FCA5A5",
+  2: "#FDBA74",
+  3: "#FCD34D",
+  4: "#FEF08A",
+  5: "#D9F99D",
+  6: "#BBF7D0",
+  7: "#A7F3D0",
+  8: "#E0E7FF",
+  9: "#CFFAFE",
+};
+
+function HalfTierSparkles({ tier }: { tier: number }) {
+  const stroke = HALF_TIER_SPARKLE_COLORS[tier] ?? "#E0F2FE";
+  return (
+    <path
+      data-testid="score-icon-sparkles"
+      d="M20.4 1.8v3.2M18.8 3.4h3.2M3.4 2.1v2.6M2.1 3.4h2.6"
+      stroke={stroke}
+      strokeWidth="1.45"
+      strokeLinecap="round"
+    />
+  );
+}
+
 /**
  * 10 unique progressive gem icons (1..10) + empty star for Unscored (0):
  * - 0: Unscored — empty 5-point star outline
- * - 1: Appalling — shattered broken gem (two jagged split halves)
- * - 2: Horrible — chipped rough stone (notched corner crack)
- * - 3: Very Bad — raw 3-sided triangle shard
- * - 4: Bad — 4-sided kite/rhombus gem with single ridge
- * - 5: Average — 5-sided pentagon shield gem with flat bezel
- * - 6: Fine — 6-sided hexagon gem with inner table
- * - 7: Good — stepped emerald-cut baguette gem
- * - 8: Very Good — 8-sided brilliant octagon gem with star facets
- * - 9: Great — multi-faceted royal sapphire teardrop with sparkle
+ * - 1..9: Clean base gem at x.0..x.4, twin 4-point sparkles at x.5..x.9
  * - 10: Masterpiece — full brilliant-cut diamond with twin 4-point sparkles
  */
-export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
-  const tier = resolveScoreTier(score);
+export function ScoreIcon({ score, className = "h-4 w-4", decimals = 1 }: ScoreIconProps) {
+  const { tier, hasSparkles } = resolveScoreVisual(score, decimals);
+  const sparkles = hasSparkles && tier >= 1 && tier <= 9 ? <HalfTierSparkles tier={tier} /> : null;
 
   if (tier === 0) {
     return (
@@ -100,6 +145,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.65"
           strokeLinejoin="round"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -129,6 +175,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -157,6 +204,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.2"
           strokeOpacity="0.65"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -185,6 +233,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.15"
           strokeOpacity="0.7"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -214,6 +263,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeOpacity="0.8"
           strokeLinejoin="round"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -243,6 +293,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeOpacity="0.85"
           strokeLinejoin="round"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -277,6 +328,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.1"
           strokeOpacity="0.75"
         />
+        {sparkles}
       </svg>
     );
   }
@@ -313,12 +365,13 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.1"
           strokeOpacity="0.8"
         />
+        {sparkles}
       </svg>
     );
   }
 
   if (tier === 9) {
-    // 9 (Great): Multi-faceted bright cyan crystal with crown glint + sparkle
+    // 9 (Great): Multi-faceted bright cyan crystal (clean base at 9.0..9.4, sparkles at 9.5..9.9)
     return (
       <svg
         viewBox="0 0 24 24"
@@ -341,12 +394,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
           strokeWidth="1.2"
           strokeLinejoin="round"
         />
-        <path
-          d="M19.8 2.4v3M18.3 3.9h3"
-          stroke="#CFFAFE"
-          strokeWidth="1.45"
-          strokeLinecap="round"
-        />
+        {sparkles}
       </svg>
     );
   }
@@ -375,6 +423,7 @@ export function ScoreIcon({ score, className = "h-4 w-4" }: ScoreIconProps) {
         strokeLinejoin="round"
       />
       <path
+        data-testid="score-icon-sparkles"
         d="M20.2 1.9v3.6M18.4 3.7h3.6M3.5 2.1v2.8M2.1 3.5h2.8"
         stroke="#E0F2FE"
         strokeWidth="1.5"

@@ -163,6 +163,10 @@ ALTER TABLE anime_entries ADD COLUMN user_finish_date TEXT;
 ALTER TABLE manga_entries ADD COLUMN user_finish_date TEXT;
 "#;
 
+const SCHEMA_V6: &str = r#"
+ALTER TABLE anime_entries ADD COLUMN mean_score REAL;
+"#;
+
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -185,6 +189,10 @@ pub fn run(conn: &Connection) -> Result<()> {
     if current_version < 5 {
         conn.execute_batch(SCHEMA_V5)?;
         conn.execute_batch("PRAGMA user_version = 5;")?;
+    }
+    if current_version < 6 {
+        conn.execute_batch(SCHEMA_V6)?;
+        conn.execute_batch("PRAGMA user_version = 6;")?;
     }
     Ok(())
 }

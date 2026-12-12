@@ -207,10 +207,10 @@ describe("AnimeListPage", () => {
       });
     });
 
-    // Search on Nyaa switches to Torrents tab with padded next episode query
+    // Search on Nyaa switches to Torrents tab with anime title only
     fireEvent.click(screen.getByRole("button", { name: /Search on Nyaa/i }));
     expect(useAppStore.getState().activeTab).toBe("torrents");
-    expect(useAppStore.getState().pendingNyaaQuery).toBe("Sousou no Frieren 06");
+    expect(useAppStore.getState().pendingNyaaQuery).toBe("Sousou no Frieren");
   });
 
   it("filters by both globalSearch and local filter, and sorts entries", async () => {

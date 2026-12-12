@@ -325,6 +325,40 @@ impl SyncEngine {
         Self
     }
 
+    /// Immediately pushes queued `pending_sync_ops` for `provider` without performing a full pull.
+    ///
+    /// Coalesces multiple queued ops targeting the same `service_id` in FIFO order, deletes each
+    /// batch from SQLite only after `push_entry` succeeds, and stops on the first network/API
+    /// error so failed and subsequent ops remain safely queued for retry.
+    pub async fn push_pending_ops(
+        &self,
+        db: &Database,
+        provider: &dyn SyncProvider,
+    ) -> Result<usize> {
+        let kind = provider.kind();
+        if kind == ServiceKind::LocalOnly || !provider.is_authenticated() {
+            return Ok(0);
+        }
+
+        let pending = db.list_pending_sync_ops(kind)?;
+        if pending.is_empty() {
+            return Ok(0);
+        }
+
+        let batches = coalesce_anime_sync_ops(pending);
+        let mut drained = 0usize;
+
+        for (merged, op_ids) in batches {
+            provider.push_entry(&merged).await?;
+            for id in op_ids {
+                db.remove_sync_op(id)?;
+                drained += 1;
+            }
+        }
+
+        Ok(drained)
+    }
+
     /// Synchronizes local pending operations and remote anime list entries for `provider`.
     ///
     /// For `ServiceKind::LocalOnly`, returns a clean no-op `SyncSummary` without touching the network.
@@ -411,6 +445,44 @@ impl SyncEngine {
             synced_at: finish_ts,
         })
     }
+}
+
+fn coalesce_anime_sync_ops(ops: Vec<PendingSyncOp>) -> Vec<(PendingSyncOp, Vec<i64>)> {
+    let mut batches: Vec<(PendingSyncOp, Vec<i64>)> = Vec::new();
+    let mut index_by_service_id: HashMap<String, usize> = HashMap::new();
+
+    for op in ops {
+        if let Some(&idx) = index_by_service_id.get(&op.service_id) {
+            let (ref mut merged, ref mut ids) = batches[idx];
+            if op.episodes_watched.is_some() {
+                merged.episodes_watched = op.episodes_watched;
+            }
+            if op.status.is_some() {
+                merged.status = op.status;
+            }
+            if op.score.is_some() {
+                merged.score = op.score;
+            }
+            if op.notes.is_some() {
+                merged.notes = op.notes;
+            }
+            if op.is_rewatching.is_some() {
+                merged.is_rewatching = op.is_rewatching;
+            }
+            if op.num_times_rewatched.is_some() {
+                merged.num_times_rewatched = op.num_times_rewatched;
+            }
+            merged.queued_at = op.queued_at;
+            ids.push(op.id);
+        } else {
+            let idx = batches.len();
+            index_by_service_id.insert(op.service_id.clone(), idx);
+            let op_id = op.id;
+            batches.push((op, vec![op_id]));
+        }
+    }
+
+    batches
 }
 
 fn service_label(kind: ServiceKind) -> &'static str {
@@ -590,6 +662,7 @@ mod tests {
         remote: Mutex<Vec<AnimeEntry>>,
         pushed: Mutex<Vec<PendingSyncOp>>,
         fetch_calls: AtomicUsize,
+        fail_service_id: Mutex<Option<String>>,
     }
 
     impl MockSyncProvider {
@@ -600,6 +673,7 @@ mod tests {
                 remote: Mutex::new(entries),
                 pushed: Mutex::new(Vec::new()),
                 fetch_calls: AtomicUsize::new(0),
+                fail_service_id: Mutex::new(None),
             }
         }
     }
@@ -624,6 +698,15 @@ mod tests {
         }
 
         async fn push_entry(&self, op: &PendingSyncOp) -> Result<()> {
+            if self
+                .fail_service_id
+                .lock()
+                .unwrap()
+                .as_deref()
+                == Some(op.service_id.as_str())
+            {
+                bail!("simulated network failure for {}", op.service_id);
+            }
             self.pushed.lock().unwrap().push(op.clone());
             let mut remote = self.remote.lock().unwrap();
             if let Some(entry) = remote.iter_mut().find(|e| e.service_id == op.service_id) {
@@ -670,6 +753,7 @@ mod tests {
             episodes_watched: watched,
             episodes_total: Some(28),
             score,
+            mean_score: None,
             synopsis: None,
             genres: vec!["Adventure".to_string()],
             studio: Some("Madhouse".to_string()),
@@ -865,5 +949,159 @@ mod tests {
         let after_clear: Option<mal::MalTokens> =
             store.load_json(ServiceKind::MyAnimeList).unwrap();
         assert_eq!(after_clear, None);
+    }
+
+    #[tokio::test]
+    async fn push_pending_ops_coalesces_same_entry_and_clears_queue_without_pulling() {
+        let db = Database::open_in_memory().unwrap();
+        db.enqueue_sync_op(&PendingSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "52991".into(),
+            episodes_watched: Some(6),
+            status: Some(AnimeStatus::Watching),
+            score: None,
+            notes: None,
+            is_rewatching: None,
+            num_times_rewatched: None,
+            queued_at: 100,
+        })
+        .unwrap();
+        db.enqueue_sync_op(&PendingSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "52991".into(),
+            episodes_watched: Some(7),
+            status: None,
+            score: Some(9.0),
+            notes: Some("Peak".into()),
+            is_rewatching: None,
+            num_times_rewatched: None,
+            queued_at: 101,
+        })
+        .unwrap();
+        db.enqueue_sync_op(&PendingSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "11061".into(),
+            episodes_watched: Some(12),
+            status: Some(AnimeStatus::Watching),
+            score: None,
+            notes: None,
+            is_rewatching: None,
+            num_times_rewatched: None,
+            queued_at: 102,
+        })
+        .unwrap();
+
+        let provider = MockSyncProvider::new(ServiceKind::MyAnimeList, vec![]);
+        let drained = SyncEngine::new()
+            .push_pending_ops(&db, &provider)
+            .await
+            .unwrap();
+        assert_eq!(drained, 3);
+        assert_eq!(provider.fetch_calls.load(Ordering::SeqCst), 0);
+
+        let pushed = provider.pushed.lock().unwrap();
+        assert_eq!(pushed.len(), 2);
+        assert_eq!(pushed[0].service_id, "52991");
+        assert_eq!(pushed[0].episodes_watched, Some(7));
+        assert_eq!(pushed[0].status, Some(AnimeStatus::Watching));
+        assert_eq!(pushed[0].score, Some(9.0));
+        assert_eq!(pushed[0].notes.as_deref(), Some("Peak"));
+        assert_eq!(pushed[1].service_id, "11061");
+        assert_eq!(pushed[1].episodes_watched, Some(12));
+
+        assert!(db
+            .list_pending_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn push_pending_ops_keeps_failed_and_subsequent_ops_queued_until_retry_succeeds() {
+        let db = Database::open_in_memory().unwrap();
+        for (sid, ep, ts) in [("52991", 6, 100), ("11061", 12, 101), ("9253", 3, 102)] {
+            db.enqueue_sync_op(&PendingSyncOp {
+                id: 0,
+                service: ServiceKind::MyAnimeList,
+                service_id: sid.into(),
+                episodes_watched: Some(ep),
+                status: None,
+                score: None,
+                notes: None,
+                is_rewatching: None,
+                num_times_rewatched: None,
+                queued_at: ts,
+            })
+            .unwrap();
+        }
+
+        let provider = MockSyncProvider::new(ServiceKind::MyAnimeList, vec![]);
+        *provider.fail_service_id.lock().unwrap() = Some("11061".into());
+
+        let err = SyncEngine::new()
+            .push_pending_ops(&db, &provider)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("11061"));
+
+        // First op was removed after succeeding; failed + later ops stay queued for retry.
+        let remaining = db.list_pending_sync_ops(ServiceKind::MyAnimeList).unwrap();
+        assert_eq!(remaining.len(), 2);
+        assert_eq!(remaining[0].service_id, "11061");
+        assert_eq!(remaining[1].service_id, "9253");
+
+        // Once back online, retry flushes remaining ops without duplicating the first one.
+        *provider.fail_service_id.lock().unwrap() = None;
+        let drained = SyncEngine::new()
+            .push_pending_ops(&db, &provider)
+            .await
+            .unwrap();
+        assert_eq!(drained, 2);
+        assert!(db
+            .list_pending_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
+        let pushed_ids: Vec<String> = provider
+            .pushed
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|op| op.service_id.clone())
+            .collect();
+        assert_eq!(pushed_ids, vec!["52991", "11061", "9253"]);
+    }
+
+    #[tokio::test]
+    async fn push_pending_ops_skips_unauthenticated_preserving_queue() {
+        let db = Database::open_in_memory().unwrap();
+        db.enqueue_sync_op(&PendingSyncOp {
+            id: 0,
+            service: ServiceKind::MyAnimeList,
+            service_id: "52991".into(),
+            episodes_watched: Some(6),
+            status: None,
+            score: None,
+            notes: None,
+            is_rewatching: None,
+            num_times_rewatched: None,
+            queued_at: 100,
+        })
+        .unwrap();
+
+        let mut provider = MockSyncProvider::new(ServiceKind::MyAnimeList, vec![]);
+        provider.authenticated = false;
+        let drained = SyncEngine::new()
+            .push_pending_ops(&db, &provider)
+            .await
+            .unwrap();
+        assert_eq!(drained, 0);
+        assert_eq!(
+            db.list_pending_sync_ops(ServiceKind::MyAnimeList)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 }

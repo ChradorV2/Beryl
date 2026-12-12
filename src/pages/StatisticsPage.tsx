@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { tauriApi } from "../lib/tauri";
 import type { LibraryStats, MangaStats } from "../lib/types";
 import { useAppStore } from "../store/appStore";
@@ -221,8 +222,17 @@ export function StatisticsPage() {
 
               <div className="mineral-slab flex flex-col justify-between p-5">
                 <div className="text-xs text-[#758D9D]">Mean Score</div>
-                <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#67D0E4]">
-                  {stats.scoredCount > 0 ? stats.meanScore.toFixed(2) : "—"}
+                <div
+                  className={`mt-3 flex items-center gap-2 font-mono text-[28px] font-medium leading-none tabular-nums ${
+                    stats.scoredCount > 0
+                      ? getScoreColorClass(stats.meanScore, 2)
+                      : "text-[#67D0E4]"
+                  }`}
+                >
+                  {stats.scoredCount > 0 && (
+                    <ScoreIcon score={stats.meanScore} decimals={2} className="h-6 w-6" />
+                  )}
+                  <span>{stats.scoredCount > 0 ? stats.meanScore.toFixed(2) : "—"}</span>
                 </div>
                 <p className="mt-2 font-mono text-xs tabular-nums text-[#758D9D]">
                   {stats.scoredCount} {stats.scoredCount === 1 ? "show" : "shows"} scored
@@ -430,8 +440,17 @@ export function StatisticsPage() {
 
                 <div className="mineral-slab flex flex-col justify-between p-5">
                   <div className="text-xs text-[#758D9D]">Manga Mean Score</div>
-                  <div className="mt-3 font-mono text-[28px] font-medium leading-none tabular-nums text-[#67D0E4]">
-                    {mangaStats.scoredCount > 0 ? mangaStats.meanScore.toFixed(2) : "—"}
+                  <div
+                    className={`mt-3 flex items-center gap-2 font-mono text-[28px] font-medium leading-none tabular-nums ${
+                      mangaStats.scoredCount > 0
+                        ? getScoreColorClass(mangaStats.meanScore, 2)
+                        : "text-[#67D0E4]"
+                    }`}
+                  >
+                    {mangaStats.scoredCount > 0 && (
+                      <ScoreIcon score={mangaStats.meanScore} decimals={2} className="h-6 w-6" />
+                    )}
+                    <span>{mangaStats.scoredCount > 0 ? mangaStats.meanScore.toFixed(2) : "—"}</span>
                   </div>
                   <p className="mt-2 font-mono text-xs tabular-nums text-[#758D9D]">
                     {mangaStats.scoredCount} {mangaStats.scoredCount === 1 ? "title" : "titles"}{" "}

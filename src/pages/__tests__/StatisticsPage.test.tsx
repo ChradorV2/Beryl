@@ -89,7 +89,9 @@ describe("StatisticsPage", () => {
     expect(within(animeSection).getByText("Days Watched")).toBeInTheDocument();
     expect(within(animeSection).getByText("14.2d")).toBeInTheDocument();
     expect(within(animeSection).getByText("Mean Score")).toBeInTheDocument();
-    expect(within(animeSection).getByText("8.35")).toBeInTheDocument();
+    const animeMeanText = within(animeSection).getByText("8.35");
+    expect(animeMeanText.parentElement?.querySelector('[data-testid="score-icon-8"]')).toBeInTheDocument();
+    expect(animeMeanText.parentElement?.querySelector('[data-testid="score-icon-sparkles"]')).not.toBeInTheDocument();
     expect(within(animeSection).getByText("Watching")).toBeInTheDocument();
     expect(within(animeSection).getByText("Completed")).toBeInTheDocument();
     expect(within(animeSection).getByText("Plan to Watch")).toBeInTheDocument();
@@ -105,7 +107,9 @@ describe("StatisticsPage", () => {
     expect(within(mangaSection).getByText("1240")).toBeInTheDocument();
     expect(within(mangaSection).getByText("Volumes Read")).toBeInTheDocument();
     expect(within(mangaSection).getByText("98")).toBeInTheDocument();
-    expect(within(mangaSection).getByText("8.80")).toBeInTheDocument();
+    const mangaMeanText = within(mangaSection).getByText("8.80");
+    expect(mangaMeanText.parentElement?.querySelector('[data-testid="score-icon-8"]')).toBeInTheDocument();
+    expect(mangaMeanText.parentElement?.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
     expect(within(mangaSection).getByText("Seinen")).toBeInTheDocument();
   });
 });

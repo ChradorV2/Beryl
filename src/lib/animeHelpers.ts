@@ -132,18 +132,6 @@ export function getNextPlayableEpisode(entry: AnimeEntry): number | null {
   return entry.localEpisodes.includes(nextEp) ? nextEp : null;
 }
 
-export function buildNyaaEpisodeQuery(entry: AnimeEntry): string {
-  const isComplete =
-    entry.episodesTotal !== null &&
-    entry.episodesTotal > 0 &&
-    entry.episodesWatched >= entry.episodesTotal;
-  if (isComplete) {
-    return entry.title;
-  }
-  const nextEp = entry.episodesWatched + 1;
-  return `${entry.title} ${String(nextEp).padStart(2, "0")}`;
-}
-
 export const AIRING_BADGE_CLASSES: Record<AiringStatus, string> = {
   currentlyAiring: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
   finishedAiring: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",

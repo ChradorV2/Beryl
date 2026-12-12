@@ -135,6 +135,7 @@ export interface AnimeEntry {
   episodesWatched: number;
   episodesTotal: number | null;
   score: number;
+  meanScore?: number | null;
   synopsis: string | null;
   genres: string[];
   studio: string | null;

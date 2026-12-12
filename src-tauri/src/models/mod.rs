@@ -105,6 +105,8 @@ pub struct AnimeEntry {
     pub episodes_watched: u32,
     pub episodes_total: Option<u32>,
     pub score: f32,
+    #[serde(default)]
+    pub mean_score: Option<f32>,
     pub synopsis: Option<String>,
     pub genres: Vec<String>,
     pub studio: Option<String>,

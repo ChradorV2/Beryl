@@ -49,6 +49,7 @@ query ($userId: Int) {
           idMal
           status
           episodes
+          averageScore
           season
           seasonYear
           startDate {
@@ -1759,6 +1760,7 @@ fn map_list_item_to_entry(item: MediaListItem) -> AnimeEntry {
         episodes_watched: item.progress.unwrap_or(0),
         episodes_total: media.episodes.filter(|&e| e > 0),
         score: item.score.unwrap_or(0.0),
+        mean_score: media.average_score.filter(|&s| s > 0).map(|s| s as f32 / 10.0),
         synopsis: non_empty(media.description),
         genres: media.genres,
         studio,

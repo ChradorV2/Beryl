@@ -446,4 +446,31 @@ describe("AnimeDetailModal", () => {
       );
     });
   });
+
+  it("displays average MAL score with gem icon on the title row when meanScore is present", async () => {
+    const entry = makeEntry({ id: 30, title: "Full Metal Panic!", score: 0, meanScore: 7.58 });
+    const payload: AnimeDetailPayload = {
+      entry,
+      override: null,
+      localFiles: [],
+      cachedBannerPath: null,
+    };
+
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "get_anime_detail") return Promise.resolve(payload);
+      if (cmd === "get_similar_anime") return Promise.resolve([]);
+      if (cmd === "get_related_titles") return Promise.resolve([]);
+      return Promise.resolve(null);
+    });
+
+    resetStore(30);
+    render(<AnimeDetailModal />);
+
+    const heading = await screen.findByRole("heading", { name: "Full Metal Panic!" });
+    const meanBadge = screen.getByTestId("detail-mean-score");
+    expect(meanBadge).toHaveTextContent("7.58");
+    expect(meanBadge.querySelector('[data-testid="score-icon-7"]')).toBeInTheDocument();
+    expect(meanBadge.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
+    expect(heading.parentElement).toContainElement(meanBadge);
+  });
 });

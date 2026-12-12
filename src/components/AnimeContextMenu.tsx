@@ -11,7 +11,7 @@ import {
   Shuffle,
   Trash2,
 } from "lucide-react";
-import { buildNyaaEpisodeQuery, getNextPlayableEpisode } from "../lib/animeHelpers";
+import { getNextPlayableEpisode } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import type { AnimeEntry } from "../lib/types";
 import { useAppStore } from "../store/appStore";
@@ -219,7 +219,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
         role="menuitem"
         onClick={() => {
           onClose();
-          openTorrentsSearch(buildNyaaEpisodeQuery(entry));
+          openTorrentsSearch(entry.title);
         }}
         className={itemClass}
       >

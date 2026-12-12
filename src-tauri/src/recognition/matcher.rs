@@ -318,6 +318,7 @@ mod tests {
             episodes_watched: 0,
             episodes_total: Some(12),
             score: 0.0,
+            mean_score: None,
             synopsis: None,
             genres: Vec::new(),
             studio: None,

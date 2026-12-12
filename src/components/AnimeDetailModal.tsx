@@ -528,7 +528,7 @@ export function AnimeDetailModal() {
                 )}
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 pr-10">
                     <span
                       className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASSES[entry.status]}`}
                     >
@@ -574,9 +574,21 @@ export function AnimeDetailModal() {
                     );
                   })()}
 
-                  <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
-                    {entry.title}
-                  </h2>
+                  <div className="flex items-start justify-between gap-4 pr-6">
+                    <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
+                      {entry.title}
+                    </h2>
+                    {entry.meanScore != null && entry.meanScore > 0 && (
+                      <span
+                        data-testid="detail-mean-score"
+                        title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+                        className={`mineral-clasp inline-flex shrink-0 items-center gap-1.5 bg-[#0A1014]/92 px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+                      >
+                        <ScoreIcon score={entry.meanScore} decimals={2} className="h-4 w-4 shrink-0" />
+                        <span>{entry.meanScore.toFixed(2)}</span>
+                      </span>
+                    )}
+                  </div>
 
                   {(entry.titleEnglish || entry.titleNative) && (
                     <p className="text-xs text-[#9BB0BE]">
@@ -1046,7 +1058,10 @@ export function AnimeDetailModal() {
                                 {rec.matchPercent}% match
                               </span>
                               {rec.anime.score !== null && rec.anime.score > 0 && (
-                                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+                                <span
+                                  className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(rec.anime.score)}`}
+                                >
+                                  <ScoreIcon score={rec.anime.score} className="h-3.5 w-3.5" />
                                   {rec.anime.score.toFixed(1)}
                                 </span>
                               )}
