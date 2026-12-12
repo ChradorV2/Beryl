@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C1D22" />
+      <stop offset="100%" stop-color="#0F1013" />
+    </linearGradient>
+    <linearGradient id="facetTopLeft" x1="126" y1="78" x2="256" y2="194" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9BEAF7" />
+      <stop offset="100%" stop-color="#5CC2D6" />
+    </linearGradient>
+    <linearGradient id="facetTopRight" x1="256" y1="78" x2="386" y2="194" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6DD0E3" />
+      <stop offset="100%" stop-color="#38A3B8" />
+    </linearGradient>
+    <linearGradient id="facetLeft" x1="126" y1="154" x2="184" y2="358" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4BB5CA" />
+      <stop offset="100%" stop-color="#2B7E91" />
+    </linearGradient>
+    <linearGradient id="facetRight" x1="386" y1="154" x2="328" y2="358" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B95D1" />
+      <stop offset="100%" stop-color="#7289DA" />
+    </linearGradient>
+    <linearGradient id="facetBotLeft" x1="126" y1="358" x2="256" y2="434" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#236476" />
+      <stop offset="100%" stop-color="#1A4557" />
+    </linearGradient>
+    <linearGradient id="facetBotRight" x1="386" y1="358" x2="256" y2="434" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7289DA" />
+      <stop offset="100%" stop-color="#4A5A9E" />
+    </linearGradient>
+    <linearGradient id="tableCore" x1="184" y1="152" x2="328" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#193A47" />
+      <stop offset="55%" stop-color="#16293A" />
+      <stop offset="100%" stop-color="#222947" />
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)" />
+  <rect x="26" y="26" width="460" height="460" rx="106" stroke="#EDEDED" stroke-opacity="0.11" stroke-width="4" />
+  <polygon points="256,84 390,160 390,364 256,440 122,364 122,160" fill="#07080A" fill-opacity="0.45" />
+  <polygon points="256,78 126,154 184,194 256,152" fill="url(#facetTopLeft)" />
+  <polygon points="256,78 386,154 328,194 256,152" fill="url(#facetTopRight)" />
+  <polygon points="126,154 126,358 184,318 184,194" fill="url(#facetLeft)" />
+  <polygon points="386,154 386,358 328,318 328,194" fill="url(#facetRight)" />
+  <polygon points="126,358 256,434 256,360 184,318" fill="url(#facetBotLeft)" />
+  <polygon points="386,358 256,434 256,360 328,318" fill="url(#facetBotRight)" />
+  <polygon points="256,152 328,194 328,318 256,360 184,318 184,194" fill="url(#tableCore)" />
+  <g stroke="#0C141C" stroke-opacity="0.32" stroke-width="3" stroke-linejoin="round">
+    <line x1="256" y1="78" x2="256" y2="152" />
+    <line x1="126" y1="154" x2="184" y2="194" />
+    <line x1="386" y1="154" x2="328" y2="194" />
+    <line x1="126" y1="358" x2="184" y2="318" />
+    <line x1="386" y1="358" x2="328" y2="318" />
+    <line x1="256" y1="434" x2="256" y2="360" />
+    <polygon points="256,152 328,194 328,318 256,360 184,318 184,194" />
+  </g>
+  <polyline points="126,358 126,154 256,78 386,154" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="184,318 184,194 256,152 328,194" stroke="#BDF2FC" stroke-opacity="0.4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="228,208 304,256 228,256" fill="#E8FAFD" />
+  <polygon points="228,256 304,256 228,304" fill="#8CDDF0" />
+  <polygon points="228,208 304,256 228,304" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2" stroke-linejoin="round" />
+</svg>
