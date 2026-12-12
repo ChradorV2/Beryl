@@ -12,6 +12,7 @@ import type {
   CacheStats,
   CatalogAnime,
   CatalogManga,
+  CatalogPage,
   DiscoverMangaQuery,
   DiscoverQuery,
   HistoryEvent,
@@ -157,16 +158,16 @@ export const tauriApi = {
     return invoke<CatalogAnime[]>("search_catalog", { query });
   },
 
-  fetchSeason(query: SeasonQuery): Promise<CatalogAnime[]> {
-    return invoke<CatalogAnime[]>("fetch_season", { query });
+  fetchSeason(query: SeasonQuery): Promise<CatalogPage<CatalogAnime>> {
+    return invoke<CatalogPage<CatalogAnime>>("fetch_season", { query });
   },
 
-  discoverCatalog(query: DiscoverQuery): Promise<CatalogAnime[]> {
-    return invoke<CatalogAnime[]>("discover_catalog", { query });
+  discoverCatalog(query: DiscoverQuery): Promise<CatalogPage<CatalogAnime>> {
+    return invoke<CatalogPage<CatalogAnime>>("discover_catalog", { query });
   },
 
-  fetchTopAnime(category: TopAnimeCategory): Promise<CatalogAnime[]> {
-    return invoke<CatalogAnime[]>("fetch_top_anime", { category });
+  fetchTopAnime(category: TopAnimeCategory, page = 1): Promise<CatalogPage<CatalogAnime>> {
+    return invoke<CatalogPage<CatalogAnime>>("fetch_top_anime", { category, page });
   },
 
   getRecommendationsForUser(limit?: number | null): Promise<RecommendedAnime[]> {
@@ -310,12 +311,12 @@ export const tauriApi = {
     return invoke<string | null>("resolve_manga_synopsis", { mangaId });
   },
 
-  discoverMangaCatalog(query: DiscoverMangaQuery): Promise<CatalogManga[]> {
-    return invoke<CatalogManga[]>("discover_manga_catalog", { query });
+  discoverMangaCatalog(query: DiscoverMangaQuery): Promise<CatalogPage<CatalogManga>> {
+    return invoke<CatalogPage<CatalogManga>>("discover_manga_catalog", { query });
   },
 
-  fetchTopManga(category: TopMangaCategory): Promise<CatalogManga[]> {
-    return invoke<CatalogManga[]>("fetch_top_manga", { category });
+  fetchTopManga(category: TopMangaCategory, page = 1): Promise<CatalogPage<CatalogManga>> {
+    return invoke<CatalogPage<CatalogManga>>("fetch_top_manga", { category, page });
   },
 
   getMangaRecommendationsForUser(limit?: number | null): Promise<RecommendedManga[]> {

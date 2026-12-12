@@ -357,6 +357,15 @@ export type QBitControlAction = "pause" | "resume" | "remove";
 export interface SeasonQuery {
   year: number;
   season: string;
+  page?: number | null;
+}
+
+export interface CatalogPage<T> {
+  items: T[];
+  currentPage: number;
+  perPage: number;
+  hasNextPage: boolean;
+  lastPage: number | null;
 }
 
 export type DiscoverSubTab =

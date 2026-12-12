@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearTabState } from "../../lib/tabStateCache";
 import type { CatalogAnime, CatalogManga } from "../../lib/types";
 import { useAppStore } from "../../store/appStore";
 import { DiscoverPage } from "../DiscoverPage";
@@ -58,6 +59,25 @@ function makeCatalogManga(overrides: Partial<CatalogManga> = {}): CatalogManga {
   };
 }
 
+function makePage<T>(
+  items: T[],
+  overrides: Partial<{
+    currentPage: number;
+    perPage: number;
+    hasNextPage: boolean;
+    lastPage: number | null;
+  }> = {},
+) {
+  return {
+    items,
+    currentPage: 1,
+    perPage: 30,
+    hasNextPage: false,
+    lastPage: 1,
+    ...overrides,
+  };
+}
+
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
     activeTab: "discover",
@@ -93,10 +113,11 @@ function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> 
 describe("DiscoverPage", () => {
   beforeEach(() => {
     invokeMock.mockReset();
+    clearTabState("discover");
     resetStore();
   });
 
-  it("queries discover_catalog with genres, format, sort, and keyword on Search & Filters", async () => {
+  it("queries discover_catalog with genres, format, sort, keyword, and paginates Search & Filters", async () => {
     const frieren = makeCatalog();
     const violet = makeCatalog({
       serviceId: "33352",
@@ -105,18 +126,38 @@ describe("DiscoverPage", () => {
       titleEnglish: "Violet Evergarden",
       score: 8.7,
     });
+    const pageTwoShow = makeCatalog({
+      serviceId: "9253",
+      malId: 9253,
+      title: "Steins;Gate",
+      titleEnglish: "Steins;Gate",
+      score: 9.1,
+    });
 
-    invokeMock.mockImplementation((cmd: string) => {
+    invokeMock.mockImplementation((cmd: string, args?: { query?: { page?: number } }) => {
       if (cmd === "discover_catalog") {
-        return Promise.resolve([frieren, violet]);
+        const page = args?.query?.page ?? 1;
+        return Promise.resolve(
+          page === 2
+            ? makePage([pageTwoShow], { currentPage: 2, hasNextPage: true, lastPage: 4 })
+            : makePage([frieren, violet], { currentPage: 1, hasNextPage: true, lastPage: 4 }),
+        );
       }
-      return Promise.resolve([]);
+      return Promise.resolve(makePage([]));
     });
 
     render(<DiscoverPage />);
 
     await screen.findByRole("heading", { name: "Violet Evergarden" });
 
+    // Navigate to page 2
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Steins;Gate" });
+    expect(invokeMock).toHaveBeenCalledWith("discover_catalog", {
+      query: expect.objectContaining({ page: 2 }),
+    });
+
+    // Applying a filter resets back to page 1
     fireEvent.click(screen.getByRole("button", { name: "Fantasy" }));
     fireEvent.change(screen.getByLabelText("Format filter"), {
       target: { value: "TV" },
@@ -145,7 +186,7 @@ describe("DiscoverPage", () => {
     });
   });
 
-  it("loads Top Anime rankings with rank badges and switches categories", async () => {
+  it("loads Top Anime rankings with continuous rank badges across pages and resets page on category switch", async () => {
     const topShow = makeCatalog({
       serviceId: "5114",
       malId: 5114,
@@ -153,12 +194,24 @@ describe("DiscoverPage", () => {
       titleEnglish: "Fullmetal Alchemist: Brotherhood",
       score: 9.1,
     });
+    const page2TopShow = makeCatalog({
+      serviceId: "11061",
+      malId: 11061,
+      title: "Hunter x Hunter",
+      titleEnglish: "Hunter x Hunter",
+      score: 9.0,
+    });
 
-    invokeMock.mockImplementation((cmd: string) => {
+    invokeMock.mockImplementation((cmd: string, args?: { page?: number }) => {
       if (cmd === "fetch_top_anime") {
-        return Promise.resolve([topShow]);
+        const page = args?.page ?? 1;
+        return Promise.resolve(
+          page === 2
+            ? makePage([page2TopShow], { currentPage: 2, perPage: 30, hasNextPage: true, lastPage: 5 })
+            : makePage([topShow], { currentPage: 1, perPage: 30, hasNextPage: true, lastPage: 5 }),
+        );
       }
-      return Promise.resolve([]);
+      return Promise.resolve(makePage([]));
     });
 
     resetStore({ discoverSubTab: "top" });
@@ -168,29 +221,69 @@ describe("DiscoverPage", () => {
     expect(screen.getByText("#1")).toBeInTheDocument();
     expect(invokeMock).toHaveBeenCalledWith("fetch_top_anime", {
       category: "topRated",
+      page: 1,
     });
 
+    // Click page 2 -> rank continues from #31
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    await screen.findByRole("heading", { name: "Hunter x Hunter" });
+    expect(screen.getByText("#31")).toBeInTheDocument();
+    expect(invokeMock).toHaveBeenCalledWith("fetch_top_anime", {
+      category: "topRated",
+      page: 2,
+    });
+
+    // Switching category resets page back to 1
     fireEvent.click(screen.getByRole("button", { name: "Top Airing" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("fetch_top_anime", {
         category: "topAiring",
+        page: 1,
       });
     });
   });
 
-  it("supports Manga Search and Top Manga sub-tabs in Discover", async () => {
+  it("supports Manga Search and Top Manga pagination in Discover", async () => {
     const berserk = makeCatalogManga();
-    invokeMock.mockImplementation((cmd: string) => {
-      if (cmd === "discover_manga_catalog") return Promise.resolve([berserk]);
-      if (cmd === "fetch_top_manga") return Promise.resolve([berserk]);
-      return Promise.resolve([]);
+    const vagabond = makeCatalogManga({
+      serviceId: "656",
+      malId: 656,
+      title: "Vagabond",
+      titleEnglish: "Vagabond",
+      score: 9.2,
+    });
+
+    invokeMock.mockImplementation((cmd: string, args?: { page?: number; query?: { page?: number } }) => {
+      if (cmd === "discover_manga_catalog") {
+        const page = args?.query?.page ?? 1;
+        return Promise.resolve(
+          page === 2
+            ? makePage([vagabond], { currentPage: 2, perPage: 30, hasNextPage: false, lastPage: 2 })
+            : makePage([berserk], { currentPage: 1, perPage: 30, hasNextPage: true, lastPage: 2 }),
+        );
+      }
+      if (cmd === "fetch_top_manga") {
+        const page = args?.page ?? 1;
+        return Promise.resolve(
+          page === 2
+            ? makePage([vagabond], { currentPage: 2, perPage: 30, hasNextPage: true, lastPage: 3 })
+            : makePage([berserk], { currentPage: 1, perPage: 30, hasNextPage: true, lastPage: 3 }),
+        );
+      }
+      return Promise.resolve(makePage([]));
     });
 
     resetStore({ discoverSubTab: "mangaSearch" });
     render(<DiscoverPage />);
 
     await screen.findByRole("heading", { name: "Berserk" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Vagabond" });
+    expect(invokeMock).toHaveBeenCalledWith("discover_manga_catalog", {
+      query: expect.objectContaining({ page: 2 }),
+    });
+
     fireEvent.change(screen.getByLabelText("Search manga catalog"), {
       target: { value: "Berserk" },
     });
@@ -198,7 +291,7 @@ describe("DiscoverPage", () => {
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("discover_manga_catalog", {
-        query: expect.objectContaining({ query: "Berserk" }),
+        query: expect.objectContaining({ query: "Berserk", page: 1 }),
       });
     });
 
@@ -206,37 +299,68 @@ describe("DiscoverPage", () => {
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("fetch_top_manga", {
         category: "topRated",
+        page: 1,
       });
     });
     expect(screen.getByText("#1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Vagabond" });
+    expect(screen.getByText("#31")).toBeInTheDocument();
+    expect(invokeMock).toHaveBeenCalledWith("fetch_top_manga", {
+      category: "topRated",
+      page: 2,
+    });
   });
 
-  it("loads seasonal anime in the Seasons sub-tab", async () => {
-    const seasonal = makeCatalog({
+  it("paginates seasonal anime in Seasons sub-tab including unknown lastPage providers", async () => {
+    const seasonal1 = makeCatalog({
       serviceId: "55888",
       malId: 55888,
       title: "Dungeon Meshi",
       titleEnglish: "Delicious in Dungeon",
     });
+    const seasonal2 = makeCatalog({
+      serviceId: "52299",
+      malId: 52299,
+      title: "Solo Leveling",
+      titleEnglish: "Solo Leveling",
+    });
 
-    invokeMock.mockImplementation((cmd: string) => {
+    invokeMock.mockImplementation((cmd: string, args?: { query?: { page?: number } }) => {
       if (cmd === "fetch_season") {
-        return Promise.resolve([seasonal]);
+        const page = args?.query?.page ?? 1;
+        return Promise.resolve(
+          page === 2
+            ? makePage([seasonal2], { currentPage: 2, perPage: 30, hasNextPage: false, lastPage: 2 })
+            : makePage([seasonal1], { currentPage: 1, perPage: 30, hasNextPage: true, lastPage: null }),
+        );
       }
-      return Promise.resolve([]);
+      return Promise.resolve(makePage([]));
     });
 
     resetStore({ discoverSubTab: "seasons" });
     render(<DiscoverPage />);
 
     await screen.findByRole("heading", { name: "Dungeon Meshi" });
-    fireEvent.click(screen.getByRole("button", { name: "Winter" }));
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Solo Leveling" });
+    expect(invokeMock).toHaveBeenCalledWith(
+      "fetch_season",
+      expect.objectContaining({
+        query: expect.objectContaining({ page: 2 }),
+      }),
+    );
+
+    // Changing season resets page back to 1
+    fireEvent.click(screen.getByRole("button", { name: "Winter" }));
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith(
         "fetch_season",
         expect.objectContaining({
-          query: expect.objectContaining({ season: "winter" }),
+          query: expect.objectContaining({ season: "winter", page: 1 }),
         }),
       );
     });

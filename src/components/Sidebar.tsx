@@ -158,19 +158,20 @@ export function Sidebar() {
           <div className="flex min-w-0 items-center gap-2.5">
             <svg
               aria-hidden="true"
+              data-testid="sidebar-brand-icon"
               viewBox="0 0 24 24"
-              className="h-5 w-5 shrink-0"
+              className="h-8 w-8 shrink-0"
               fill="none"
             >
-              <polygon points="12,1.5 21,6.75 21,17.25 12,22.5 3,17.25 3,6.75" fill="#182C36" />
-              <polygon points="12,1.5 3,6.75 7.5,9.35 12,6.75" fill="#7DE0F2" />
-              <polygon points="12,1.5 21,6.75 16.5,9.35 12,6.75" fill="#4BB5CA" />
-              <polygon points="3,6.75 3,17.25 7.5,14.65 7.5,9.35" fill="#38A3B8" />
-              <polygon points="21,6.75 21,17.25 16.5,14.65 16.5,9.35" fill="#5D8ED3" />
-              <polygon points="3,17.25 12,22.5 12,17.25 7.5,14.65" fill="#236476" />
-              <polygon points="21,17.25 12,22.5 12,17.25 16.5,14.65" fill="#7289DA" />
-              <polygon points="10.2,9.1 15.2,12 10.2,12" fill="#E8FAFD" />
-              <polygon points="10.2,12 15.2,12 10.2,14.9" fill="#8CDDF0" />
+              <polygon points="12,0.75 21.75,6.38 21.75,17.62 12,23.25 2.25,17.62 2.25,6.38" fill="#182C36" />
+              <polygon points="12,0.75 2.25,6.38 7.12,9.2 12,6.38" fill="#7DE0F2" />
+              <polygon points="12,0.75 21.75,6.38 16.88,9.2 12,6.38" fill="#4BB5CA" />
+              <polygon points="2.25,6.38 2.25,17.62 7.12,14.8 7.12,9.2" fill="#38A3B8" />
+              <polygon points="21.75,6.38 21.75,17.62 16.88,14.8 16.88,9.2" fill="#5D8ED3" />
+              <polygon points="2.25,17.62 12,23.25 12,17.62 7.12,14.8" fill="#236476" />
+              <polygon points="21.75,17.62 12,23.25 12,17.62 16.88,14.8" fill="#7289DA" />
+              <polygon points="10.05,8.85 15.5,12 10.05,12" fill="#E8FAFD" />
+              <polygon points="10.05,12 15.5,12 10.05,15.15" fill="#8CDDF0" />
             </svg>
             <span className="font-display hidden truncate text-lg font-semibold tracking-[0.02em] leading-none text-[#EDF4F7] md:inline">
               Beryl

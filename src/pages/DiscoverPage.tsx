@@ -17,6 +17,7 @@ import type {
   AiringStatus,
   CatalogAnime,
   CatalogManga,
+  CatalogPage,
   DiscoverSubTab,
   PublishingStatus,
   TopAnimeCategory,
@@ -91,6 +92,147 @@ function isPreviewInvokeError(err: unknown): boolean {
   return msg.includes("invoke");
 }
 
+interface PageMeta {
+  perPage: number;
+  hasNextPage: boolean;
+  lastPage: number | null;
+}
+
+const DEFAULT_PAGE_META: PageMeta = {
+  perPage: 30,
+  hasNextPage: false,
+  lastPage: 1,
+};
+
+function normalizeCatalogPage<T>(
+  raw: CatalogPage<T> | T[],
+  requestedPage: number,
+): CatalogPage<T> {
+  if (Array.isArray(raw)) {
+    return {
+      items: raw,
+      currentPage: requestedPage,
+      perPage: 30,
+      hasNextPage: false,
+      lastPage: requestedPage,
+    };
+  }
+  return raw;
+}
+
+function buildPaginationSlots(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages = new Set<number>([1, total]);
+  for (let p = current - 2; p <= current + 2; p += 1) {
+    if (p >= 1 && p <= total) pages.add(p);
+  }
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const slots: Array<number | "ellipsis"> = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      slots.push("ellipsis");
+    }
+    slots.push(sorted[i]);
+  }
+  return slots;
+}
+
+function scrollDiscoverToTop() {
+  document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function PaginationBar({
+  page,
+  meta,
+  isLoading,
+  onPageChange,
+  label,
+}: {
+  page: number;
+  meta: PageMeta;
+  isLoading: boolean;
+  onPageChange: (nextPage: number) => void;
+  label: string;
+}) {
+  const showControls =
+    page > 1 || meta.hasNextPage || (meta.lastPage !== null && meta.lastPage > 1);
+  if (!showControls) return null;
+
+  const totalPages =
+    meta.lastPage !== null ? Math.max(page, meta.lastPage) : null;
+  const slots = totalPages !== null ? buildPaginationSlots(page, totalPages) : null;
+
+  const handleGo = (next: number) => {
+    const safe = Math.max(1, next);
+    if (safe === page || isLoading) return;
+    onPageChange(safe);
+    scrollDiscoverToTop();
+  };
+
+  return (
+    <nav
+      aria-label={label}
+      className="mineral-panel flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+    >
+      <button
+        type="button"
+        disabled={page <= 1 || isLoading}
+        onClick={() => handleGo(page - 1)}
+        className="gem-btn gem-btn-sm h-8 gap-1 px-3 text-xs"
+      >
+        <ChevronLeft strokeWidth={1.5} className="h-3.5 w-3.5" />
+        <span>Prev</span>
+      </button>
+
+      {slots ? (
+        <div className="flex flex-wrap items-center gap-1">
+          {slots.map((slot, idx) =>
+            slot === "ellipsis" ? (
+              <span
+                key={`ell-${idx}`}
+                className="px-1.5 font-mono text-xs text-[#758D9D]"
+              >
+                …
+              </span>
+            ) : (
+              <button
+                key={`p-${slot}`}
+                type="button"
+                aria-current={slot === page ? "page" : undefined}
+                disabled={isLoading}
+                onClick={() => handleGo(slot)}
+                className={`h-8 min-w-[32px] px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
+                  slot === page
+                    ? "gem-btn gem-btn-beryl gem-btn-sm"
+                    : "gem-btn gem-btn-sm text-[#9BB0BE]"
+                }`}
+              >
+                {slot}
+              </button>
+            ),
+          )}
+        </div>
+      ) : (
+        <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
+          Page {page}
+        </span>
+      )}
+
+      <button
+        type="button"
+        disabled={!meta.hasNextPage || isLoading}
+        onClick={() => handleGo(page + 1)}
+        className="gem-btn gem-btn-sm h-8 gap-1 px-3 text-xs"
+      >
+        <span>Next</span>
+        <ChevronRight strokeWidth={1.5} className="h-3.5 w-3.5" />
+      </button>
+    </nav>
+  );
+}
+
 function SkeletonGrid({ count = 12 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
@@ -135,16 +277,21 @@ export function DiscoverPage() {
         yearFilter: string;
         airingStatusFilter: string;
         sortFilter: string;
+        searchPage?: number;
         topCategory: TopAnimeCategory;
+        topPage?: number;
         mangaKeywordDraft: string;
         mangaCommittedKeyword: string;
         mangaSelectedGenres: string[];
         mangaFormatFilter: string;
         mangaPubStatusFilter: string;
         mangaSortFilter: string;
+        mangaSearchPage?: number;
         topMangaCategory: TopMangaCategory;
+        topMangaPage?: number;
         season: SeasonName;
         seasonYear: number;
+        seasonPage?: number;
       }>("discover"),
     [],
   );
@@ -160,6 +307,8 @@ export function DiscoverPage() {
     cached?.airingStatusFilter ?? "",
   );
   const [sortFilter, setSortFilter] = useState<string>(cached?.sortFilter ?? "popularity");
+  const [searchPage, setSearchPage] = useState<number>(cached?.searchPage ?? 1);
+  const [searchPageMeta, setSearchPageMeta] = useState<PageMeta>(DEFAULT_PAGE_META);
   const [searchResults, setSearchResults] = useState<CatalogAnime[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -180,7 +329,7 @@ export function DiscoverPage() {
     setIsSearching(true);
     setSearchError(null);
     try {
-      const results = await tauriApi.discoverCatalog({
+      const raw = await tauriApi.discoverCatalog({
         query: committedKeyword.trim() || null,
         genres: selectedGenres,
         format: formatFilter || null,
@@ -188,14 +337,21 @@ export function DiscoverPage() {
         year: yearFilter ? Number(yearFilter) : null,
         airingStatus: (airingStatusFilter || null) as AiringStatus | null,
         sort: sortFilter || "popularity",
-        page: 1,
+        page: searchPage,
       });
       if (seq !== searchSeqRef.current) return;
-      setSearchResults(results);
+      const pageData = normalizeCatalogPage(raw, searchPage);
+      setSearchResults(pageData.items);
+      setSearchPageMeta({
+        perPage: pageData.perPage,
+        hasNextPage: pageData.hasNextPage,
+        lastPage: pageData.lastPage,
+      });
     } catch (err) {
       if (seq !== searchSeqRef.current) return;
       if (isPreviewInvokeError(err)) {
         setSearchResults([]);
+        setSearchPageMeta(DEFAULT_PAGE_META);
       } else {
         setSearchError(err instanceof Error ? err.message : String(err));
       }
@@ -212,6 +368,7 @@ export function DiscoverPage() {
     yearFilter,
     airingStatusFilter,
     sortFilter,
+    searchPage,
   ]);
 
   useEffect(() => {
@@ -222,14 +379,16 @@ export function DiscoverPage() {
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = keywordDraft.trim();
-    if (next === committedKeyword) {
+    if (next === committedKeyword && searchPage === 1) {
       void runDiscoverSearch();
     } else {
+      setSearchPage(1);
       setCommittedKeyword(next);
     }
   };
 
   const toggleGenre = (genre: string) => {
+    setSearchPage(1);
     setSelectedGenres((prev) =>
       prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre],
     );
@@ -244,12 +403,15 @@ export function DiscoverPage() {
     setYearFilter("");
     setAiringStatusFilter("");
     setSortFilter("popularity");
+    setSearchPage(1);
   };
 
   // --- Top Anime state ---
   const [topCategory, setTopCategory] = useState<TopAnimeCategory>(
     cached?.topCategory ?? "topRated",
   );
+  const [topPage, setTopPage] = useState<number>(cached?.topPage ?? 1);
+  const [topPageMeta, setTopPageMeta] = useState<PageMeta>(DEFAULT_PAGE_META);
   const [topItems, setTopItems] = useState<CatalogAnime[]>([]);
   const [isLoadingTop, setIsLoadingTop] = useState(false);
   const [topError, setTopError] = useState<string | null>(null);
@@ -260,13 +422,20 @@ export function DiscoverPage() {
     setIsLoadingTop(true);
     setTopError(null);
     try {
-      const results = await tauriApi.fetchTopAnime(topCategory);
+      const raw = await tauriApi.fetchTopAnime(topCategory, topPage);
       if (seq !== topSeqRef.current) return;
-      setTopItems(results);
+      const pageData = normalizeCatalogPage(raw, topPage);
+      setTopItems(pageData.items);
+      setTopPageMeta({
+        perPage: pageData.perPage,
+        hasNextPage: pageData.hasNextPage,
+        lastPage: pageData.lastPage,
+      });
     } catch (err) {
       if (seq !== topSeqRef.current) return;
       if (isPreviewInvokeError(err)) {
         setTopItems([]);
+        setTopPageMeta(DEFAULT_PAGE_META);
       } else {
         setTopError(err instanceof Error ? err.message : String(err));
       }
@@ -275,7 +444,7 @@ export function DiscoverPage() {
         setIsLoadingTop(false);
       }
     }
-  }, [topCategory]);
+  }, [topCategory, topPage]);
 
   useEffect(() => {
     if (subTab !== "top") return;
@@ -299,6 +468,8 @@ export function DiscoverPage() {
   const [mangaSortFilter, setMangaSortFilter] = useState<string>(
     cached?.mangaSortFilter ?? "popularity",
   );
+  const [mangaSearchPage, setMangaSearchPage] = useState<number>(cached?.mangaSearchPage ?? 1);
+  const [mangaSearchPageMeta, setMangaSearchPageMeta] = useState<PageMeta>(DEFAULT_PAGE_META);
   const [mangaSearchResults, setMangaSearchResults] = useState<CatalogManga[]>([]);
   const [isSearchingManga, setIsSearchingManga] = useState(false);
   const [mangaSearchError, setMangaSearchError] = useState<string | null>(null);
@@ -317,20 +488,27 @@ export function DiscoverPage() {
     setIsSearchingManga(true);
     setMangaSearchError(null);
     try {
-      const results = await tauriApi.discoverMangaCatalog({
+      const raw = await tauriApi.discoverMangaCatalog({
         query: mangaCommittedKeyword.trim() || null,
         genres: mangaSelectedGenres,
         format: mangaFormatFilter || null,
         publishingStatus: (mangaPubStatusFilter || null) as PublishingStatus | null,
         sort: mangaSortFilter || "popularity",
-        page: 1,
+        page: mangaSearchPage,
       });
       if (seq !== mangaSearchSeqRef.current) return;
-      setMangaSearchResults(results);
+      const pageData = normalizeCatalogPage(raw, mangaSearchPage);
+      setMangaSearchResults(pageData.items);
+      setMangaSearchPageMeta({
+        perPage: pageData.perPage,
+        hasNextPage: pageData.hasNextPage,
+        lastPage: pageData.lastPage,
+      });
     } catch (err) {
       if (seq !== mangaSearchSeqRef.current) return;
       if (isPreviewInvokeError(err)) {
         setMangaSearchResults([]);
+        setMangaSearchPageMeta(DEFAULT_PAGE_META);
       } else {
         setMangaSearchError(err instanceof Error ? err.message : String(err));
       }
@@ -345,6 +523,7 @@ export function DiscoverPage() {
     mangaFormatFilter,
     mangaPubStatusFilter,
     mangaSortFilter,
+    mangaSearchPage,
   ]);
 
   useEffect(() => {
@@ -355,14 +534,16 @@ export function DiscoverPage() {
   const handleMangaSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = mangaKeywordDraft.trim();
-    if (next === mangaCommittedKeyword) {
+    if (next === mangaCommittedKeyword && mangaSearchPage === 1) {
       void runMangaDiscoverSearch();
     } else {
+      setMangaSearchPage(1);
       setMangaCommittedKeyword(next);
     }
   };
 
   const toggleMangaGenre = (genre: string) => {
+    setMangaSearchPage(1);
     setMangaSelectedGenres((prev) =>
       prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre],
     );
@@ -375,12 +556,15 @@ export function DiscoverPage() {
     setMangaFormatFilter("");
     setMangaPubStatusFilter("");
     setMangaSortFilter("popularity");
+    setMangaSearchPage(1);
   };
 
   // --- Top Manga state ---
   const [topMangaCategory, setTopMangaCategory] = useState<TopMangaCategory>(
     cached?.topMangaCategory ?? "topRated",
   );
+  const [topMangaPage, setTopMangaPage] = useState<number>(cached?.topMangaPage ?? 1);
+  const [topMangaPageMeta, setTopMangaPageMeta] = useState<PageMeta>(DEFAULT_PAGE_META);
   const [topMangaItems, setTopMangaItems] = useState<CatalogManga[]>([]);
   const [isLoadingTopManga, setIsLoadingTopManga] = useState(false);
   const [topMangaError, setTopMangaError] = useState<string | null>(null);
@@ -391,13 +575,20 @@ export function DiscoverPage() {
     setIsLoadingTopManga(true);
     setTopMangaError(null);
     try {
-      const results = await tauriApi.fetchTopManga(topMangaCategory);
+      const raw = await tauriApi.fetchTopManga(topMangaCategory, topMangaPage);
       if (seq !== topMangaSeqRef.current) return;
-      setTopMangaItems(results);
+      const pageData = normalizeCatalogPage(raw, topMangaPage);
+      setTopMangaItems(pageData.items);
+      setTopMangaPageMeta({
+        perPage: pageData.perPage,
+        hasNextPage: pageData.hasNextPage,
+        lastPage: pageData.lastPage,
+      });
     } catch (err) {
       if (seq !== topMangaSeqRef.current) return;
       if (isPreviewInvokeError(err)) {
         setTopMangaItems([]);
+        setTopMangaPageMeta(DEFAULT_PAGE_META);
       } else {
         setTopMangaError(err instanceof Error ? err.message : String(err));
       }
@@ -406,7 +597,7 @@ export function DiscoverPage() {
         setIsLoadingTopManga(false);
       }
     }
-  }, [topMangaCategory]);
+  }, [topMangaCategory, topMangaPage]);
 
   useEffect(() => {
     if (subTab !== "topManga") return;
@@ -417,6 +608,8 @@ export function DiscoverPage() {
   const defaultSeason = useMemo(() => getDefaultSeasonAndYear(), []);
   const [season, setSeason] = useState<SeasonName>(cached?.season ?? defaultSeason.season);
   const [seasonYear, setSeasonYear] = useState<number>(cached?.seasonYear ?? defaultSeason.year);
+  const [seasonPage, setSeasonPage] = useState<number>(cached?.seasonPage ?? 1);
+  const [seasonPageMeta, setSeasonPageMeta] = useState<PageMeta>(DEFAULT_PAGE_META);
 
   const tabSnapshot = useMemo(
     () => ({
@@ -428,16 +621,21 @@ export function DiscoverPage() {
       yearFilter,
       airingStatusFilter,
       sortFilter,
+      searchPage,
       topCategory,
+      topPage,
       mangaKeywordDraft,
       mangaCommittedKeyword,
       mangaSelectedGenres,
       mangaFormatFilter,
       mangaPubStatusFilter,
       mangaSortFilter,
+      mangaSearchPage,
       topMangaCategory,
+      topMangaPage,
       season,
       seasonYear,
+      seasonPage,
     }),
     [
       keywordDraft,
@@ -448,16 +646,21 @@ export function DiscoverPage() {
       yearFilter,
       airingStatusFilter,
       sortFilter,
+      searchPage,
       topCategory,
+      topPage,
       mangaKeywordDraft,
       mangaCommittedKeyword,
       mangaSelectedGenres,
       mangaFormatFilter,
       mangaPubStatusFilter,
       mangaSortFilter,
+      mangaSearchPage,
       topMangaCategory,
+      topMangaPage,
       season,
       seasonYear,
+      seasonPage,
     ],
   );
   usePersistTabState("discover", tabSnapshot);
@@ -471,13 +674,24 @@ export function DiscoverPage() {
     setIsLoadingSeason(true);
     setSeasonError(null);
     try {
-      const results = await tauriApi.fetchSeason({ year: seasonYear, season });
+      const raw = await tauriApi.fetchSeason({
+        year: seasonYear,
+        season,
+        page: seasonPage,
+      });
       if (seq !== seasonSeqRef.current) return;
-      setSeasonItems(results);
+      const pageData = normalizeCatalogPage(raw, seasonPage);
+      setSeasonItems(pageData.items);
+      setSeasonPageMeta({
+        perPage: pageData.perPage,
+        hasNextPage: pageData.hasNextPage,
+        lastPage: pageData.lastPage,
+      });
     } catch (err) {
       if (seq !== seasonSeqRef.current) return;
       if (isPreviewInvokeError(err)) {
         setSeasonItems([]);
+        setSeasonPageMeta(DEFAULT_PAGE_META);
       } else {
         setSeasonError(err instanceof Error ? err.message : String(err));
       }
@@ -486,7 +700,7 @@ export function DiscoverPage() {
         setIsLoadingSeason(false);
       }
     }
-  }, [season, seasonYear]);
+  }, [season, seasonYear, seasonPage]);
 
   useEffect(() => {
     if (subTab !== "seasons") return;
@@ -581,7 +795,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Format filter"
                 value={formatFilter}
-                onChange={(e) => setFormatFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchPage(1);
+                  setFormatFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">All formats</option>
@@ -594,7 +811,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Season filter"
                 value={seasonFilter}
-                onChange={(e) => setSeasonFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchPage(1);
+                  setSeasonFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any season</option>
@@ -608,7 +828,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Year filter"
                 value={yearFilter}
-                onChange={(e) => setYearFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchPage(1);
+                  setYearFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
               >
                 <option value="">Any year</option>
@@ -622,7 +845,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Airing status filter"
                 value={airingStatusFilter}
-                onChange={(e) => setAiringStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchPage(1);
+                  setAiringStatusFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any airing status</option>
@@ -634,7 +860,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Sort catalog"
                 value={sortFilter}
-                onChange={(e) => setSortFilter(e.target.value)}
+                onChange={(e) => {
+                  setSearchPage(1);
+                  setSortFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="popularity">Sort: Popularity</option>
@@ -684,14 +913,23 @@ export function DiscoverPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {searchResults.map((item) => (
-                <CatalogAnimeCard
-                  key={`${item.service}:${item.serviceId}`}
-                  item={item}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {searchResults.map((item) => (
+                  <CatalogAnimeCard
+                    key={`${item.service}:${item.serviceId}`}
+                    item={item}
+                  />
+                ))}
+              </div>
+              <PaginationBar
+                page={searchPage}
+                meta={searchPageMeta}
+                isLoading={isSearching}
+                onPageChange={setSearchPage}
+                label="Anime search pagination"
+              />
+            </>
           )}
         </div>
       )}
@@ -711,7 +949,10 @@ export function DiscoverPage() {
                     key={cat.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setTopCategory(cat.id)}
+                    onClick={() => {
+                      setTopPage(1);
+                      setTopCategory(cat.id);
+                    }}
                     className={`h-8 px-3 text-xs transition-colors duration-150 ${
                       active
                         ? "gem-btn gem-btn-beryl gem-btn-sm"
@@ -759,15 +1000,24 @@ export function DiscoverPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {topItems.map((item, idx) => (
-                <CatalogAnimeCard
-                  key={`${item.service}:${item.serviceId}`}
-                  item={item}
-                  rank={idx + 1}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {topItems.map((item, idx) => (
+                  <CatalogAnimeCard
+                    key={`${item.service}:${item.serviceId}`}
+                    item={item}
+                    rank={(topPage - 1) * topPageMeta.perPage + idx + 1}
+                  />
+                ))}
+              </div>
+              <PaginationBar
+                page={topPage}
+                meta={topPageMeta}
+                isLoading={isLoadingTop}
+                onPageChange={setTopPage}
+                label="Top anime pagination"
+              />
+            </>
           )}
         </div>
       )}
@@ -818,7 +1068,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Manga format filter"
                 value={mangaFormatFilter}
-                onChange={(e) => setMangaFormatFilter(e.target.value)}
+                onChange={(e) => {
+                  setMangaSearchPage(1);
+                  setMangaFormatFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">All formats</option>
@@ -830,7 +1083,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Publishing status filter"
                 value={mangaPubStatusFilter}
-                onChange={(e) => setMangaPubStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setMangaSearchPage(1);
+                  setMangaPubStatusFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="">Any publishing status</option>
@@ -843,7 +1099,10 @@ export function DiscoverPage() {
               <select
                 aria-label="Sort manga catalog"
                 value={mangaSortFilter}
-                onChange={(e) => setMangaSortFilter(e.target.value)}
+                onChange={(e) => {
+                  setMangaSearchPage(1);
+                  setMangaSortFilter(e.target.value);
+                }}
                 className="mineral-input h-9 px-3 text-xs font-medium"
               >
                 <option value="popularity">Sort: Popularity</option>
@@ -893,14 +1152,23 @@ export function DiscoverPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {mangaSearchResults.map((item) => (
-                <CatalogMangaCard
-                  key={`${item.service}:${item.serviceId}`}
-                  item={item}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {mangaSearchResults.map((item) => (
+                  <CatalogMangaCard
+                    key={`${item.service}:${item.serviceId}`}
+                    item={item}
+                  />
+                ))}
+              </div>
+              <PaginationBar
+                page={mangaSearchPage}
+                meta={mangaSearchPageMeta}
+                isLoading={isSearchingManga}
+                onPageChange={setMangaSearchPage}
+                label="Manga search pagination"
+              />
+            </>
           )}
         </div>
       )}
@@ -920,7 +1188,10 @@ export function DiscoverPage() {
                     key={cat.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setTopMangaCategory(cat.id)}
+                    onClick={() => {
+                      setTopMangaPage(1);
+                      setTopMangaCategory(cat.id);
+                    }}
                     className={`h-8 px-3 text-xs transition-colors duration-150 ${
                       active
                         ? "gem-btn gem-btn-beryl gem-btn-sm"
@@ -968,15 +1239,24 @@ export function DiscoverPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {topMangaItems.map((item, idx) => (
-                <CatalogMangaCard
-                  key={`${item.service}:${item.serviceId}`}
-                  item={item}
-                  rank={idx + 1}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {topMangaItems.map((item, idx) => (
+                  <CatalogMangaCard
+                    key={`${item.service}:${item.serviceId}`}
+                    item={item}
+                    rank={(topMangaPage - 1) * topMangaPageMeta.perPage + idx + 1}
+                  />
+                ))}
+              </div>
+              <PaginationBar
+                page={topMangaPage}
+                meta={topMangaPageMeta}
+                isLoading={isLoadingTopManga}
+                onPageChange={setTopMangaPage}
+                label="Top manga pagination"
+              />
+            </>
           )}
         </div>
       )}
@@ -997,7 +1277,10 @@ export function DiscoverPage() {
                       key={opt.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setSeason(opt.id)}
+                      onClick={() => {
+                        setSeasonPage(1);
+                        setSeason(opt.id);
+                      }}
                       className={`h-8 px-3 text-xs transition-colors duration-150 ${
                         active
                           ? "gem-btn gem-btn-beryl gem-btn-sm"
@@ -1016,9 +1299,10 @@ export function DiscoverPage() {
                   aria-label="Previous year"
                   title="Previous year"
                   disabled={seasonYear <= yearOptions[yearOptions.length - 1]}
-                  onClick={() =>
-                    setSeasonYear((y) => Math.max(yearOptions[yearOptions.length - 1], y - 1))
-                  }
+                  onClick={() => {
+                    setSeasonPage(1);
+                    setSeasonYear((y) => Math.max(yearOptions[yearOptions.length - 1], y - 1));
+                  }}
                   className="gem-btn gem-btn-sm h-9 w-8"
                 >
                   <ChevronLeft strokeWidth={1.5} className="h-4 w-4" />
@@ -1028,7 +1312,10 @@ export function DiscoverPage() {
                   <select
                     aria-label="Season year"
                     value={seasonYear}
-                    onChange={(e) => setSeasonYear(Number(e.target.value))}
+                    onChange={(e) => {
+                      setSeasonPage(1);
+                      setSeasonYear(Number(e.target.value));
+                    }}
                     className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
                   >
                     {yearOptions.map((y) => (
@@ -1043,7 +1330,10 @@ export function DiscoverPage() {
                   aria-label="Next year"
                   title="Next year"
                   disabled={seasonYear >= yearOptions[0]}
-                  onClick={() => setSeasonYear((y) => Math.min(yearOptions[0], y + 1))}
+                  onClick={() => {
+                    setSeasonPage(1);
+                    setSeasonYear((y) => Math.min(yearOptions[0], y + 1));
+                  }}
                   className="gem-btn gem-btn-sm h-9 w-8"
                 >
                   <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
@@ -1088,14 +1378,23 @@ export function DiscoverPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {seasonItems.map((item) => (
-                <CatalogAnimeCard
-                  key={`${item.service}:${item.serviceId}`}
-                  item={item}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                {seasonItems.map((item) => (
+                  <CatalogAnimeCard
+                    key={`${item.service}:${item.serviceId}`}
+                    item={item}
+                  />
+                ))}
+              </div>
+              <PaginationBar
+                page={seasonPage}
+                meta={seasonPageMeta}
+                isLoading={isLoadingSeason}
+                onPageChange={setSeasonPage}
+                label="Seasonal anime pagination"
+              />
+            </>
           )}
         </div>
       )}
