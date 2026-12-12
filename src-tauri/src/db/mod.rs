@@ -1217,6 +1217,7 @@ mod tests {
         let sq = SeasonQuery {
             year: 2026,
             season: "spring".into(),
+            page: None,
         };
         assert_eq!(sq.year, 2026);
     }

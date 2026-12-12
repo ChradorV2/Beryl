@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::models::{
-    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, DiscoverMangaQuery,
-    DiscoverQuery, PendingSyncOp, PublishingStatus, RelatedMediaItem, SeasonQuery, ServiceKind,
-    TopAnimeCategory, TopMangaCategory,
+    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, CatalogPage,
+    DiscoverMangaQuery, DiscoverQuery, PendingSyncOp, PublishingStatus, RelatedMediaItem,
+    SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory,
 };
 use crate::recommendations::{RichMangaProfile, RichMediaProfile, WeightedTag};
 use crate::sync::{build_http_client, ensure_success, SyncProvider, TokenStore};
@@ -216,6 +216,11 @@ query (
   $page: Int
 ) {
   Page(page: $page, perPage: 30) {
+    pageInfo {
+      currentPage
+      lastPage
+      hasNextPage
+    }
     media(
       search: $search,
       genre_in: $genres,
@@ -293,8 +298,13 @@ query ($genres: [String], $page: Int) {
 "#;
 
 const SEASON_QUERY: &str = r#"
-query ($season: MediaSeason!, $seasonYear: Int!) {
-  Page(page: 1, perPage: 50) {
+query ($season: MediaSeason!, $seasonYear: Int!, $page: Int) {
+  Page(page: $page, perPage: 30) {
+    pageInfo {
+      currentPage
+      lastPage
+      hasNextPage
+    }
     media(season: $season, seasonYear: $seasonYear, type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
       id
       idMal
@@ -613,7 +623,7 @@ impl SyncProvider for AniListProvider {
         search_public_catalog(&self.client, &self.graphql_url, query, ServiceKind::AniList).await
     }
 
-    async fn fetch_season(&self, query: &SeasonQuery) -> Result<Vec<CatalogAnime>> {
+    async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
         fetch_public_season(&self.client, &self.graphql_url, query, ServiceKind::AniList).await
     }
 }
@@ -841,22 +851,66 @@ pub(crate) async fn search_public_catalog(
     parse_catalog_page(&data, target_service)
 }
 
+const ANILIST_DISCOVER_PER_PAGE: u32 = 30;
+
+fn parse_anilist_page_info(
+    data: &serde_json::Value,
+    requested_page: u32,
+    per_page: u32,
+    item_count: usize,
+) -> (u32, bool, Option<u32>) {
+    let page_info = data.get("Page").and_then(|p| p.get("pageInfo"));
+    let current_page = page_info
+        .and_then(|pi| pi.get("currentPage"))
+        .and_then(|v| v.as_u64())
+        .map(|v| (v as u32).max(1))
+        .unwrap_or_else(|| requested_page.max(1));
+    let has_next_page = page_info
+        .and_then(|pi| pi.get("hasNextPage"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(item_count >= per_page as usize);
+    let raw_last = page_info
+        .and_then(|pi| pi.get("lastPage"))
+        .and_then(|v| v.as_u64())
+        .map(|v| (v as u32).max(1));
+    let last_page = match (has_next_page, raw_last) {
+        (false, _) => Some(current_page),
+        (true, Some(last)) => Some(last.max(current_page + 1)),
+        (true, None) => None,
+    };
+    (current_page, has_next_page, last_page)
+}
+
 pub(crate) async fn fetch_public_season(
     client: &reqwest::Client,
     graphql_url: &str,
     query: &SeasonQuery,
     target_service: ServiceKind,
-) -> Result<Vec<CatalogAnime>> {
+) -> Result<CatalogPage<CatalogAnime>> {
     let season = normalize_anilist_season(&query.season)?;
+    let requested_page = query.page.unwrap_or(1).max(1);
     let data = execute_graphql(
         client,
         graphql_url,
         None,
         SEASON_QUERY,
-        serde_json::json!({ "season": season, "seasonYear": query.year }),
+        serde_json::json!({
+            "season": season,
+            "seasonYear": query.year,
+            "page": requested_page
+        }),
     )
     .await?;
-    parse_catalog_page(&data, target_service)
+    let items = parse_catalog_page(&data, target_service)?;
+    let (current_page, has_next_page, last_page) =
+        parse_anilist_page_info(&data, requested_page, ANILIST_DISCOVER_PER_PAGE, items.len());
+    Ok(CatalogPage {
+        items,
+        current_page,
+        per_page: ANILIST_DISCOVER_PER_PAGE,
+        has_next_page,
+        last_page,
+    })
 }
 
 const DISCOVER_QUERY: &str = r#"
@@ -871,6 +925,11 @@ query (
   $sort: [MediaSort]
 ) {
   Page(page: $page, perPage: 30) {
+    pageInfo {
+      currentPage
+      lastPage
+      hasNextPage
+    }
     media(
       type: ANIME,
       isAdult: false,
@@ -960,9 +1019,10 @@ pub(crate) async fn discover_public_catalog(
     graphql_url: &str,
     query: &DiscoverQuery,
     target_service: ServiceKind,
-) -> Result<Vec<CatalogAnime>> {
+) -> Result<CatalogPage<CatalogAnime>> {
+    let requested_page = query.page.unwrap_or(1).max(1);
     let mut vars = serde_json::Map::new();
-    vars.insert("page".to_string(), serde_json::json!(query.page.unwrap_or(1).max(1)));
+    vars.insert("page".to_string(), serde_json::json!(requested_page));
 
     if let Some(q) = query.query.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         vars.insert("search".to_string(), serde_json::json!(q));
@@ -1001,17 +1061,28 @@ pub(crate) async fn discover_public_catalog(
         serde_json::Value::Object(vars),
     )
     .await?;
-    parse_catalog_page(&data, target_service)
+    let items = parse_catalog_page(&data, target_service)?;
+    let (current_page, has_next_page, last_page) =
+        parse_anilist_page_info(&data, requested_page, ANILIST_DISCOVER_PER_PAGE, items.len());
+    Ok(CatalogPage {
+        items,
+        current_page,
+        per_page: ANILIST_DISCOVER_PER_PAGE,
+        has_next_page,
+        last_page,
+    })
 }
 
 pub(crate) async fn fetch_public_top_anime(
     client: &reqwest::Client,
     graphql_url: &str,
     category: TopAnimeCategory,
+    page: u32,
     target_service: ServiceKind,
-) -> Result<Vec<CatalogAnime>> {
+) -> Result<CatalogPage<CatalogAnime>> {
+    let requested_page = page.max(1);
     let mut vars = serde_json::Map::new();
-    vars.insert("page".to_string(), serde_json::json!(1));
+    vars.insert("page".to_string(), serde_json::json!(requested_page));
     match category {
         TopAnimeCategory::TopRated => {
             vars.insert("sort".to_string(), serde_json::json!(["SCORE_DESC"]));
@@ -1036,7 +1107,16 @@ pub(crate) async fn fetch_public_top_anime(
         serde_json::Value::Object(vars),
     )
     .await?;
-    parse_catalog_page(&data, target_service)
+    let items = parse_catalog_page(&data, target_service)?;
+    let (current_page, has_next_page, last_page) =
+        parse_anilist_page_info(&data, requested_page, ANILIST_DISCOVER_PER_PAGE, items.len());
+    Ok(CatalogPage {
+        items,
+        current_page,
+        per_page: ANILIST_DISCOVER_PER_PAGE,
+        has_next_page,
+        last_page,
+    })
 }
 
 pub(crate) async fn search_public_manga_catalog(
@@ -1360,12 +1440,10 @@ pub(crate) async fn discover_public_manga_catalog(
     graphql_url: &str,
     query: &DiscoverMangaQuery,
     target_service: ServiceKind,
-) -> Result<Vec<CatalogManga>> {
+) -> Result<CatalogPage<CatalogManga>> {
+    let requested_page = query.page.unwrap_or(1).max(1);
     let mut vars = serde_json::Map::new();
-    vars.insert(
-        "page".to_string(),
-        serde_json::json!(query.page.unwrap_or(1).max(1)),
-    );
+    vars.insert("page".to_string(), serde_json::json!(requested_page));
     if let Some(q) = query.query.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         vars.insert("search".to_string(), serde_json::json!(q));
     }
@@ -1406,20 +1484,31 @@ pub(crate) async fn discover_public_manga_catalog(
         .and_then(|m| m.as_array())
         .cloned()
         .unwrap_or_default();
-    Ok(media_arr
+    let items: Vec<CatalogManga> = media_arr
         .iter()
         .filter_map(|item| parse_manga_media_item(item, target_service))
-        .collect())
+        .collect();
+    let (current_page, has_next_page, last_page) =
+        parse_anilist_page_info(&data, requested_page, ANILIST_DISCOVER_PER_PAGE, items.len());
+    Ok(CatalogPage {
+        items,
+        current_page,
+        per_page: ANILIST_DISCOVER_PER_PAGE,
+        has_next_page,
+        last_page,
+    })
 }
 
 pub(crate) async fn fetch_public_top_manga(
     client: &reqwest::Client,
     graphql_url: &str,
     category: TopMangaCategory,
+    page: u32,
     target_service: ServiceKind,
-) -> Result<Vec<CatalogManga>> {
+) -> Result<CatalogPage<CatalogManga>> {
+    let requested_page = page.max(1);
     let mut vars = serde_json::Map::new();
-    vars.insert("page".to_string(), serde_json::json!(1));
+    vars.insert("page".to_string(), serde_json::json!(requested_page));
     match category {
         TopMangaCategory::TopRated => {
             vars.insert("sort".to_string(), serde_json::json!(["SCORE_DESC"]));
@@ -1453,10 +1542,19 @@ pub(crate) async fn fetch_public_top_manga(
         .and_then(|m| m.as_array())
         .cloned()
         .unwrap_or_default();
-    Ok(media_arr
+    let items: Vec<CatalogManga> = media_arr
         .iter()
         .filter_map(|item| parse_manga_media_item(item, target_service))
-        .collect())
+        .collect();
+    let (current_page, has_next_page, last_page) =
+        parse_anilist_page_info(&data, requested_page, ANILIST_DISCOVER_PER_PAGE, items.len());
+    Ok(CatalogPage {
+        items,
+        current_page,
+        per_page: ANILIST_DISCOVER_PER_PAGE,
+        has_next_page,
+        last_page,
+    })
 }
 
 pub(crate) async fn fetch_rich_manga_profiles_by_mal_ids(
@@ -2118,10 +2216,11 @@ mod tests {
             .fetch_season(&SeasonQuery {
                 year: 2023,
                 season: "fall".into(),
+                page: None,
             })
             .await
             .unwrap();
-        assert_eq!(season.len(), 1);
+        assert_eq!(season.items.len(), 1);
 
         provider.delete_entry("154587").await.unwrap();
         assert_eq!(requests.lock().unwrap().len(), 7);
@@ -2256,5 +2355,131 @@ mod tests {
         assert_eq!(items[2].relation, "Adaptation");
         assert_eq!(items[2].media_type, "manga");
         assert_eq!(items[2].url, "https://myanimelist.net/manga/10892");
+    }
+
+    #[tokio::test]
+    async fn anilist_discover_top_and_season_forward_page_and_parse_page_info() {
+        let (endpoint, requests) = spawn_mock_server(|req| {
+            let body: serde_json::Value = serde_json::from_str(&req.body).unwrap();
+            let page = body["variables"]["page"].as_u64().unwrap_or(1);
+            let is_manga = body["query"].as_str().unwrap_or("").contains("type: MANGA");
+            if is_manga {
+                MockResponse::json(
+                    200,
+                    serde_json::json!({
+                        "data": {
+                            "Page": {
+                                "pageInfo": {
+                                    "currentPage": page,
+                                    "lastPage": 5,
+                                    "hasNextPage": page < 5
+                                },
+                                "media": [{
+                                    "id": 30002,
+                                    "idMal": 2,
+                                    "status": "RELEASING",
+                                    "format": "MANGA",
+                                    "chapters": 380,
+                                    "volumes": 42,
+                                    "averageScore": 94,
+                                    "genres": ["Action", "Fantasy"],
+                                    "title": { "romaji": "Berserk", "english": "Berserk", "native": "ベルセルク" },
+                                    "coverImage": { "large": "https://img/berserk.jpg" },
+                                    "staff": { "nodes": [{ "name": { "full": "Kentaro Miura" } }] }
+                                }]
+                            }
+                        }
+                    })
+                    .to_string(),
+                )
+            } else {
+                MockResponse::json(
+                    200,
+                    serde_json::json!({
+                        "data": {
+                            "Page": {
+                                "pageInfo": {
+                                    "currentPage": page,
+                                    "lastPage": 4,
+                                    "hasNextPage": page < 4
+                                },
+                                "media": [{
+                                    "id": 154587,
+                                    "idMal": 52991,
+                                    "status": "FINISHED",
+                                    "episodes": 28,
+                                    "averageScore": 91,
+                                    "season": "FALL",
+                                    "seasonYear": 2023,
+                                    "genres": ["Fantasy"],
+                                    "title": { "romaji": "Sousou no Frieren", "english": "Frieren", "native": "葬送のフリーレン" },
+                                    "coverImage": { "large": "https://img/frieren.jpg" },
+                                    "studios": { "nodes": [{ "name": "Madhouse" }] }
+                                }]
+                            }
+                        }
+                    })
+                    .to_string(),
+                )
+            }
+        })
+        .await;
+
+        let client = reqwest::Client::new();
+
+        let top_anime = fetch_public_top_anime(
+            &client,
+            &endpoint,
+            TopAnimeCategory::TopRated,
+            2,
+            ServiceKind::MyAnimeList,
+        )
+        .await
+        .unwrap();
+        assert_eq!(top_anime.items.len(), 1);
+        assert_eq!(top_anime.current_page, 2);
+        assert_eq!(top_anime.per_page, 30);
+        assert!(top_anime.has_next_page);
+        assert_eq!(top_anime.last_page, Some(4));
+
+        let top_manga = fetch_public_top_manga(
+            &client,
+            &endpoint,
+            TopMangaCategory::TopRated,
+            5,
+            ServiceKind::MyAnimeList,
+        )
+        .await
+        .unwrap();
+        assert_eq!(top_manga.items.len(), 1);
+        assert_eq!(top_manga.current_page, 5);
+        assert!(!top_manga.has_next_page);
+        assert_eq!(top_manga.last_page, Some(5));
+
+        let season_page = fetch_public_season(
+            &client,
+            &endpoint,
+            &SeasonQuery {
+                year: 2023,
+                season: "fall".into(),
+                page: Some(3),
+            },
+            ServiceKind::MyAnimeList,
+        )
+        .await
+        .unwrap();
+        assert_eq!(season_page.current_page, 3);
+        assert!(season_page.has_next_page);
+        assert_eq!(season_page.last_page, Some(4));
+
+        let captured = requests.lock().unwrap();
+        let pages: Vec<u64> = captured
+            .iter()
+            .map(|r| {
+                let v: serde_json::Value = serde_json::from_str(&r.body).unwrap();
+                v["variables"]["page"].as_u64().unwrap()
+            })
+            .collect();
+        assert_eq!(pages, vec![2, 5, 3]);
     }
 }

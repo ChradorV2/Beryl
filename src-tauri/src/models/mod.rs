@@ -388,11 +388,22 @@ impl Default for TorrentQuery {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SeasonQuery {
     pub year: i32,
     pub season: String,
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogPage<T> {
+    pub items: Vec<T>,
+    pub current_page: u32,
+    pub per_page: u32,
+    pub has_next_page: bool,
+    pub last_page: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

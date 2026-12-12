@@ -13,8 +13,8 @@ use url::Url;
 
 use crate::db::Database;
 use crate::models::{
-    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, HistoryEvent, MangaEntry,
-    MangaStatus, PendingMangaSyncOp, PendingSyncOp, PublishingStatus, RelatedMediaItem,
+    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, CatalogPage, HistoryEvent,
+    MangaEntry, MangaStatus, PendingMangaSyncOp, PendingSyncOp, PublishingStatus, RelatedMediaItem,
     SeasonQuery, ServiceKind,
 };
 use crate::sync::{
@@ -887,7 +887,7 @@ impl SyncProvider for MalProvider {
         Ok(page.data.into_iter().map(|i| map_node_to_catalog(i.node)).collect())
     }
 
-    async fn fetch_season(&self, query: &SeasonQuery) -> Result<Vec<CatalogAnime>> {
+    async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
         if !self.is_authenticated() && self.client_id.is_none() {
             return anilist::fetch_public_season(
                 &self.client,
@@ -898,17 +898,37 @@ impl SyncProvider for MalProvider {
             .await;
         }
 
+        const SEASON_PER_PAGE: u32 = 30;
+        let current_page = query.page.unwrap_or(1).max(1);
+        let offset = (current_page - 1) * SEASON_PER_PAGE;
         let season = normalize_mal_season(&query.season)?;
         let mut url = Url::parse(&format!(
             "{}/anime/season/{}/{season}",
             self.api_base, query.year
         ))?;
         url.query_pairs_mut()
-            .append_pair("limit", "50")
+            .append_pair("limit", &SEASON_PER_PAGE.to_string())
+            .append_pair("offset", &offset.to_string())
             .append_pair("sort", "anime_num_list_users")
             .append_pair("fields", CATALOG_FIELDS);
         let page = self.catalog_get(url.as_str(), "MAL season").await?;
-        Ok(page.data.into_iter().map(|i| map_node_to_catalog(i.node)).collect())
+        let has_next_page = page
+            .paging
+            .as_ref()
+            .and_then(|p| p.next.as_ref())
+            .is_some();
+        let items = page
+            .data
+            .into_iter()
+            .map(|i| map_node_to_catalog(i.node))
+            .collect();
+        Ok(CatalogPage {
+            items,
+            current_page,
+            per_page: SEASON_PER_PAGE,
+            has_next_page,
+            last_page: if has_next_page { None } else { Some(current_page) },
+        })
     }
 }
 
@@ -1683,6 +1703,8 @@ struct MalListPage {
 struct MalCatalogPage {
     #[serde(default)]
     data: Vec<MalCatalogItem>,
+    #[serde(default)]
+    paging: Option<MalPaging>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2058,10 +2080,11 @@ mod tests {
             .fetch_season(&SeasonQuery {
                 year: 2023,
                 season: "fall".into(),
+                page: None,
             })
             .await
             .unwrap();
-        assert_eq!(season.len(), 1);
+        assert_eq!(season.items.len(), 1);
 
         let captured = requests.lock().unwrap();
         assert!(captured.iter().any(|r| r.method == "PATCH"
@@ -2267,10 +2290,11 @@ mod tests {
             .fetch_season(&SeasonQuery {
                 year: 2023,
                 season: "fall".into(),
+                page: None,
             })
             .await
             .unwrap();
-        assert_eq!(season_res.len(), 1);
+        assert_eq!(season_res.items.len(), 1);
 
         let captured = requests.lock().unwrap();
         assert!(captured
@@ -2744,5 +2768,55 @@ mod tests {
             .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
             .unwrap()
             .is_empty());
+    }
+
+    #[tokio::test]
+    async fn mal_fetch_season_forwards_page_offset_and_parses_paging_next() {
+        let (base_url, requests) = spawn_mock_server(|_req| {
+            MockResponse::json(
+                200,
+                r#"{
+                    "data": [{
+                        "node": {
+                            "id": 52991,
+                            "title": "Sousou no Frieren",
+                            "num_episodes": 28,
+                            "mean": 9.3
+                        }
+                    }],
+                    "paging": {
+                        "next": "https://api.myanimelist.net/v2/anime/season/2023/fall?offset=60&limit=30"
+                    }
+                }"#,
+            )
+        })
+        .await;
+
+        let provider = MalProvider::with_endpoints(
+            Some("cid-test".into()),
+            TokenStore::in_memory(),
+            base_url.clone(),
+            format!("{base_url}/token"),
+        );
+
+        let page = provider
+            .fetch_season(&SeasonQuery {
+                year: 2023,
+                season: "fall".into(),
+                page: Some(2),
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.current_page, 2);
+        assert_eq!(page.per_page, 30);
+        assert!(page.has_next_page);
+        assert_eq!(page.last_page, None);
+
+        let captured = requests.lock().unwrap();
+        assert!(captured
+            .iter()
+            .any(|r| r.target.contains("limit=30") && r.target.contains("offset=30")));
     }
 }

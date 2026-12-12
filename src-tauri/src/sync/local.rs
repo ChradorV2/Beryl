@@ -1,7 +1,7 @@
 use anyhow::Result;
 use async_trait::async_trait;
 
-use crate::models::{AnimeEntry, CatalogAnime, PendingSyncOp, SeasonQuery, ServiceKind};
+use crate::models::{AnimeEntry, CatalogAnime, CatalogPage, PendingSyncOp, SeasonQuery, ServiceKind};
 use crate::sync::{anilist, build_http_client, SyncProvider};
 
 /// Offline/local-only provider using public AniList GraphQL for catalog search and seasonal browsing.
@@ -63,7 +63,7 @@ impl SyncProvider for LocalOnlyProvider {
             .await
     }
 
-    async fn fetch_season(&self, query: &SeasonQuery) -> Result<Vec<CatalogAnime>> {
+    async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
         anilist::fetch_public_season(&self.client, &self.graphql_url, query, ServiceKind::LocalOnly)
             .await
     }
@@ -143,11 +143,12 @@ mod tests {
             .fetch_season(&SeasonQuery {
                 year: 2024,
                 season: "winter".into(),
+                page: None,
             })
             .await
             .unwrap();
-        assert_eq!(season_res.len(), 1);
-        assert_eq!(season_res[0].title, "Dungeon Meshi");
+        assert_eq!(season_res.items.len(), 1);
+        assert_eq!(season_res.items[0].title, "Dungeon Meshi");
         assert_eq!(requests.lock().unwrap().len(), 2);
     }
 }

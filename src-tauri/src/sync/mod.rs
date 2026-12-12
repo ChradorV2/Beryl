@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::Database;
 use crate::models::{
-    AnimeEntry, CatalogAnime, HistoryEvent, PendingSyncOp, SeasonQuery, ServiceKind,
+    AnimeEntry, CatalogAnime, CatalogPage, HistoryEvent, PendingSyncOp, SeasonQuery, ServiceKind,
 };
 
 const KEYRING_SERVICE: &str = "Beryl";
@@ -312,7 +312,7 @@ pub trait SyncProvider: Send + Sync {
     async fn push_entry(&self, op: &PendingSyncOp) -> Result<()>;
     async fn delete_entry(&self, service_id: &str) -> Result<()>;
     async fn search_anime(&self, query: &str) -> Result<Vec<CatalogAnime>>;
-    async fn fetch_season(&self, query: &SeasonQuery) -> Result<Vec<CatalogAnime>>;
+    async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>>;
 }
 
 /// Push-before-pull offline conflict-reconciling sync orchestrator.
@@ -734,8 +734,14 @@ mod tests {
             Ok(vec![])
         }
 
-        async fn fetch_season(&self, _query: &SeasonQuery) -> Result<Vec<CatalogAnime>> {
-            Ok(vec![])
+        async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
+            Ok(CatalogPage {
+                items: vec![],
+                current_page: query.page.unwrap_or(1).max(1),
+                per_page: 30,
+                has_next_page: false,
+                last_page: Some(1),
+            })
         }
     }
 

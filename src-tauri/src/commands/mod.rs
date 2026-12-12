@@ -12,7 +12,7 @@ use crate::db::Database;
 use crate::library::{self, LibraryWatcher, ScanReport};
 use crate::media_cache::{CacheStats, MediaCache};
 use crate::models::{
-    AnimeEntry, AnimeOverride, AnimeStatus, AppSettings, CatalogAnime, CatalogManga,
+    AnimeEntry, AnimeOverride, AnimeStatus, AppSettings, CatalogAnime, CatalogManga, CatalogPage,
     DiscoverMangaQuery, DiscoverQuery, HistoryEvent, LocalEpisode, MangaEntry, MangaPatch,
     MangaStatus, PendingMangaSyncOp, PendingSyncOp, PlaybackState, QBitTorrentInfo,
     RecommendedAnime, RecommendedManga, RelatedMediaItem, SeasonQuery, ServiceKind,
@@ -739,7 +739,7 @@ pub async fn search_catalog(
 pub async fn fetch_season(
     state: State<'_, AppState>,
     query: SeasonQuery,
-) -> Result<Vec<CatalogAnime>, String> {
+) -> Result<CatalogPage<CatalogAnime>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let provider = build_provider_for_service(
         settings.active_service,
@@ -753,7 +753,7 @@ pub async fn fetch_season(
 pub async fn discover_catalog(
     state: State<'_, AppState>,
     query: DiscoverQuery,
-) -> Result<Vec<CatalogAnime>, String> {
+) -> Result<CatalogPage<CatalogAnime>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let client = build_http_client();
     anilist::discover_public_catalog(
@@ -770,13 +770,15 @@ pub async fn discover_catalog(
 pub async fn fetch_top_anime(
     state: State<'_, AppState>,
     category: TopAnimeCategory,
-) -> Result<Vec<CatalogAnime>, String> {
+    page: Option<u32>,
+) -> Result<CatalogPage<CatalogAnime>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let client = build_http_client();
     anilist::fetch_public_top_anime(
         &client,
         anilist::ANILIST_GRAPHQL_URL,
         category,
+        page.unwrap_or(1).max(1),
         settings.active_service,
     )
     .await
@@ -1278,7 +1280,7 @@ pub async fn resolve_manga_synopsis(
 pub async fn discover_manga_catalog(
     state: State<'_, AppState>,
     query: DiscoverMangaQuery,
-) -> Result<Vec<CatalogManga>, String> {
+) -> Result<CatalogPage<CatalogManga>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let client = build_http_client();
     anilist::discover_public_manga_catalog(
@@ -1295,13 +1297,15 @@ pub async fn discover_manga_catalog(
 pub async fn fetch_top_manga(
     state: State<'_, AppState>,
     category: TopMangaCategory,
-) -> Result<Vec<CatalogManga>, String> {
+    page: Option<u32>,
+) -> Result<CatalogPage<CatalogManga>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let client = build_http_client();
     anilist::fetch_public_top_manga(
         &client,
         anilist::ANILIST_GRAPHQL_URL,
         category,
+        page.unwrap_or(1).max(1),
         settings.active_service,
     )
     .await

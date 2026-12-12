@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::models::{
-    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, PendingSyncOp, SeasonQuery, ServiceKind,
+    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogPage, PendingSyncOp, SeasonQuery,
+    ServiceKind,
 };
 use crate::sync::{build_http_client, ensure_success, SyncProvider, TokenStore};
 
@@ -443,7 +444,10 @@ impl SyncProvider for KitsuProvider {
             .collect())
     }
 
-    async fn fetch_season(&self, query: &SeasonQuery) -> Result<Vec<CatalogAnime>> {
+    async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
+        const KITSU_SEASON_PER_PAGE: u32 = 20;
+        let current_page = query.page.unwrap_or(1).max(1);
+        let offset = (current_page - 1) * KITSU_SEASON_PER_PAGE;
         let season = normalize_kitsu_season(&query.season)?;
         let mut url = Url::parse(&format!("{}/anime", self.api_base))?;
         url.query_pairs_mut()
@@ -451,7 +455,8 @@ impl SyncProvider for KitsuProvider {
             .append_pair("filter[seasonYear]", &query.year.to_string())
             .append_pair("include", "genres,mappings")
             .append_pair("sort", "-userCount")
-            .append_pair("page[limit]", "20");
+            .append_pair("page[limit]", &KITSU_SEASON_PER_PAGE.to_string())
+            .append_pair("page[offset]", &offset.to_string());
 
         let resp = self
             .client
@@ -465,12 +470,20 @@ impl SyncProvider for KitsuProvider {
             .json()
             .await
             .context("failed to parse Kitsu season JSON")?;
+        let has_next_page = doc.links.as_ref().and_then(|l| l.next.as_ref()).is_some();
         let index = IncludedIndex::from_resources(&doc.included);
-        Ok(doc
+        let items = doc
             .data
             .into_iter()
             .map(|r| map_anime_to_catalog(&r, &index))
-            .collect())
+            .collect();
+        Ok(CatalogPage {
+            items,
+            current_page,
+            per_page: KITSU_SEASON_PER_PAGE,
+            has_next_page,
+            last_page: if has_next_page { None } else { Some(current_page) },
+        })
     }
 }
 
@@ -977,10 +990,11 @@ mod tests {
             .fetch_season(&SeasonQuery {
                 year: 2023,
                 season: "fall".into(),
+                page: None,
             })
             .await
             .unwrap();
-        assert_eq!(season.len(), 1);
+        assert_eq!(season.items.len(), 1);
 
         let captured = requests.lock().unwrap();
         assert!(captured.iter().any(|r| r.method == "PATCH" && r.body.contains("\"ratingTwenty\":19")));
