@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+*.db
+*.db-wal
+*.db-shm
+.impeccable/
+.superpowers/
+DESIGN.md
+PRODUCT.md
+docs/superpowers/
+
