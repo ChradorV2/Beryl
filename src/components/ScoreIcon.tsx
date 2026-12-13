@@ -66,25 +66,25 @@ export function getScoreColorClass(
 }
 
 const HALF_TIER_SPARKLE_COLORS: Record<number, string> = {
-  1: "#FCA5A5",
-  2: "#FDBA74",
-  3: "#FCD34D",
-  4: "#FEF08A",
-  5: "#D9F99D",
-  6: "#BBF7D0",
-  7: "#A7F3D0",
-  8: "#E0E7FF",
-  9: "#CFFAFE",
+  1: "#FEE2E2",
+  2: "#FFEDD5",
+  3: "#FEF3C7",
+  4: "#FEF9C3",
+  5: "#ECFCCB",
+  6: "#DCFCE7",
+  7: "#D1FAE5",
+  8: "#EEF2FF",
+  9: "#ECFEFF",
 };
 
 function HalfTierSparkles({ tier }: { tier: number }) {
-  const stroke = HALF_TIER_SPARKLE_COLORS[tier] ?? "#E0F2FE";
+  const stroke = HALF_TIER_SPARKLE_COLORS[tier] ?? "#F0F9FF";
   return (
     <path
       data-testid="score-icon-sparkles"
-      d="M20.4 1.8v3.2M18.8 3.4h3.2M3.4 2.1v2.6M2.1 3.4h2.6"
+      d="M20.6 1.6v3.2M19 3.2h3.2M2.9 19.6v2.8M1.5 21h2.8"
       stroke={stroke}
-      strokeWidth="1.45"
+      strokeWidth="1.65"
       strokeLinecap="round"
     />
   );

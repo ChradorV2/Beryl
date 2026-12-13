@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearTabState } from "../../lib/tabStateCache";
 import type { AnimeDetailPayload, AnimeEntry } from "../../lib/types";
 import { useAppStore } from "../../store/appStore";
 import { AnimeListPage } from "../AnimeListPage";
@@ -68,7 +69,36 @@ function resetStore(entries: AnimeEntry[] = []) {
 describe("AnimeListPage", () => {
   beforeEach(() => {
     invokeMock.mockReset();
+    clearTabState("animeList");
     resetStore();
+  });
+
+  it("defaults sort to Last Updated (most recently updated first)", () => {
+    const olderAlphaFirst = makeAnime({
+      id: 1,
+      title: "A Certain Magical Index",
+      status: "watching",
+      updatedAt: 100,
+    });
+    const newerAlphaLast = makeAnime({
+      id: 2,
+      serviceId: "999",
+      title: "Zetsuen no Tempest",
+      status: "watching",
+      updatedAt: 500,
+    });
+    resetStore([olderAlphaFirst, newerAlphaLast]);
+
+    render(<AnimeListPage />);
+
+    const sortSelect = screen.getByLabelText("Sort anime list") as HTMLSelectElement;
+    expect(sortSelect.value).toBe("updated");
+
+    const cards = screen.getAllByRole("article");
+    expect(within(cards[0]).getByRole("button", { name: "Zetsuen no Tempest" })).toBeInTheDocument();
+    expect(
+      within(cards[1]).getByRole("button", { name: "A Certain Magical Index" }),
+    ).toBeInTheDocument();
   });
 
   it("filters anime across MAL status buckets and increments progress via +1", async () => {

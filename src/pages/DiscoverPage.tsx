@@ -27,16 +27,26 @@ import { useAppStore } from "../store/appStore";
 
 type SeasonName = "winter" | "spring" | "summer" | "fall";
 
-const SUB_TABS: Array<{
+interface DiscoverSubTabDef {
   id: DiscoverSubTab;
   label: string;
   icon: typeof Search;
-}> = [
-  { id: "search", label: "Search & Filters", icon: Search },
+}
+
+const ANIME_SUB_TABS: DiscoverSubTabDef[] = [
+  { id: "search", label: "Anime Search", icon: Search },
   { id: "top", label: "Top Anime", icon: Trophy },
+  { id: "seasons", label: "Seasons", icon: CalendarDays },
+];
+
+const MANGA_SUB_TABS: DiscoverSubTabDef[] = [
   { id: "mangaSearch", label: "Manga Search", icon: BookOpen },
   { id: "topManga", label: "Top Manga", icon: Trophy },
-  { id: "seasons", label: "Seasons", icon: CalendarDays },
+];
+
+const SUB_TAB_GROUPS: Array<{ label: string; tabs: DiscoverSubTabDef[] }> = [
+  { label: "Anime sections", tabs: ANIME_SUB_TABS },
+  { label: "Manga sections", tabs: MANGA_SUB_TABS },
 ];
 
 const GENRES: string[] = [
@@ -125,8 +135,10 @@ function buildPaginationSlots(current: number, total: number): Array<number | "e
     return Array.from({ length: total }, (_, i) => i + 1);
   }
   const pages = new Set<number>([1, total]);
-  for (let p = current - 2; p <= current + 2; p += 1) {
-    if (p >= 1 && p <= total) pages.add(p);
+  const start = Math.max(1, Math.min(current - 2, total - 4));
+  const end = Math.min(total, start + 4);
+  for (let p = start; p <= end; p += 1) {
+    pages.add(p);
   }
   const sorted = Array.from(pages).sort((a, b) => a - b);
   const slots: Array<number | "ellipsis"> = [];
@@ -135,6 +147,30 @@ function buildPaginationSlots(current: number, total: number): Array<number | "e
       slots.push("ellipsis");
     }
     slots.push(sorted[i]);
+  }
+  return slots;
+}
+
+function buildOpenPaginationSlots(
+  current: number,
+  hasNextPage: boolean,
+): Array<number | "ellipsis"> {
+  const knownMax = hasNextPage ? current + 1 : current;
+  const pages = new Set<number>([1, knownMax]);
+  const start = Math.max(1, current - 2);
+  for (let p = start; p <= knownMax; p += 1) {
+    pages.add(p);
+  }
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const slots: Array<number | "ellipsis"> = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      slots.push("ellipsis");
+    }
+    slots.push(sorted[i]);
+  }
+  if (hasNextPage) {
+    slots.push("ellipsis");
   }
   return slots;
 }
@@ -162,7 +198,10 @@ function PaginationBar({
 
   const totalPages =
     meta.lastPage !== null ? Math.max(page, meta.lastPage) : null;
-  const slots = totalPages !== null ? buildPaginationSlots(page, totalPages) : null;
+  const slots =
+    totalPages !== null
+      ? buildPaginationSlots(page, totalPages)
+      : buildOpenPaginationSlots(page, meta.hasNextPage);
 
   const handleGo = (next: number) => {
     const safe = Math.max(1, next);
@@ -174,7 +213,7 @@ function PaginationBar({
   return (
     <nav
       aria-label={label}
-      className="mineral-panel flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+      className="mineral-panel flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-xs"
     >
       <button
         type="button"
@@ -183,42 +222,36 @@ function PaginationBar({
         className="gem-btn gem-btn-sm h-8 gap-1 px-3 text-xs"
       >
         <ChevronLeft strokeWidth={1.5} className="h-3.5 w-3.5" />
-        <span>Prev</span>
+        <span>Previous</span>
       </button>
 
-      {slots ? (
-        <div className="flex flex-wrap items-center gap-1">
-          {slots.map((slot, idx) =>
-            slot === "ellipsis" ? (
-              <span
-                key={`ell-${idx}`}
-                className="px-1.5 font-mono text-xs text-[#758D9D]"
-              >
-                …
-              </span>
-            ) : (
-              <button
-                key={`p-${slot}`}
-                type="button"
-                aria-current={slot === page ? "page" : undefined}
-                disabled={isLoading}
-                onClick={() => handleGo(slot)}
-                className={`h-8 min-w-[32px] px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
-                  slot === page
-                    ? "gem-btn gem-btn-beryl gem-btn-sm"
-                    : "gem-btn gem-btn-sm text-[#9BB0BE]"
-                }`}
-              >
-                {slot}
-              </button>
-            ),
-          )}
-        </div>
-      ) : (
-        <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
-          Page {page}
-        </span>
-      )}
+      <div className="flex flex-wrap items-center gap-1">
+        {slots.map((slot, idx) =>
+          slot === "ellipsis" ? (
+            <span
+              key={`ell-${idx}`}
+              className="px-1.5 font-mono text-xs text-[#758D9D]"
+            >
+              …
+            </span>
+          ) : (
+            <button
+              key={`p-${slot}`}
+              type="button"
+              aria-current={slot === page ? "page" : undefined}
+              disabled={isLoading}
+              onClick={() => handleGo(slot)}
+              className={`h-8 min-w-[32px] px-2 font-mono text-xs tabular-nums transition-colors duration-150 ${
+                slot === page
+                  ? "gem-btn gem-btn-beryl gem-btn-sm"
+                  : "gem-btn gem-btn-sm text-[#9BB0BE]"
+              }`}
+            >
+              {slot}
+            </button>
+          ),
+        )}
+      </div>
 
       <button
         type="button"
@@ -720,32 +753,41 @@ export function DiscoverPage() {
         <div
           role="tablist"
           aria-label="Discover sections"
-          className="mineral-well flex flex-wrap items-center gap-1 p-1"
+          className="flex flex-wrap items-center gap-2"
         >
-          {SUB_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = subTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSubTab(tab.id)}
-                className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
-                  active
-                    ? "gem-btn gem-btn-beryl gem-btn-sm"
-                    : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
-                }`}
-              >
-                <Icon
-                  strokeWidth={1.5}
-                  className={`h-3.5 w-3.5 ${active ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
-                />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          {SUB_TAB_GROUPS.map((group) => (
+            <div
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+              className="mineral-well flex flex-wrap items-center gap-1 p-1"
+            >
+              {group.tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = subTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSubTab(tab.id)}
+                    className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
+                      active
+                        ? "gem-btn gem-btn-beryl gem-btn-sm"
+                        : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
+                    }`}
+                  >
+                    <Icon
+                      strokeWidth={1.5}
+                      className={`h-3.5 w-3.5 ${active ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
+                    />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 

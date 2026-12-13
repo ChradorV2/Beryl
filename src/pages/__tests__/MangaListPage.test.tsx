@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MangaCard } from "../../components/MangaCard";
 import { MangaDetailModal } from "../../components/MangaDetailModal";
 import type { CatalogManga, MangaEntry } from "../../lib/types";
 import { useAppStore } from "../../store/appStore";
@@ -240,6 +241,38 @@ describe("MangaListPage & MangaDetailModal", () => {
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("delete_manga_entry", { mangaId: 101 });
       expect(useAppStore.getState().mangaList).toHaveLength(0);
+    });
+  });
+
+  it("displays average MAL score on small card views (grid and list) and expanded MangaDetailModal", async () => {
+    invokeMock.mockResolvedValue([]);
+    const manga = makeManga({ score: 9, meanScore: 8.85 });
+    resetStore([manga]);
+
+    const { unmount: unmountGrid } = render(<MangaCard entry={manga} variant="grid" />);
+    const gridScore = screen.getByTestId("card-mean-score");
+    expect(gridScore).toHaveTextContent("8.85");
+    expect(gridScore.querySelector('[data-testid="score-icon-8"]')).toBeInTheDocument();
+    expect(gridScore.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
+    unmountGrid();
+
+    const { unmount: unmountList } = render(<MangaCard entry={manga} variant="list" />);
+    const listScore = screen.getByTestId("card-mean-score");
+    expect(listScore).toHaveTextContent("8.85");
+    expect(listScore.querySelector('[data-testid="score-icon-8"]')).toBeInTheDocument();
+    unmountList();
+
+    useAppStore.setState({ selectedMangaId: manga.id });
+    render(<MangaDetailModal />);
+    const detailScore = screen.getByTestId("detail-mean-score");
+    expect(detailScore).toHaveTextContent("8.85");
+    expect(detailScore.querySelector('[data-testid="score-icon-8"]')).toBeInTheDocument();
+    expect(detailScore.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("get_related_titles", {
+        mediaType: "manga",
+        malId: manga.malId,
+      });
     });
   });
 });

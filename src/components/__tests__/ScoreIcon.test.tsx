@@ -45,4 +45,43 @@ describe("ScoreIcon half-tier sparkles", () => {
     expect(getScoreColorClass(9.5, 1)).toBe("text-[#06B6D4]");
     expect(getScoreColorClass(10)).toBe("text-[#38BDF8]");
   });
+
+  it("places half-score sparkles diagonally (top-right and bottom-left) with brighter strokes", () => {
+    const hexLuminance = (hex: string): number => {
+      const clean = hex.replace("#", "");
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+
+    for (let t = 1; t <= 9; t += 1) {
+      const { unmount } = render(<ScoreIcon score={t + 0.5} />);
+      const svg = screen.getByTestId(`score-icon-${t}`);
+      const sparkles = svg.querySelector('[data-testid="score-icon-sparkles"]');
+      expect(sparkles).toBeInTheDocument();
+
+      const d = sparkles?.getAttribute("d") ?? "";
+      // Parse M x y coordinates from the sparkle cross segments
+      const moveCoords = Array.from(d.matchAll(/M([\d.]+)\s+([\d.]+)/g)).map((m) => ({
+        x: Number(m[1]),
+        y: Number(m[2]),
+      }));
+      expect(moveCoords.length).toBeGreaterThanOrEqual(4);
+
+      const hasTopRight = moveCoords.some((p) => p.x > 16 && p.y < 8);
+      const hasBottomLeft = moveCoords.some((p) => p.x < 8 && p.y > 16);
+      const hasTopLeft = moveCoords.some((p) => p.x < 8 && p.y < 8);
+
+      expect(hasTopRight).toBe(true);
+      expect(hasBottomLeft).toBe(true);
+      expect(hasTopLeft).toBe(false);
+
+      const stroke = sparkles?.getAttribute("stroke") ?? "";
+      expect(hexLuminance(stroke)).toBeGreaterThan(0.84);
+      expect(Number(sparkles?.getAttribute("stroke-width") ?? "0")).toBeGreaterThanOrEqual(1.6);
+
+      unmount();
+    }
+  });
 });

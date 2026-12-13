@@ -172,6 +172,16 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {entry.meanScore != null && entry.meanScore > 0 && (
+            <span
+              data-testid="card-mean-score"
+              title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+              className={`inline-flex shrink-0 items-center gap-1 px-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+            >
+              <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+              <span>{entry.meanScore.toFixed(2)}</span>
+            </span>
+          )}
           <button
             type="button"
             disabled={isUpdating || !canIncrementChapter}
@@ -283,17 +293,33 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             disabled={isUpdating || !canIncrementChapter}
             onClick={() => void handleIncrementChapter()}
             aria-label={`Increment chapter for ${entry.title}`}
-            className="gem-btn gem-btn-beryl gem-btn-sm h-8 flex-1 gap-1 px-2 font-mono text-xs"
+            className={`gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1 px-2 font-mono text-xs ${
+              entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "flex-1"
+            }`}
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 ch</span>
           </button>
+          {entry.meanScore != null && entry.meanScore > 0 && (
+            <div className="flex min-w-0 flex-1 justify-center">
+              <span
+                data-testid="card-mean-score"
+                title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+                className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+              >
+                <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+                <span>{entry.meanScore.toFixed(2)}</span>
+              </span>
+            </div>
+          )}
           <button
             type="button"
             disabled={isUpdating || !canIncrementVolume}
             onClick={() => void handleIncrementVolume()}
             aria-label={`Increment volume for ${entry.title}`}
-            className="gem-btn gem-btn-amber gem-btn-sm h-8 flex-1 gap-1 px-2 font-mono text-xs"
+            className={`gem-btn gem-btn-amber gem-btn-sm h-8 gap-1 px-2 font-mono text-xs ${
+              entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "flex-1"
+            }`}
           >
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 vol</span>

@@ -1109,6 +1109,7 @@ fn map_manga_list_item_to_entry(item: MalMangaListItem) -> MangaEntry {
         volumes_read: ls.num_volumes_read,
         volumes_total: node.num_volumes.filter(|&n| n > 0),
         score: ls.score as f32,
+        mean_score: node.mean.filter(|&s| s > 0.0),
         synopsis: non_empty(node.synopsis),
         genres: node.genres.into_iter().map(|g| g.name).collect(),
         authors: format_mal_authors(node.authors),
@@ -1263,6 +1264,7 @@ fn map_public_manga_item_to_entry(
         volumes_read: item.num_read_volumes.unwrap_or(0),
         volumes_total: item.manga_num_volumes.filter(|&n| n > 0),
         score: item.score.unwrap_or(0.0),
+        mean_score: item.manga_score_val.filter(|&s| s > 0.0),
         synopsis: None,
         genres: item.genres.into_iter().map(|g| g.name).collect(),
         authors: Vec::new(),
@@ -1896,6 +1898,8 @@ struct PublicMalMangaItem {
     manga_english: Option<serde_json::Value>,
     manga_num_chapters: Option<u32>,
     manga_num_volumes: Option<u32>,
+    #[serde(default)]
+    manga_score_val: Option<f32>,
     manga_publishing_status: Option<i64>,
     manga_image_path: Option<String>,
     manga_start_date_string: Option<String>,
@@ -2423,6 +2427,7 @@ mod tests {
                         "manga_english": "Frieren: Beyond Journey's End",
                         "manga_num_chapters": 0,
                         "manga_num_volumes": 0,
+                        "manga_score_val": 8.95,
                         "manga_publishing_status": 1,
                         "manga_image_path": "https://cdn.myanimelist.net/r/192x272/images/manga/3/232128.jpg?s=abc",
                         "manga_start_date_string": "04-28-20",
@@ -2471,8 +2476,10 @@ mod tests {
             Some("https://cdn.myanimelist.net/images/manga/3/232128.jpg")
         );
         assert_eq!(entries[0].start_date.as_deref(), Some("2020-04-28"));
+        assert_eq!(entries[0].mean_score, Some(8.95));
 
         assert_eq!(entries[1].title, "86");
+        assert_eq!(entries[1].mean_score, None);
         assert_eq!(entries[1].status, MangaStatus::Completed);
         assert_eq!(entries[1].chapters_total, Some(64));
         assert_eq!(entries[1].volumes_total, Some(9));
@@ -2509,6 +2516,7 @@ mod tests {
                                     "num_volumes": 42,
                                     "status": "currently_publishing",
                                     "media_type": "manga",
+                                    "mean": 9.47,
                                     "authors": [{"node": {"first_name": "Kentaro", "last_name": "Miura"}}],
                                     "genres": [{"name": "Action"}, {"name": "Dark Fantasy"}]
                                 },
@@ -2566,6 +2574,7 @@ mod tests {
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].title, "Berserk");
         assert_eq!(saved[0].authors, vec!["Kentaro Miura"]);
+        assert_eq!(saved[0].mean_score, Some(9.47));
     }
 
     #[tokio::test]

@@ -2194,6 +2194,7 @@ pub fn add_manga_to_list_in_db(
         volumes_read: 0,
         volumes_total: catalog_item.volumes_total,
         score: 0.0,
+        mean_score: catalog_item.score.filter(|&s| s > 0.0),
         synopsis: catalog_item.synopsis,
         genres: catalog_item.genres,
         authors: catalog_item.authors,

@@ -653,9 +653,9 @@ impl Database {
                 synonyms_json, status, chapters_read, chapters_total,
                 volumes_read, volumes_total, score, synopsis, genres_json,
                 authors_json, media_type, publishing_status, start_date, end_date,
-                cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date
+                cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
             ON CONFLICT(service, service_id) DO UPDATE SET
                 mal_id = COALESCE(excluded.mal_id, manga_entries.mal_id),
                 title = excluded.title,
@@ -680,7 +680,8 @@ impl Database {
                 updated_at = excluded.updated_at,
                 is_rereading = excluded.is_rereading,
                 num_times_reread = excluded.num_times_reread,
-                user_finish_date = COALESCE(excluded.user_finish_date, manga_entries.user_finish_date)
+                user_finish_date = COALESCE(excluded.user_finish_date, manga_entries.user_finish_date),
+                mean_score = COALESCE(excluded.mean_score, manga_entries.mean_score)
             RETURNING id
             "#,
             params![
@@ -710,6 +711,7 @@ impl Database {
                 i64::from(entry.is_rereading),
                 i64::from(entry.num_times_reread),
                 entry.user_finish_date,
+                entry.mean_score.map(f64::from),
             ],
             |row| row.get(0),
         )?;
@@ -731,7 +733,7 @@ impl Database {
                            synonyms_json, status, chapters_read, chapters_total,
                            volumes_read, volumes_total, score, synopsis, genres_json,
                            authors_json, media_type, publishing_status, start_date, end_date,
-                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date
+                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score
                     FROM manga_entries
                     WHERE service = ?1 AND status = ?2
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -748,7 +750,7 @@ impl Database {
                            synonyms_json, status, chapters_read, chapters_total,
                            volumes_read, volumes_total, score, synopsis, genres_json,
                            authors_json, media_type, publishing_status, start_date, end_date,
-                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date
+                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score
                     FROM manga_entries
                     WHERE service = ?1
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -770,7 +772,7 @@ impl Database {
                        synonyms_json, status, chapters_read, chapters_total,
                        volumes_read, volumes_total, score, synopsis, genres_json,
                        authors_json, media_type, publishing_status, start_date, end_date,
-                       cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date
+                       cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score
                 FROM manga_entries
                 WHERE id = ?1
                 "#,
@@ -903,6 +905,7 @@ fn row_to_manga_entry(row: &Row<'_>) -> rusqlite::Result<MangaEntry> {
     let vol_read: i64 = row.get(11)?;
     let vol_total: Option<i64> = row.get(12)?;
     let score: f64 = row.get(13)?;
+    let mean_score: Option<f64> = row.get(27)?;
     let genres_raw: String = row.get(15)?;
     let authors_raw: String = row.get(16)?;
     let pub_status_opt: Option<String> = row.get(18)?;
@@ -953,6 +956,7 @@ fn row_to_manga_entry(row: &Row<'_>) -> rusqlite::Result<MangaEntry> {
         volumes_read,
         volumes_total,
         score: score as f32,
+        mean_score: mean_score.map(|v| v as f32),
         synopsis: row.get(14)?,
         genres: parse_json_vec(&genres_raw, 15)?,
         authors: parse_json_vec(&authors_raw, 16)?,

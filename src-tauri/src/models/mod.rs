@@ -535,6 +535,8 @@ pub struct MangaEntry {
     pub volumes_read: u32,
     pub volumes_total: Option<u32>,
     pub score: f32,
+    #[serde(default)]
+    pub mean_score: Option<f32>,
     pub synopsis: Option<String>,
     pub genres: Vec<String>,
     pub authors: Vec<String>,

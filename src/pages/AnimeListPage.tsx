@@ -53,7 +53,7 @@ export function AnimeListPage() {
     cached?.ptwAiringFilter ?? "all",
   );
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
-  const [sortBy, setSortBy] = useState<AnimeSortKey>(cached?.sortBy ?? "title");
+  const [sortBy, setSortBy] = useState<AnimeSortKey>(cached?.sortBy ?? "updated");
   const [viewMode, setViewMode] = useState<ViewMode>(cached?.viewMode ?? "grid");
 
   const tabSnapshot = useMemo(
@@ -207,10 +207,10 @@ export function AnimeListPage() {
               onChange={(e) => setSortBy(e.target.value as AnimeSortKey)}
               className="mineral-input h-9 px-3 text-xs font-medium"
             >
+              <option value="updated">Last Updated</option>
               <option value="title">Title</option>
               <option value="score">Score</option>
               <option value="progress">Progress</option>
-              <option value="updated">Last Updated</option>
               <option value="finishDate">Finish Date</option>
               <option value="season">Season</option>
             </select>

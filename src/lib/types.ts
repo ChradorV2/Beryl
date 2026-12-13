@@ -78,6 +78,7 @@ export interface MangaEntry {
   volumesRead: number;
   volumesTotal: number | null;
   score: number;
+  meanScore?: number | null;
   synopsis: string | null;
   genres: string[];
   authors: string[];

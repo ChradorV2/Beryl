@@ -343,7 +343,11 @@ describe("DiscoverPage", () => {
     render(<DiscoverPage />);
 
     await screen.findByRole("heading", { name: "Dungeon Meshi" });
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Seasonal anime pagination" });
+    expect(nav.className).toContain("justify-center");
+    expect(screen.getByRole("button", { name: "1" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "2" })).toBeInTheDocument();
+    expect(screen.getByText("…")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("heading", { name: "Solo Leveling" });
@@ -364,5 +368,49 @@ describe("DiscoverPage", () => {
         }),
       );
     });
+  });
+
+  it("splits top-right mode buttons into adjacent Anime and Manga groups", async () => {
+    invokeMock.mockResolvedValue(makePage([makeCatalog()]));
+
+    render(<DiscoverPage />);
+    await screen.findByRole("heading", { name: "Sousou no Frieren" });
+
+    const tablist = screen.getByRole("tablist", { name: "Discover sections" });
+    const animeGroup = screen.getByRole("group", { name: "Anime sections" });
+    const mangaGroup = screen.getByRole("group", { name: "Manga sections" });
+
+    expect(tablist).toContainElement(animeGroup);
+    expect(tablist).toContainElement(mangaGroup);
+
+    const animeTabs = Array.from(animeGroup.querySelectorAll('[role="tab"]')).map((el) =>
+      el.textContent?.trim(),
+    );
+    const mangaTabs = Array.from(mangaGroup.querySelectorAll('[role="tab"]')).map((el) =>
+      el.textContent?.trim(),
+    );
+
+    expect(animeTabs).toEqual(["Anime Search", "Top Anime", "Seasons"]);
+    expect(mangaTabs).toEqual(["Manga Search", "Top Manga"]);
+  });
+
+  it("shows 1 2 3 4 5 … 10 numbered pagination with centered Previous and Next buttons", async () => {
+    const show = makeCatalog();
+    invokeMock.mockResolvedValue(
+      makePage([show], { currentPage: 1, perPage: 30, hasNextPage: true, lastPage: 10 }),
+    );
+
+    render(<DiscoverPage />);
+    await screen.findByRole("heading", { name: "Sousou no Frieren" });
+
+    const nav = screen.getByRole("navigation", { name: "Anime search pagination" });
+    expect(nav.className).toContain("justify-center");
+    expect(nav.className).not.toContain("justify-between");
+
+    const buttons = Array.from(nav.querySelectorAll("button")).map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(buttons).toEqual(["Previous", "1", "2", "3", "4", "5", "10", "Next"]);
+    expect(nav.textContent).toContain("…");
   });
 });
