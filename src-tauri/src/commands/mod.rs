@@ -26,7 +26,9 @@ use crate::sync::anilist::{self, AniListProvider, AniListTokens};
 use crate::sync::kitsu::{self, KitsuProvider, KitsuTokens};
 use crate::sync::local::LocalOnlyProvider;
 use crate::sync::mal::{self, MalProvider, MalTokens};
-use crate::sync::{build_http_client, SyncEngine, SyncProvider, SyncSummary, TokenStore};
+use crate::sync::{
+    build_http_client, non_empty as clean_opt, SyncEngine, SyncProvider, SyncSummary, TokenStore,
+};
 use crate::torrents::nyaa::{NyaaClient, DEFAULT_NYAA_BASE_URL};
 use crate::torrents::qbittorrent::QBittorrentHandler;
 use crate::torrents::system::SystemTorrentHandler;
@@ -42,9 +44,9 @@ const REC_CACHE_TTL_SECS: i64 = 1800;
 
 #[derive(Default)]
 pub struct RecommendationCache {
-    profiles_by_mal: HashMap<i64, (i64, RichMediaProfile)>,
+    profiles_by_mal: HashMap<(ServiceKind, i64), (i64, RichMediaProfile)>,
     candidates_by_key: HashMap<String, (i64, Vec<RichMediaProfile>)>,
-    manga_profiles_by_mal: HashMap<i64, (i64, RichMangaProfile)>,
+    manga_profiles_by_mal: HashMap<(ServiceKind, i64), (i64, RichMangaProfile)>,
     manga_candidates_by_key: HashMap<String, (i64, Vec<RichMangaProfile>)>,
     relations_by_key: HashMap<String, (i64, Vec<RelatedMediaItem>)>,
 }
@@ -68,10 +70,6 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(db: Database, media_cache: MediaCache, relations: RelationTable) -> Self {
-        Self::with_token_store(db, media_cache, relations, TokenStore::new())
-    }
-
     pub fn with_token_store(
         db: Database,
         media_cache: MediaCache,
@@ -1047,7 +1045,7 @@ async fn load_rich_profiles_cached(
 
     if let Ok(guard) = cache.lock() {
         for &id in mal_ids {
-            if let Some((ts, prof)) = guard.profiles_by_mal.get(&id) {
+            if let Some((ts, prof)) = guard.profiles_by_mal.get(&(service, id)) {
                 if now - *ts <= REC_CACHE_TTL_SECS {
                     found.insert(id, prof.clone());
                     continue;
@@ -1071,7 +1069,7 @@ async fn load_rich_profiles_cached(
         if let Ok(mut guard) = cache.lock() {
             for prof in &fetched {
                 if let Some(id) = prof.catalog.mal_id {
-                    guard.profiles_by_mal.insert(id, (now, prof.clone()));
+                    guard.profiles_by_mal.insert((service, id), (now, prof.clone()));
                 }
             }
         }
@@ -1154,10 +1152,15 @@ pub async fn fetch_torrent_detail(
 #[tauri::command]
 pub async fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+    let parsed = url::Url::parse(trimmed).map_err(|_| "Invalid URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
         return Err("Only http/https URLs can be opened externally".to_string());
     }
-    open::that(trimmed).map_err(err_str)
+    let validated: String = parsed.into();
+    tokio::task::spawn_blocking(move || open::that(validated))
+        .await
+        .map_err(err_str)?
+        .map_err(err_str)
 }
 
 pub const BERYL_AUMID: &str = "com.beryl.desktop";
@@ -1325,7 +1328,7 @@ pub async fn resolve_anime_synopsis(
     state: State<'_, AppState>,
     anime_id: i64,
 ) -> Result<Option<String>, String> {
-    let Some(mut entry) = state.db.get_anime(anime_id).map_err(err_str)? else {
+    let Some(entry) = state.db.get_anime(anime_id).map_err(err_str)? else {
         return Ok(None);
     };
     if entry.synopsis.as_deref().is_some_and(|s| !s.trim().is_empty()) {
@@ -1345,8 +1348,7 @@ pub async fn resolve_anime_synopsis(
         None => mal::fetch_jikan_synopsis("anime", mal_id).await.ok().flatten(),
     };
     if let Some(ref text) = synopsis {
-        entry.synopsis = Some(text.clone());
-        let _ = state.db.upsert_anime(&entry);
+        let _ = state.db.update_anime_synopsis(anime_id, text);
     }
     Ok(synopsis)
 }
@@ -1356,7 +1358,7 @@ pub async fn resolve_manga_synopsis(
     state: State<'_, AppState>,
     manga_id: i64,
 ) -> Result<Option<String>, String> {
-    let Some(mut entry) = state.db.get_manga(manga_id).map_err(err_str)? else {
+    let Some(entry) = state.db.get_manga(manga_id).map_err(err_str)? else {
         return Ok(None);
     };
     if entry.synopsis.as_deref().is_some_and(|s| !s.trim().is_empty()) {
@@ -1376,8 +1378,7 @@ pub async fn resolve_manga_synopsis(
         None => mal::fetch_jikan_synopsis("manga", mal_id).await.ok().flatten(),
     };
     if let Some(ref text) = synopsis {
-        entry.synopsis = Some(text.clone());
-        let _ = state.db.upsert_manga(&entry);
+        let _ = state.db.update_manga_synopsis(manga_id, text);
     }
     Ok(synopsis)
 }
@@ -1588,7 +1589,7 @@ async fn load_rich_manga_profiles_cached(
 
     if let Ok(guard) = cache.lock() {
         for &id in mal_ids {
-            if let Some((ts, prof)) = guard.manga_profiles_by_mal.get(&id) {
+            if let Some((ts, prof)) = guard.manga_profiles_by_mal.get(&(service, id)) {
                 if now - *ts <= REC_CACHE_TTL_SECS {
                     found.insert(id, prof.clone());
                     continue;
@@ -1612,7 +1613,9 @@ async fn load_rich_manga_profiles_cached(
         if let Ok(mut guard) = cache.lock() {
             for prof in &fetched {
                 if let Some(id) = prof.catalog.mal_id {
-                    guard.manga_profiles_by_mal.insert(id, (now, prof.clone()));
+                    guard
+                        .manga_profiles_by_mal
+                        .insert((service, id), (now, prof.clone()));
                 }
             }
         }
@@ -1775,16 +1778,14 @@ pub async fn save_settings(
         tracker.invalidate_cache();
     }
 
-    if !normalized.recognition_enabled {
+    if !normalized.recognition_enabled || prev.active_service != normalized.active_service {
         let cleared = {
             let mut tracker = state
                 .tracker
                 .lock()
                 .map_err(|_| "playback tracker lock poisoned".to_string())?;
             let had_active = tracker.current_state().is_some();
-            if had_active {
-                tracker.dismiss_current();
-            }
+            tracker.clear_all();
             had_active
         };
         if cleared {
@@ -1986,6 +1987,26 @@ pub async fn delete_manga_entry(
     let existing = state.db.get_manga(manga_id).map_err(err_str)?;
     state.db.delete_manga(manga_id).map_err(err_str)?;
     if let Some(entry) = existing {
+        let now = Utc::now().timestamp();
+        let _ = state.db.append_history(&HistoryEvent {
+            id: 0,
+            service: entry.service,
+            anime_id: None,
+            anime_title: entry.title.clone(),
+            kind: "deleted".to_string(),
+            source: "manual".to_string(),
+            details: "Removed manga from list".to_string(),
+            timestamp: now,
+        });
+        if entry.service == ServiceKind::MyAnimeList
+            && has_service_credentials(&state.token_store, entry.service)
+        {
+            if let Ok(settings) = state.db.load_settings() {
+                let provider =
+                    MalProvider::new(settings.mal_client_id.clone(), state.token_store.clone());
+                let _ = provider.delete_manga_entry(&entry.service_id).await;
+            }
+        }
         emit_manga_list_updated(&app, entry.service, "deleted");
     }
     Ok(())
@@ -2023,6 +2044,7 @@ pub async fn sync_manga_now(
     if settings.active_service != ServiceKind::MyAnimeList {
         return Err("Manga sync is currently supported for MyAnimeList only".to_string());
     }
+    let _sync_guard = state.sync_lock.lock().await;
     let provider = MalProvider::new(settings.mal_client_id.clone(), state.token_store.clone());
     let summary = provider
         .sync_manga_with_db(&state.db)
@@ -2422,39 +2444,63 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
 
     let state = state.clone();
     tauri::async_runtime::spawn(async move {
-        let _in_flight_guard = AtomicBoolResetGuard(state.push_in_flight.clone());
-
-        while state.push_dirty.swap(false, Ordering::AcqRel) {
-            let _sync_guard = state.sync_lock.lock().await;
-            let Ok(settings) = state.db.load_settings() else {
-                break;
-            };
-            let active = settings.active_service;
-            if active == ServiceKind::LocalOnly
-                || !has_service_credentials(&state.token_store, active)
+        loop {
+            let mut deferred_error = false;
             {
-                break;
-            }
+                let _in_flight_guard = AtomicBoolResetGuard(state.push_in_flight.clone());
 
-            let provider = build_provider_for_service(active, &settings, state.token_store.clone());
-            if let Err(err) = SyncEngine::new()
-                .push_pending_ops(&state.db, provider.as_ref())
-                .await
-            {
-                eprintln!("background anime push-sync deferred (kept in retry queue): {err}");
-                state.push_dirty.store(false, Ordering::Release);
-                break;
-            }
+                while state.push_dirty.swap(false, Ordering::AcqRel) {
+                    let _sync_guard = state.sync_lock.lock().await;
+                    let Ok(settings) = state.db.load_settings() else {
+                        deferred_error = true;
+                        break;
+                    };
+                    let active = settings.active_service;
+                    if active == ServiceKind::LocalOnly
+                        || !has_service_credentials(&state.token_store, active)
+                    {
+                        break;
+                    }
 
-            if active == ServiceKind::MyAnimeList {
-                let mal_provider =
-                    MalProvider::new(settings.mal_client_id.clone(), state.token_store.clone());
-                if let Err(err) = mal_provider.push_pending_manga_ops(&state.db).await {
-                    eprintln!("background manga push-sync deferred (kept in retry queue): {err}");
-                    state.push_dirty.store(false, Ordering::Release);
-                    break;
+                    let provider =
+                        build_provider_for_service(active, &settings, state.token_store.clone());
+                    if let Err(err) = SyncEngine::new()
+                        .push_pending_ops(&state.db, provider.as_ref())
+                        .await
+                    {
+                        eprintln!("background anime push-sync deferred (kept in retry queue): {err}");
+                        state.push_dirty.store(false, Ordering::Release);
+                        deferred_error = true;
+                        break;
+                    }
+
+                    if active == ServiceKind::MyAnimeList {
+                        let mal_provider = MalProvider::new(
+                            settings.mal_client_id.clone(),
+                            state.token_store.clone(),
+                        );
+                        if let Err(err) = mal_provider.push_pending_manga_ops(&state.db).await {
+                            eprintln!(
+                                "background manga push-sync deferred (kept in retry queue): {err}"
+                            );
+                            state.push_dirty.store(false, Ordering::Release);
+                            deferred_error = true;
+                            break;
+                        }
+                    }
                 }
             }
+
+            if !deferred_error
+                && state.push_dirty.load(Ordering::Acquire)
+                && state
+                    .push_in_flight
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok()
+            {
+                continue;
+            }
+            break;
         }
     });
 }
@@ -2575,7 +2621,7 @@ pub async fn run_library_scan_with_events(app: &AppHandle, state: &AppState) -> 
     let scan_flag = Arc::clone(&state.scan_in_flight);
 
     let join_res = tokio::task::spawn_blocking(move || {
-        let _reset = ScanFlagGuard(scan_flag);
+        let _reset = AtomicBoolResetGuard(scan_flag);
         let settings = db.load_settings()?;
         let report = library::scan_folders(
             &db,
@@ -2598,14 +2644,6 @@ pub async fn run_library_scan_with_events(app: &AppHandle, state: &AppState) -> 
         emit_anime_list_updated(app, service, "library_scan");
     }
     Ok(report)
-}
-
-struct ScanFlagGuard(Arc<AtomicBool>);
-
-impl Drop for ScanFlagGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
 }
 
 /// Starts or replaces the live filesystem `LibraryWatcher` according to persisted settings.
@@ -2653,7 +2691,7 @@ fn run_watcher_triggered_scan(app: &AppHandle, state: &AppState) {
     {
         return;
     }
-    let _reset = ScanFlagGuard(Arc::clone(&state.scan_in_flight));
+    let _reset = AtomicBoolResetGuard(Arc::clone(&state.scan_in_flight));
 
     let Ok(settings) = state.db.load_settings() else {
         return;
@@ -2829,13 +2867,6 @@ pub fn normalize_settings(mut settings: AppSettings) -> AppSettings {
     }
 
     settings
-}
-
-fn clean_opt(val: Option<String>) -> Option<String> {
-    val.and_then(|s| {
-        let trimmed = s.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_string())
-    })
 }
 
 pub fn update_anime_entry_in_db(
@@ -3427,13 +3458,6 @@ pub async fn check_for_updates(
             .filter(|v| !v.is_empty());
         from_settings.unwrap_or_else(|| DEFAULT_GITHUB_REPO.to_string())
     };
-
-    if configured_repo.is_empty() {
-        return Err(
-            "GitHub repository is not configured yet. Enter owner/repo (e.g. username/beryl) and try again."
-                .to_string(),
-        );
-    }
 
     let normalized_repo = normalize_github_repo(&configured_repo).map_err(err_str)?;
     let api_url = format!("https://api.github.com/repos/{normalized_repo}/releases/latest");
@@ -4338,7 +4362,9 @@ mod tests {
             user_finish_date: None,
         };
 
-        let first = import_public_mal_entries_into_db(&db, "Chrador", &[entry.clone()]).unwrap();
+        let first =
+            import_public_mal_entries_into_db(&db, "Chrador", std::slice::from_ref(&entry))
+                .unwrap();
         assert_eq!(first.username, "Chrador");
         assert_eq!(first.imported_count, 1);
 

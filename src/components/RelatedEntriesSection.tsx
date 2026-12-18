@@ -362,6 +362,10 @@ export function RelatedEntriesSection({
     y: number;
   } | null>(null);
 
+  useEffect(() => {
+    setShowAll(false);
+  }, [items]);
+
   const visibleItems = showAll ? items : items.slice(0, INITIAL_VISIBLE);
   const hiddenCount = Math.max(0, items.length - INITIAL_VISIBLE);
 

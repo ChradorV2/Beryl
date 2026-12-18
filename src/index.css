@@ -107,9 +107,6 @@
 
 :root {
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
-  --beryl-border: rgba(118, 198, 216, 0.14);
-  --beryl-border-strong: rgba(132, 214, 232, 0.28);
-  --beryl-specular: rgba(176, 236, 248, 0.16);
 }
 
 @keyframes mineral-reveal {
@@ -333,6 +330,16 @@
     );
   }
 
+  .mineral-panel-garnet {
+    --panel-rim: linear-gradient(
+      145deg,
+      rgba(229, 72, 77, 0.48) 0%,
+      rgba(229, 72, 77, 0.28) 55%,
+      rgba(96, 28, 32, 0.78) 100%
+    );
+    --panel-face: linear-gradient(180deg, #36161a 0%, #271014 100%);
+  }
+
   /* Chamfered recessed mineral well — octagonal bevel via pseudo-elements (unclipped for popovers) */
   .mineral-well {
     --well-rim: linear-gradient(
@@ -341,11 +348,31 @@
       rgba(74, 134, 152, 0.12) 55%,
       rgba(154, 224, 238, 0.2) 100%
     );
+    --well-face: #0b1217;
 
     position: relative;
     isolation: isolate;
     background: transparent;
     border: 0;
+  }
+
+  .mineral-well-garnet {
+    --well-rim: linear-gradient(
+      145deg,
+      rgba(229, 72, 77, 0.45) 0%,
+      rgba(229, 72, 77, 0.24) 55%,
+      rgba(110, 32, 36, 0.72) 100%
+    );
+    --well-face: #36161a;
+  }
+
+  .mineral-well-emerald {
+    --well-rim: linear-gradient(
+      145deg,
+      rgba(76, 195, 138, 0.42) 0%,
+      rgba(76, 195, 138, 0.22) 55%,
+      rgba(24, 80, 56, 0.72) 100%
+    );
   }
 
   .mineral-well::before {
@@ -373,7 +400,7 @@
     inset: 1px;
     z-index: -1;
     pointer-events: none;
-    background-color: #0b1217;
+    background-color: var(--well-face);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
     clip-path: polygon(
       4.5px 0,

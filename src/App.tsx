@@ -80,7 +80,7 @@ export function App() {
     let hideTimer: number | null = null;
 
     void tauriApi
-      .checkForUpdates(settings?.githubRepo ?? null)
+      .checkForUpdates(useAppStore.getState().settings?.githubRepo ?? null)
       .then((result) => {
         if (cancelled || !result) return;
         const hasUpdate = Boolean(result.updateAvailable);
@@ -101,7 +101,7 @@ export function App() {
         window.clearTimeout(hideTimer);
       }
     };
-  }, [initialLoadDone, settings?.githubRepo]);
+  }, [initialLoadDone]);
 
   // Poll qBittorrent queue globally while configured so the sidebar queue widget stays live.
   useEffect(() => {
@@ -136,7 +136,7 @@ export function App() {
     };
   }, [settings?.torrentHandoffMode, settings?.qbittorrentUrl]);
 
-  // Clear torrent search cache only after 10 minutes of the app being unfocused/inactive.
+  // Clear torrent search cache only after 5 minutes of the app being unfocused/inactive.
   useEffect(() => {
     let idleTimer: number | null = null;
 

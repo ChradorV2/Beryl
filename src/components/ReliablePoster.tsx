@@ -10,10 +10,12 @@ export interface ReliablePosterProps {
 const assetSrcCache = new Map<string, string>();
 const inFlightCache = new Map<string, Promise<string | null>>();
 
-export function clearPosterCacheForTesting(): void {
+export function clearPosterCache(): void {
   assetSrcCache.clear();
   inFlightCache.clear();
 }
+
+export const clearPosterCacheForTesting = clearPosterCache;
 
 const FALLBACK_GRADIENTS = [
   "from-[#1B2C38] to-[#0E171E]",

@@ -10,7 +10,10 @@ use crate::models::{
     AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogPage, PendingSyncOp, SeasonQuery,
     ServiceKind,
 };
-use crate::sync::{build_http_client, ensure_success, SyncProvider, TokenStore};
+use crate::sync::{
+    build_http_client, derive_season_from_iso_date, ensure_success, non_empty,
+    normalize_season_lower, SyncProvider, TokenStore,
+};
 
 pub const KITSU_TOKEN_URL: &str = "https://kitsu.io/api/oauth/token";
 pub const KITSU_API_BASE: &str = "https://kitsu.io/api/edge";
@@ -447,8 +450,8 @@ impl SyncProvider for KitsuProvider {
     async fn fetch_season(&self, query: &SeasonQuery) -> Result<CatalogPage<CatalogAnime>> {
         const KITSU_SEASON_PER_PAGE: u32 = 20;
         let current_page = query.page.unwrap_or(1).max(1);
-        let offset = (current_page - 1) * KITSU_SEASON_PER_PAGE;
-        let season = normalize_kitsu_season(&query.season)?;
+        let offset = (current_page - 1).saturating_mul(KITSU_SEASON_PER_PAGE);
+        let season = normalize_season_lower(&query.season, "Kitsu")?;
         let mut url = Url::parse(&format!("{}/anime", self.api_base))?;
         url.query_pairs_mut()
             .append_pair("filter[season]", season)
@@ -484,16 +487,6 @@ impl SyncProvider for KitsuProvider {
             has_next_page,
             last_page: if has_next_page { None } else { Some(current_page) },
         })
-    }
-}
-
-fn normalize_kitsu_season(raw: &str) -> Result<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "winter" => Ok("winter"),
-        "spring" => Ok("spring"),
-        "summer" => Ok("summer"),
-        "fall" | "autumn" => Ok("fall"),
-        other => bail!("unsupported Kitsu season '{other}'"),
     }
 }
 
@@ -617,7 +610,7 @@ fn map_anime_to_catalog(anime: &JsonApiResource, index: &IncludedIndex<'_>) -> C
             }
         });
 
-    let (season_year, season) = parse_start_date_season(attrs.start_date.as_deref());
+    let (season_year, season) = derive_season_from_iso_date(attrs.start_date.as_deref());
     let cover_url = attrs
         .poster_image
         .and_then(|p| p.large.or(p.original).or(p.medium));
@@ -664,32 +657,6 @@ fn map_kitsu_airing_status(raw: &str) -> Option<AiringStatus> {
         "upcoming" | "tba" | "unreleased" => Some(AiringStatus::NotYetAired),
         _ => None,
     }
-}
-
-fn parse_start_date_season(start_date: Option<&str>) -> (Option<i32>, Option<String>) {
-    let Some(raw) = start_date else {
-        return (None, None);
-    };
-    let mut parts = raw.split('-');
-    let year = parts.next().and_then(|y| y.parse::<i32>().ok());
-    let season = parts
-        .next()
-        .and_then(|m| m.parse::<u32>().ok())
-        .and_then(|month| match month {
-            1..=3 => Some("winter".to_string()),
-            4..=6 => Some("spring".to_string()),
-            7..=9 => Some("summer".to_string()),
-            10..=12 => Some("fall".to_string()),
-            _ => None,
-        });
-    (year, season)
-}
-
-fn non_empty(val: Option<String>) -> Option<String> {
-    val.and_then(|s| {
-        let trimmed = s.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_string())
-    })
 }
 
 #[derive(Debug, Deserialize)]

@@ -484,7 +484,6 @@ pub fn parse_nyaa_detail_html(html: &str, view_url: &str, base_url: &str) -> Tor
     let panel_sel = Selector::parse("div.panel").ok();
     let title_sel = Selector::parse("h3.panel-title").ok();
     let row_sel = Selector::parse("div.panel-body div.row").ok();
-    let col_sel = Selector::parse("div").ok();
     let desc_sel = Selector::parse("#torrent-description").ok();
     let file_sel = Selector::parse("div.torrent-file-list li").ok();
     let footer_a_sel = Selector::parse("div.panel-footer a").ok();
@@ -514,14 +513,13 @@ pub fn parse_nyaa_detail_html(html: &str, view_url: &str, base_url: &str) -> Tor
     let mut downloads = 0u32;
     let mut info_hash = None;
 
-    if let (Some(ref r_sel), Some(ref c_sel)) = (row_sel, col_sel) {
+    if let Some(ref r_sel) = row_sel {
         for row in doc.select(r_sel) {
             let cols: Vec<ElementRef<'_>> = row
                 .children()
                 .filter_map(ElementRef::wrap)
                 .filter(|el| el.value().name() == "div")
                 .collect();
-            let _ = c_sel;
             let mut i = 0;
             while i + 1 < cols.len() {
                 let label = collect_text(cols[i]).to_ascii_lowercase();

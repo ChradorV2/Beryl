@@ -86,11 +86,27 @@ export function AnimeDetailModal() {
   const [showLocalEpisodes, setShowLocalEpisodes] = useState(false);
 
   useEffect(() => {
+    const clearPendingTimers = () => {
+      if (notesDebounceRef.current !== null) {
+        window.clearTimeout(notesDebounceRef.current);
+        notesDebounceRef.current = null;
+      }
+      if (folderDebounceRef.current !== null) {
+        window.clearTimeout(folderDebounceRef.current);
+        folderDebounceRef.current = null;
+      }
+      if (trackingSavedTimerRef.current !== null) {
+        window.clearTimeout(trackingSavedTimerRef.current);
+        trackingSavedTimerRef.current = null;
+      }
+      if (overrideSavedTimerRef.current !== null) {
+        window.clearTimeout(overrideSavedTimerRef.current);
+        overrideSavedTimerRef.current = null;
+      }
+    };
+
+    clearPendingTimers();
     if (selectedAnimeId === null) {
-      if (notesDebounceRef.current !== null) window.clearTimeout(notesDebounceRef.current);
-      if (folderDebounceRef.current !== null) window.clearTimeout(folderDebounceRef.current);
-      if (trackingSavedTimerRef.current !== null) window.clearTimeout(trackingSavedTimerRef.current);
-      if (overrideSavedTimerRef.current !== null) window.clearTimeout(overrideSavedTimerRef.current);
       setDetail(null);
       setLoadError(null);
       setSimilarAnime([]);
@@ -227,6 +243,7 @@ export function AnimeDetailModal() {
 
     return () => {
       cancelled = true;
+      clearPendingTimers();
     };
   }, [selectedAnimeId]);
 
@@ -286,10 +303,13 @@ export function AnimeDetailModal() {
         window.clearTimeout(trackingSavedTimerRef.current);
       }
       trackingSavedTimerRef.current = window.setTimeout(() => {
+        trackingSavedTimerRef.current = null;
         setTrackingSaveStatus("idle");
       }, 1500);
     } catch (err) {
-      setTrackingSaveStatus("idle");
+      if (useAppStore.getState().selectedAnimeId === targetId) {
+        setTrackingSaveStatus("idle");
+      }
       addToast({
         title: "Failed to save changes",
         description: err instanceof Error ? err.message : String(err),
@@ -327,18 +347,25 @@ export function AnimeDetailModal() {
             upsertAnimeEntry(refreshed.entry);
           }
         } catch {
-          setDetail((prev) => (prev ? { ...prev, override: overridePayload } : prev));
+          if (useAppStore.getState().selectedAnimeId === targetId) {
+            setDetail((prev) => (prev ? { ...prev, override: overridePayload } : prev));
+          }
+        }
+        if (useAppStore.getState().selectedAnimeId === targetId) {
+          setOverrideSaveStatus("saved");
+          if (overrideSavedTimerRef.current !== null) {
+            window.clearTimeout(overrideSavedTimerRef.current);
+          }
+          overrideSavedTimerRef.current = window.setTimeout(() => {
+            overrideSavedTimerRef.current = null;
+            setOverrideSaveStatus("idle");
+          }, 1500);
         }
       }
-      setOverrideSaveStatus("saved");
-      if (overrideSavedTimerRef.current !== null) {
-        window.clearTimeout(overrideSavedTimerRef.current);
-      }
-      overrideSavedTimerRef.current = window.setTimeout(() => {
-        setOverrideSaveStatus("idle");
-      }, 1500);
     } catch (err) {
-      setOverrideSaveStatus("idle");
+      if (useAppStore.getState().selectedAnimeId === targetId) {
+        setOverrideSaveStatus("idle");
+      }
       addToast({
         title: "Failed to save overrides",
         description: err instanceof Error ? err.message : String(err),

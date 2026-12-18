@@ -21,11 +21,6 @@ export const MAL_SCORE_OPTIONS: MalScoreOption[] = [
   { value: 1, label: "(1) Appalling" },
 ];
 
-export function formatMalScoreLabel(score: number): string {
-  const rounded = Number.isFinite(score) && score > 0 ? Math.min(10, Math.max(1, Math.round(score))) : 0;
-  return MAL_SCORE_OPTIONS.find((opt) => opt.value === rounded)?.label ?? "Unscored";
-}
-
 export interface ScoreSelectProps {
   value: number;
   onChange: (nextScore: number) => void;

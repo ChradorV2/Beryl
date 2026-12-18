@@ -242,7 +242,7 @@ export function Sidebar() {
       </nav>
 
       {activeDownloads.length > 0 && (
-        <div className="border-t border-[#76C6D8]/[0.12] px-3 py-2.5">
+        <div className="border-t border-[#76C6D8]/[0.12] px-2 py-2.5 md:px-3">
           {collapsed ? (
             <button
               type="button"
@@ -270,13 +270,38 @@ export function Sidebar() {
               </div>
             </button>
           ) : (
-            <button
-              type="button"
-              data-testid="sidebar-downloads-widget"
-              onClick={openTorrentsDownloads}
-              aria-label={`Open active downloads (${activeDownloads.length})`}
-              className="mineral-slab mineral-slab-interactive w-full p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
-            >
+            <>
+              <button
+                type="button"
+                onClick={openTorrentsDownloads}
+                title={`Downloading ${activeDownloads.length} item${
+                  activeDownloads.length === 1 ? "" : "s"
+                } (${Math.round(overallProgress * 100)}%${
+                  totalDownloadSpeed > 0 ? ` · ${formatSpeed(totalDownloadSpeed)}` : ""
+                })`}
+                aria-label={`Open active downloads (${activeDownloads.length})`}
+                className="gem-btn gem-btn-beryl gem-btn-sm flex h-10 w-full flex-col items-center justify-center gap-1 px-1.5 md:hidden"
+              >
+                <div className="relative flex items-center justify-center">
+                  <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+                  <span className="ml-1 font-mono text-[10px] font-medium tabular-nums text-[#EDF4F7]">
+                    {activeDownloads.length}
+                  </span>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-xs bg-[#0A1217]">
+                  <div
+                    className="h-full bg-[#5CC2D6]"
+                    style={{ width: `${Math.round(overallProgress * 100)}%` }}
+                  />
+                </div>
+              </button>
+              <button
+                type="button"
+                data-testid="sidebar-downloads-widget"
+                onClick={openTorrentsDownloads}
+                aria-label={`Open active downloads (${activeDownloads.length})`}
+                className="mineral-slab mineral-slab-interactive hidden w-full p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65 md:block"
+              >
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="flex items-center gap-1.5 font-display font-semibold text-[#EDF4F7]">
                   <Download strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
@@ -328,12 +353,13 @@ export function Sidebar() {
                 )}
               </div>
             </button>
+            </>
           )}
         </div>
       )}
 
       {updateBannerVisible && updateInfo?.updateAvailable && (
-        <div className="border-t border-[#76C6D8]/[0.12] px-3 py-2.5">
+        <div className="border-t border-[#76C6D8]/[0.12] px-2 py-2.5 md:px-3">
           {collapsed ? (
             <button
               type="button"
@@ -352,29 +378,46 @@ export function Sidebar() {
               </span>
             </button>
           ) : (
-            <button
-              type="button"
-              data-testid="sidebar-update-banner"
-              onClick={() => {
-                dismissUpdateBanner();
-                setActiveTab("settings");
-              }}
-              aria-label={`Update available: Beryl v${updateInfo.latestVersion}`}
-              className="mineral-slab mineral-slab-interactive w-full border-[#4CC38A]/35 p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72E3AD]/65"
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="flex items-center gap-1.5 font-display font-semibold text-[#EDF4F7]">
-                  <ArrowUpCircle strokeWidth={1.5} className="h-3.5 w-3.5 text-[#72E3AD]" />
-                  <span>Update available</span>
-                </span>
-                <span className="mineral-clasp border border-[#4CC38A]/40 bg-[#14392C] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#7BE8B4]">
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  dismissUpdateBanner();
+                  setActiveTab("settings");
+                }}
+                title={`Update available: Beryl v${updateInfo.latestVersion} · Click to open Settings`}
+                aria-label={`Update available: Beryl v${updateInfo.latestVersion}`}
+                className="gem-btn gem-btn-emerald gem-btn-sm flex h-10 w-full flex-col items-center justify-center gap-0.5 px-1.5 md:hidden"
+              >
+                <ArrowUpCircle strokeWidth={1.5} className="h-3.5 w-3.5" />
+                <span className="font-mono text-[9px] font-semibold tabular-nums">
                   v{updateInfo.latestVersion}
                 </span>
-              </div>
-              <p className="mt-1 truncate text-[11px] text-[#9BB0BE]">
-                Click to install in Settings
-              </p>
-            </button>
+              </button>
+              <button
+                type="button"
+                data-testid="sidebar-update-banner"
+                onClick={() => {
+                  dismissUpdateBanner();
+                  setActiveTab("settings");
+                }}
+                aria-label={`Update available: Beryl v${updateInfo.latestVersion}`}
+                className="mineral-slab mineral-slab-emerald mineral-slab-interactive hidden w-full p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72E3AD]/65 md:block"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="flex items-center gap-1.5 font-display font-semibold text-[#EDF4F7]">
+                    <ArrowUpCircle strokeWidth={1.5} className="h-3.5 w-3.5 text-[#72E3AD]" />
+                    <span>Update available</span>
+                  </span>
+                  <span className="mineral-clasp border border-[#4CC38A]/40 bg-[#14392C] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#7BE8B4]">
+                    v{updateInfo.latestVersion}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-[11px] text-[#9BB0BE]">
+                  Click to install in Settings
+                </p>
+              </button>
+            </>
           )}
         </div>
       )}

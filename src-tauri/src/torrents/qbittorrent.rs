@@ -112,12 +112,12 @@ impl QBittorrentHandler {
 
     async fn probe_webui_reachable(&self) -> bool {
         let probe_url = format!("{}/api/v2/app/webapiVersion", self.base_url);
-        let probe_client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
+        self.client
+            .get(&probe_url)
             .timeout(Duration::from_secs(2))
-            .build()
-            .unwrap_or_else(|_| self.client.clone());
-        probe_client.get(&probe_url).send().await.is_ok()
+            .send()
+            .await
+            .is_ok()
     }
 
     async fn ensure_local_webui_started(&self) -> Result<()> {
@@ -426,6 +426,10 @@ impl TorrentHandler for QBittorrentHandler {
             supports_save_path: true,
             supports_embedded_progress: self.supports_embedded_progress(),
         }
+    }
+
+    fn supports_embedded_progress(&self) -> bool {
+        true
     }
 
     async fn handoff_magnet(&self, magnet: &str, save_path: Option<&str>) -> Result<()> {

@@ -5,6 +5,7 @@ pub mod mal;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -84,19 +85,20 @@ impl TokenStore {
         let json = serde_json::to_string(value)?;
         match &self.backend {
             TokenBackend::ProtectedFile { dir, .. } => {
+                static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
                 std::fs::create_dir_all(dir)
                     .context("failed to create token storage directory")?;
                 let protected = protect_bytes(json.as_bytes())
                     .context("failed to encrypt token with Windows DPAPI")?;
                 let path = token_file_path(dir, account);
-                let tmp_path = dir.join(format!("{account}.dpapi.tmp"));
+                let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let tmp_path = dir.join(format!("{account}.{}.{seq}.dpapi.tmp", std::process::id()));
                 std::fs::write(&tmp_path, &protected)
                     .context("failed to write temporary encrypted token file")?;
-                if path.exists() {
-                    let _ = std::fs::remove_file(&path);
+                if let Err(err) = std::fs::rename(&tmp_path, &path) {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(err).context("failed to finalize encrypted token file");
                 }
-                std::fs::rename(&tmp_path, &path)
-                    .context("failed to finalize encrypted token file")?;
             }
             TokenBackend::Keyring { service: svc } => {
                 let entry = keyring::Entry::new(svc, account)
@@ -399,20 +401,21 @@ impl SyncEngine {
                 .map(|entry| (entry.service_id.as_str(), entry.episodes_watched))
                 .collect();
 
-            for op in &pending {
-                let mut reconciled = op.clone();
+            for (mut reconciled, op_ids) in coalesce_anime_sync_ops(pending) {
                 if let (Some(local_ep), Some(&remote_ep)) = (
-                    op.episodes_watched,
-                    remote_progress.get(op.service_id.as_str()),
+                    reconciled.episodes_watched,
+                    remote_progress.get(reconciled.service_id.as_str()),
                 ) {
-                    if remote_ep > local_ep && op.is_rewatching != Some(true) {
+                    if remote_ep > local_ep && reconciled.is_rewatching != Some(true) {
                         reconciled.episodes_watched = Some(remote_ep);
                         conflicts_resolved += 1;
                     }
                 }
                 provider.push_entry(&reconciled).await?;
-                db.remove_sync_op(op.id)?;
-                pushed_ops += 1;
+                for id in op_ids {
+                    db.remove_sync_op(id)?;
+                    pushed_ops += 1;
+                }
             }
         }
 
@@ -516,6 +519,42 @@ pub(crate) async fn ensure_success(
         bail!("{context} failed with HTTP {status}");
     }
     bail!("{context} failed with HTTP {status}: {snippet}");
+}
+
+pub(crate) fn non_empty(val: Option<String>) -> Option<String> {
+    val.and_then(|s| {
+        let trimmed = s.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_string())
+    })
+}
+
+pub(crate) fn derive_season_from_iso_date(iso: Option<&str>) -> (Option<i32>, Option<String>) {
+    let Some(raw) = iso else {
+        return (None, None);
+    };
+    let mut parts = raw.split('-');
+    let year = parts.next().and_then(|y| y.parse::<i32>().ok());
+    let season = parts
+        .next()
+        .and_then(|m| m.parse::<u32>().ok())
+        .and_then(|month| match month {
+            1..=3 => Some("winter".to_string()),
+            4..=6 => Some("spring".to_string()),
+            7..=9 => Some("summer".to_string()),
+            10..=12 => Some("fall".to_string()),
+            _ => None,
+        });
+    (year, season)
+}
+
+pub(crate) fn normalize_season_lower(raw: &str, provider_label: &str) -> Result<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "winter" => Ok("winter"),
+        "spring" => Ok("spring"),
+        "summer" => Ok("summer"),
+        "fall" | "autumn" => Ok("fall"),
+        other => bail!("unsupported {provider_label} season '{other}'"),
+    }
 }
 
 #[cfg(test)]

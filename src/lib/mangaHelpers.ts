@@ -45,12 +45,20 @@ export function sortMangaEntries(
         const aPct =
           a.chaptersTotal && a.chaptersTotal > 0
             ? a.chaptersRead / a.chaptersTotal
-            : a.chaptersRead;
+            : a.chaptersRead > 0
+              ? a.chaptersRead / 1000
+              : 0;
         const bPct =
           b.chaptersTotal && b.chaptersTotal > 0
             ? b.chaptersRead / b.chaptersTotal
-            : b.chaptersRead;
-        return bPct - aPct || a.title.localeCompare(b.title);
+            : b.chaptersRead > 0
+              ? b.chaptersRead / 1000
+              : 0;
+        return (
+          bPct - aPct ||
+          b.chaptersRead - a.chaptersRead ||
+          a.title.localeCompare(b.title)
+        );
       }
       case "finishDate": {
         const aDate = a.userFinishDate ?? "";

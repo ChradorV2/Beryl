@@ -416,7 +416,7 @@ fn find_dash_episode(input: &str) -> Option<(usize, u32)> {
     None
 }
 
-fn parse_episode_token(token: &str) -> Option<u32> {
+pub(crate) fn parse_episode_token(token: &str) -> Option<u32> {
     let bytes = token.as_bytes();
     let mut end = 0;
     while end < bytes.len() && bytes[end].is_ascii_digit() {

@@ -2,7 +2,14 @@ import { RefreshCw, Search, X } from "lucide-react";
 import { SERVICE_LABELS, type NavTab } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 
-const FILTERABLE_TABS = new Set<NavTab>(["currentlyWatching"]);
+const FILTERABLE_TABS = new Set<NavTab>(["currentlyWatching", "currentlyReading"]);
+const GLOBAL_SEARCH_CONSUMER_TABS = new Set<NavTab>([
+  "currentlyWatching",
+  "currentlyReading",
+  "animeList",
+  "mangaList",
+  "history",
+]);
 
 export function TopBar() {
   const activeTab = useAppStore((s) => s.activeTab);
@@ -27,7 +34,9 @@ export function TopBar() {
           : "Local";
   const isSyncing = syncStatus.state === "syncing";
   const hasError = syncStatus.state === "error";
-  const showLibraryFilter = FILTERABLE_TABS.has(activeTab);
+  const showLibraryFilter =
+    FILTERABLE_TABS.has(activeTab) ||
+    (globalSearch.trim().length > 0 && GLOBAL_SEARCH_CONSUMER_TABS.has(activeTab));
 
   const authDetail =
     activeService === "localOnly"

@@ -333,7 +333,7 @@ export function ForYouPage() {
               </button>
             </div>
           ) : animeError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to compute anime recommendations: {animeError}</span>
               <button
                 type="button"
@@ -456,7 +456,7 @@ export function ForYouPage() {
               </button>
             </div>
           ) : mangaError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to compute manga recommendations: {mangaError}</span>
               <button
                 type="button"

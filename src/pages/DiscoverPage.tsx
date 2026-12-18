@@ -935,7 +935,7 @@ export function DiscoverPage() {
           </div>
 
           {searchError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Catalog search failed: {searchError}</span>
               <button
                 type="button"
@@ -1022,7 +1022,7 @@ export function DiscoverPage() {
           </div>
 
           {topError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to load top anime: {topError}</span>
               <button
                 type="button"
@@ -1174,7 +1174,7 @@ export function DiscoverPage() {
           </div>
 
           {mangaSearchError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Manga search failed: {mangaSearchError}</span>
               <button
                 type="button"
@@ -1261,7 +1261,7 @@ export function DiscoverPage() {
           </div>
 
           {topMangaError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to load top manga: {topMangaError}</span>
               <button
                 type="button"
@@ -1398,7 +1398,7 @@ export function DiscoverPage() {
           </div>
 
           {seasonError ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Failed to fetch seasonal anime: {seasonError}</span>
               <button
                 type="button"

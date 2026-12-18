@@ -53,14 +53,18 @@ export function MangaDetailModal() {
   const lastSavedNotesRef = useRef("");
 
   useEffect(() => {
-    if (notesDebounceRef.current !== null) {
-      window.clearTimeout(notesDebounceRef.current);
-      notesDebounceRef.current = null;
-    }
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = null;
-    }
+    const clearPendingTimers = () => {
+      if (notesDebounceRef.current !== null) {
+        window.clearTimeout(notesDebounceRef.current);
+        notesDebounceRef.current = null;
+      }
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = null;
+      }
+    };
+
+    clearPendingTimers();
     setSaveStatus("idle");
 
     const currentEntry =
@@ -112,6 +116,7 @@ export function MangaDetailModal() {
       setIsLoadingSynopsis(false);
       return () => {
         cancelled = true;
+        clearPendingTimers();
       };
     }
 
@@ -140,6 +145,7 @@ export function MangaDetailModal() {
 
     return () => {
       cancelled = true;
+      clearPendingTimers();
     };
   }, [selectedMangaId, upsertMangaEntry]);
 
@@ -202,10 +208,13 @@ export function MangaDetailModal() {
         window.clearTimeout(savedTimerRef.current);
       }
       savedTimerRef.current = window.setTimeout(() => {
+        savedTimerRef.current = null;
         setSaveStatus("idle");
       }, 1500);
     } catch (err) {
-      setSaveStatus("idle");
+      if (useAppStore.getState().selectedMangaId === targetId) {
+        setSaveStatus("idle");
+      }
       addToast({
         title: "Failed to save manga",
         description: err instanceof Error ? err.message : String(err),

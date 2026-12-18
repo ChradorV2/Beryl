@@ -136,42 +136,44 @@ export function AnimeListPage() {
         </span>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Anime list status buckets"
-        className="mineral-well flex items-center gap-1 overflow-x-auto p-1"
-      >
-        {LIST_BUCKETS.map((bucket) => {
-          const isSelected = activeBucket === bucket.id;
-          return (
-            <button
-              key={bucket.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => {
-                setActiveBucket(bucket.id);
-                if (bucket.id !== "planToWatch") {
-                  setPtwAiringFilter("all");
-                }
-              }}
-              className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
-                isSelected
-                  ? "gem-btn gem-btn-beryl gem-btn-sm"
-                  : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
-              }`}
-            >
-              <span>{bucket.label}</span>
-              <span
-                className={`font-mono text-xs tabular-nums ${
-                  isSelected ? "text-[#B6F3FF]" : "text-[#758D9D]"
+      <div className="mineral-well overflow-hidden p-px">
+        <div
+          role="tablist"
+          aria-label="Anime list status buckets"
+          className="flex items-center gap-1 overflow-x-auto p-1"
+        >
+          {LIST_BUCKETS.map((bucket) => {
+            const isSelected = activeBucket === bucket.id;
+            return (
+              <button
+                key={bucket.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setActiveBucket(bucket.id);
+                  if (bucket.id !== "planToWatch") {
+                    setPtwAiringFilter("all");
+                  }
+                }}
+                className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
+                  isSelected
+                    ? "gem-btn gem-btn-beryl gem-btn-sm"
+                    : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
                 }`}
               >
-                {bucketCounts[bucket.id]}
-              </span>
-            </button>
-          );
-        })}
+                <span>{bucket.label}</span>
+                <span
+                  className={`font-mono text-xs tabular-nums ${
+                    isSelected ? "text-[#B6F3FF]" : "text-[#758D9D]"
+                  }`}
+                >
+                  {bucketCounts[bucket.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

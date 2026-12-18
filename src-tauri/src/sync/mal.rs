@@ -18,7 +18,8 @@ use crate::models::{
     SeasonQuery, ServiceKind,
 };
 use crate::sync::{
-    anilist, build_http_client, ensure_success, SyncProvider, SyncSummary, TokenStore,
+    anilist, build_http_client, derive_season_from_iso_date, ensure_success, non_empty,
+    normalize_season_lower, SyncProvider, SyncSummary, TokenStore,
 };
 
 pub const MAL_REDIRECT_URI: &str = "http://127.0.0.1:47392/callback";
@@ -255,8 +256,16 @@ async fn await_callback_code(listener: &TcpListener, expected_state: &str) -> Re
             }
         }
 
-        let parsed = Url::parse(&format!("http://127.0.0.1{target}"))
-            .context("malformed OAuth loopback callback URL")?;
+        let Ok(parsed) = Url::parse(&format!("http://127.0.0.1{target}")) else {
+            write_http_response(
+                &mut stream,
+                400,
+                "Bad Request",
+                "<html><body>Bad Request</body></html>",
+            )
+            .await;
+            continue;
+        };
         if parsed.path() != "/callback" {
             write_http_response(
                 &mut stream,
@@ -657,46 +666,8 @@ impl MalProvider {
             return Ok(0);
         }
 
-        let mut batches: Vec<(PendingMangaSyncOp, Vec<i64>)> = Vec::new();
-        let mut index_by_service_id: std::collections::HashMap<String, usize> =
-            std::collections::HashMap::new();
-
-        for op in pending {
-            if let Some(&idx) = index_by_service_id.get(&op.service_id) {
-                let (ref mut merged, ref mut ids) = batches[idx];
-                if op.chapters_read.is_some() {
-                    merged.chapters_read = op.chapters_read;
-                }
-                if op.volumes_read.is_some() {
-                    merged.volumes_read = op.volumes_read;
-                }
-                if op.status.is_some() {
-                    merged.status = op.status;
-                }
-                if op.score.is_some() {
-                    merged.score = op.score;
-                }
-                if op.notes.is_some() {
-                    merged.notes = op.notes;
-                }
-                if op.is_rereading.is_some() {
-                    merged.is_rereading = op.is_rereading;
-                }
-                if op.num_times_reread.is_some() {
-                    merged.num_times_reread = op.num_times_reread;
-                }
-                merged.queued_at = op.queued_at;
-                ids.push(op.id);
-            } else {
-                let idx = batches.len();
-                index_by_service_id.insert(op.service_id.clone(), idx);
-                let op_id = op.id;
-                batches.push((op, vec![op_id]));
-            }
-        }
-
         let mut drained = 0usize;
-        for (merged, op_ids) in batches {
+        for (merged, op_ids) in coalesce_manga_sync_ops(pending) {
             self.push_manga_entry(&merged).await?;
             for id in op_ids {
                 db.remove_manga_sync_op(id)?;
@@ -705,6 +676,18 @@ impl MalProvider {
         }
 
         Ok(drained)
+    }
+
+    pub async fn delete_manga_entry(&self, service_id: &str) -> Result<()> {
+        let url = format!("{}/manga/{service_id}/my_list_status", self.api_base);
+        let resp = self
+            .send_authed_raw(|c, tok| c.delete(&url).bearer_auth(tok), "MAL delete manga list status")
+            .await?;
+        if resp.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        ensure_success(resp, "MAL delete manga list status").await?;
+        Ok(())
     }
 
     pub async fn sync_manga_with_db(&self, db: &Database) -> Result<SyncSummary> {
@@ -724,25 +707,28 @@ impl MalProvider {
                 .map(|e| (e.service_id.as_str(), (e.chapters_read, e.volumes_read)))
                 .collect();
 
-            for op in &pending {
-                let mut reconciled = op.clone();
-                if let Some(&(remote_ch, remote_vol)) = remote_progress.get(op.service_id.as_str()) {
-                    if let Some(local_ch) = op.chapters_read {
-                        if remote_ch > local_ch && op.is_rereading != Some(true) {
+            for (mut reconciled, op_ids) in coalesce_manga_sync_ops(pending) {
+                if let Some(&(remote_ch, remote_vol)) =
+                    remote_progress.get(reconciled.service_id.as_str())
+                {
+                    if let Some(local_ch) = reconciled.chapters_read {
+                        if remote_ch > local_ch && reconciled.is_rereading != Some(true) {
                             reconciled.chapters_read = Some(remote_ch);
                             conflicts_resolved += 1;
                         }
                     }
-                    if let Some(local_vol) = op.volumes_read {
-                        if remote_vol > local_vol && op.is_rereading != Some(true) {
+                    if let Some(local_vol) = reconciled.volumes_read {
+                        if remote_vol > local_vol && reconciled.is_rereading != Some(true) {
                             reconciled.volumes_read = Some(remote_vol);
                             conflicts_resolved += 1;
                         }
                     }
                 }
                 self.push_manga_entry(&reconciled).await?;
-                db.remove_manga_sync_op(op.id)?;
-                pushed_ops += 1;
+                for id in op_ids {
+                    db.remove_manga_sync_op(id)?;
+                    pushed_ops += 1;
+                }
             }
         }
 
@@ -900,8 +886,8 @@ impl SyncProvider for MalProvider {
 
         const SEASON_PER_PAGE: u32 = 30;
         let current_page = query.page.unwrap_or(1).max(1);
-        let offset = (current_page - 1) * SEASON_PER_PAGE;
-        let season = normalize_mal_season(&query.season)?;
+        let offset = (current_page - 1).saturating_mul(SEASON_PER_PAGE);
+        let season = normalize_season_lower(&query.season, "MAL")?;
         let mut url = Url::parse(&format!(
             "{}/anime/season/{}/{season}",
             self.api_base, query.year
@@ -932,14 +918,48 @@ impl SyncProvider for MalProvider {
     }
 }
 
-fn normalize_mal_season(raw: &str) -> Result<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "winter" => Ok("winter"),
-        "spring" => Ok("spring"),
-        "summer" => Ok("summer"),
-        "fall" | "autumn" => Ok("fall"),
-        other => bail!("unsupported MAL season '{other}'"),
+fn coalesce_manga_sync_ops(
+    ops: Vec<PendingMangaSyncOp>,
+) -> Vec<(PendingMangaSyncOp, Vec<i64>)> {
+    let mut batches: Vec<(PendingMangaSyncOp, Vec<i64>)> = Vec::new();
+    let mut index_by_service_id: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+
+    for op in ops {
+        if let Some(&idx) = index_by_service_id.get(&op.service_id) {
+            let (ref mut merged, ref mut ids) = batches[idx];
+            if op.chapters_read.is_some() {
+                merged.chapters_read = op.chapters_read;
+            }
+            if op.volumes_read.is_some() {
+                merged.volumes_read = op.volumes_read;
+            }
+            if op.status.is_some() {
+                merged.status = op.status;
+            }
+            if op.score.is_some() {
+                merged.score = op.score;
+            }
+            if op.notes.is_some() {
+                merged.notes = op.notes;
+            }
+            if op.is_rereading.is_some() {
+                merged.is_rereading = op.is_rereading;
+            }
+            if op.num_times_reread.is_some() {
+                merged.num_times_reread = op.num_times_reread;
+            }
+            merged.queued_at = op.queued_at;
+            ids.push(op.id);
+        } else {
+            let idx = batches.len();
+            index_by_service_id.insert(op.service_id.clone(), idx);
+            let op_id = op.id;
+            batches.push((op, vec![op_id]));
+        }
     }
+
+    batches
 }
 
 fn map_node_to_catalog(node: MalNode) -> CatalogAnime {
@@ -1149,8 +1169,10 @@ pub async fn fetch_public_manga_list_from(
     const MAX_PAGES: usize = 50;
 
     for _ in 0..MAX_PAGES {
-        let mut url = Url::parse(&format!("{base}/mangalist/{trimmed}/load.json"))
-            .context("invalid MAL public manga profile URL")?;
+        let mut url = Url::parse(base).context("invalid MAL public manga profile URL")?;
+        url.path_segments_mut()
+            .map_err(|_| anyhow!("invalid MAL public manga profile base URL"))?
+            .extend(["mangalist", trimmed, "load.json"]);
         url.query_pairs_mut()
             .append_pair("status", "7")
             .append_pair("order", "5")
@@ -1305,8 +1327,10 @@ pub async fn fetch_public_profile_list_from(
     const MAX_PAGES: usize = 50;
 
     for _ in 0..MAX_PAGES {
-        let mut url = Url::parse(&format!("{base}/animelist/{trimmed}/load.json"))
-            .context("invalid MAL public profile URL")?;
+        let mut url = Url::parse(base).context("invalid MAL public profile URL")?;
+        url.path_segments_mut()
+            .map_err(|_| anyhow!("invalid MAL public profile base URL"))?
+            .extend(["animelist", trimmed, "load.json"]);
         url.query_pairs_mut()
             .append_pair("status", "7")
             .append_pair("order", "5")
@@ -1551,8 +1575,13 @@ fn parse_mal_public_date_with_order(raw: &str, day_first: bool) -> Option<String
 
 /// Fetches the official MyAnimeList synopsis for an anime or manga via Jikan v4 public API.
 pub async fn fetch_jikan_synopsis(media_type: &str, mal_id: i64) -> Result<Option<String>> {
+    let endpoint = match media_type.trim().to_ascii_lowercase().as_str() {
+        "anime" => "anime",
+        "manga" => "manga",
+        other => bail!("unsupported Jikan media type '{other}'"),
+    };
     let client = build_http_client();
-    let url = format!("https://api.jikan.moe/v4/{media_type}/{mal_id}");
+    let url = format!("https://api.jikan.moe/v4/{endpoint}/{mal_id}");
     let resp = client
         .get(&url)
         .header("Accept", "application/json")
@@ -1654,32 +1683,6 @@ pub fn parse_jikan_relations_json(body: &serde_json::Value) -> Vec<RelatedMediaI
         }
     }
     items
-}
-
-fn derive_season_from_iso_date(iso: Option<&str>) -> (Option<i32>, Option<String>) {
-    let Some(raw) = iso else {
-        return (None, None);
-    };
-    let mut parts = raw.split('-');
-    let year = parts.next().and_then(|y| y.parse::<i32>().ok());
-    let season = parts
-        .next()
-        .and_then(|m| m.parse::<u32>().ok())
-        .and_then(|month| match month {
-            1..=3 => Some("winter".to_string()),
-            4..=6 => Some("spring".to_string()),
-            7..=9 => Some("summer".to_string()),
-            10..=12 => Some("fall".to_string()),
-            _ => None,
-        });
-    (year, season)
-}
-
-fn non_empty(val: Option<String>) -> Option<String> {
-    val.and_then(|s| {
-        let trimmed = s.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_string())
-    })
 }
 
 #[derive(Debug, Deserialize)]

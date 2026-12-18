@@ -176,7 +176,7 @@ export function StatisticsPage() {
       </div>
 
       {error ? (
-        <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+        <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
           <span>Failed to load statistics: {error}</span>
           <button
             type="button"

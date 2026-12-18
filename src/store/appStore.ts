@@ -81,12 +81,9 @@ export interface AppStoreState {
   setDiscoverSubTab: (subTab: DiscoverSubTab) => void;
   openDiscover: (subTab: DiscoverSubTab) => void;
   toggleSidebar: () => void;
-  setSidebarCollapsed: (collapsed: boolean) => void;
   setGlobalSearch: (query: string) => void;
-  setAnimeList: (entries: AnimeEntry[]) => void;
   upsertAnimeEntry: (entry: AnimeEntry) => void;
   removeAnimeEntry: (animeId: number) => void;
-  setMangaList: (entries: MangaEntry[]) => void;
   upsertMangaEntry: (entry: MangaEntry) => void;
   removeMangaEntry: (mangaId: number) => void;
   setPlaybackState: (state: PlaybackState | null) => void;
@@ -158,9 +155,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   setDiscoverSubTab: (discoverSubTab) => set({ discoverSubTab }),
   openDiscover: (discoverSubTab) => set({ activeTab: "discover", discoverSubTab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   setGlobalSearch: (globalSearch) => set({ globalSearch }),
-  setAnimeList: (animeList) => set({ animeList }),
   upsertAnimeEntry: (entry) =>
     set((state) => {
       const idx = state.animeList.findIndex((item) => item.id === entry.id);
@@ -176,7 +171,6 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       animeList: state.animeList.filter((item) => item.id !== animeId),
       selectedAnimeId: state.selectedAnimeId === animeId ? null : state.selectedAnimeId,
     })),
-  setMangaList: (mangaList) => set({ mangaList }),
   upsertMangaEntry: (entry) =>
     set((state) => {
       const idx = state.mangaList.findIndex((item) => item.id === entry.id);

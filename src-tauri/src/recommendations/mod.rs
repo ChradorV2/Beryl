@@ -59,6 +59,39 @@ impl RichMangaProfile {
     }
 }
 
+fn project_manga_recommendations(
+    recs: Vec<RecommendedAnime>,
+    candidates: &[RichMangaProfile],
+) -> Vec<RecommendedManga> {
+    let by_key: HashMap<String, &CatalogManga> = candidates
+        .iter()
+        .map(|c| {
+            let key = c
+                .catalog
+                .mal_id
+                .map(|id| format!("mal:{id}"))
+                .unwrap_or_else(|| format!("svc:{}", c.catalog.service_id));
+            (key, &c.catalog)
+        })
+        .collect();
+
+    recs.into_iter()
+        .filter_map(|rec| {
+            let key = rec
+                .anime
+                .mal_id
+                .map(|id| format!("mal:{id}"))
+                .unwrap_or_else(|| format!("svc:{}", rec.anime.service_id));
+            let manga = (*by_key.get(&key)?).clone();
+            Some(RecommendedManga {
+                manga,
+                match_percent: rec.match_percent,
+                reasons: rec.reasons,
+            })
+        })
+        .collect()
+}
+
 pub fn recommend_manga_for_user(
     seeds: &[(RichMangaProfile, f64)],
     candidates: &[RichMangaProfile],
@@ -72,40 +105,15 @@ pub fn recommend_manga_for_user(
         .collect();
     let media_cands: Vec<RichMediaProfile> =
         candidates.iter().map(RichMangaProfile::to_media_profile).collect();
-    let by_key: HashMap<String, &CatalogManga> = candidates
-        .iter()
-        .map(|c| {
-            let key = c
-                .catalog
-                .mal_id
-                .map(|id| format!("mal:{id}"))
-                .unwrap_or_else(|| format!("svc:{}", c.catalog.service_id));
-            (key, &c.catalog)
-        })
-        .collect();
 
-    recommend_for_user(
+    let recs = recommend_for_user(
         &media_seeds,
         &media_cands,
         excluded_mal_ids,
         excluded_service_ids,
         limit,
-    )
-    .into_iter()
-    .filter_map(|rec| {
-        let key = rec
-            .anime
-            .mal_id
-            .map(|id| format!("mal:{id}"))
-            .unwrap_or_else(|| format!("svc:{}", rec.anime.service_id));
-        let manga = (*by_key.get(&key)?).clone();
-        Some(RecommendedManga {
-            manga,
-            match_percent: rec.match_percent,
-            reasons: rec.reasons,
-        })
-    })
-    .collect()
+    );
+    project_manga_recommendations(recs, candidates)
 }
 
 pub fn recommend_similar_manga_to(
@@ -118,40 +126,15 @@ pub fn recommend_similar_manga_to(
     let media_target = target.to_media_profile();
     let media_cands: Vec<RichMediaProfile> =
         candidates.iter().map(RichMangaProfile::to_media_profile).collect();
-    let by_key: HashMap<String, &CatalogManga> = candidates
-        .iter()
-        .map(|c| {
-            let key = c
-                .catalog
-                .mal_id
-                .map(|id| format!("mal:{id}"))
-                .unwrap_or_else(|| format!("svc:{}", c.catalog.service_id));
-            (key, &c.catalog)
-        })
-        .collect();
 
-    recommend_similar_to(
+    let recs = recommend_similar_to(
         &media_target,
         &media_cands,
         excluded_mal_ids,
         excluded_service_ids,
         limit,
-    )
-    .into_iter()
-    .filter_map(|rec| {
-        let key = rec
-            .anime
-            .mal_id
-            .map(|id| format!("mal:{id}"))
-            .unwrap_or_else(|| format!("svc:{}", rec.anime.service_id));
-        let manga = (*by_key.get(&key)?).clone();
-        Some(RecommendedManga {
-            manga,
-            match_percent: rec.match_percent,
-            reasons: rec.reasons,
-        })
-    })
-    .collect()
+    );
+    project_manga_recommendations(recs, candidates)
 }
 
 type FeatureVec = HashMap<String, f64>;

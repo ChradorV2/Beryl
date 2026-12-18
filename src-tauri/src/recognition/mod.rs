@@ -103,7 +103,7 @@ impl PlaybackTracker {
         }) {
             let active_anime_id = self.active.as_ref().expect("checked above").state.anime_id;
             match db.get_anime(active_anime_id) {
-                Ok(Some(entry)) => {
+                Ok(Some(entry)) if entry.service == settings.active_service => {
                     return self.advance_existing_session(
                         &entry,
                         media,
@@ -113,7 +113,7 @@ impl PlaybackTracker {
                         db,
                     );
                 }
-                Ok(None) => {
+                Ok(_) => {
                     self.active = None;
                 }
                 Err(_) => return TrackerAction::None,
@@ -324,7 +324,7 @@ impl PlaybackTracker {
         }
     }
 
-    fn clear_all(&mut self) -> TrackerAction {
+    pub fn clear_all(&mut self) -> TrackerAction {
         self.last_unmatched = None;
         self.clear_active_and_dismissed()
     }

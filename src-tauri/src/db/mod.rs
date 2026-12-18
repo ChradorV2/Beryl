@@ -80,14 +80,14 @@ impl Database {
                 title = excluded.title,
                 title_english = COALESCE(excluded.title_english, anime_entries.title_english),
                 title_native = COALESCE(excluded.title_native, anime_entries.title_native),
-                synonyms_json = excluded.synonyms_json,
+                synonyms_json = CASE WHEN excluded.synonyms_json = '[]' THEN anime_entries.synonyms_json ELSE excluded.synonyms_json END,
                 status = excluded.status,
                 episodes_watched = excluded.episodes_watched,
                 episodes_total = COALESCE(excluded.episodes_total, anime_entries.episodes_total),
                 score = excluded.score,
                 mean_score = COALESCE(excluded.mean_score, anime_entries.mean_score),
                 synopsis = COALESCE(excluded.synopsis, anime_entries.synopsis),
-                genres_json = excluded.genres_json,
+                genres_json = CASE WHEN excluded.genres_json = '[]' THEN anime_entries.genres_json ELSE excluded.genres_json END,
                 studio = COALESCE(excluded.studio, anime_entries.studio),
                 season = COALESCE(excluded.season, anime_entries.season),
                 season_year = COALESCE(excluded.season_year, anime_entries.season_year),
@@ -98,8 +98,8 @@ impl Database {
                 airing_status = COALESCE(excluded.airing_status, anime_entries.airing_status),
                 start_date = COALESCE(excluded.start_date, anime_entries.start_date),
                 end_date = COALESCE(excluded.end_date, anime_entries.end_date),
-                next_airing_episode = COALESCE(excluded.next_airing_episode, anime_entries.next_airing_episode),
-                next_airing_at = COALESCE(excluded.next_airing_at, anime_entries.next_airing_at),
+                next_airing_episode = CASE WHEN excluded.airing_status = 'finished_airing' THEN NULL ELSE COALESCE(excluded.next_airing_episode, anime_entries.next_airing_episode) END,
+                next_airing_at = CASE WHEN excluded.airing_status = 'finished_airing' THEN NULL ELSE COALESCE(excluded.next_airing_at, anime_entries.next_airing_at) END,
                 is_rewatching = excluded.is_rewatching,
                 num_times_rewatched = excluded.num_times_rewatched,
                 user_finish_date = COALESCE(excluded.user_finish_date, anime_entries.user_finish_date)
@@ -259,6 +259,24 @@ impl Database {
     pub fn delete_anime(&self, id: i64) -> Result<()> {
         let conn = self.lock_conn()?;
         conn.execute("DELETE FROM anime_entries WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn update_anime_synopsis(&self, id: i64, synopsis: &str) -> Result<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "UPDATE anime_entries SET synopsis = ?1 WHERE id = ?2",
+            params![synopsis, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn update_manga_synopsis(&self, id: i64, synopsis: &str) -> Result<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "UPDATE manga_entries SET synopsis = ?1 WHERE id = ?2",
+            params![synopsis, id],
+        )?;
         Ok(())
     }
 

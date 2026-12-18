@@ -48,6 +48,7 @@ pub struct MediaCache {
 #[derive(Deserialize)]
 struct AniListBannerResponse {
     data: Option<AniListBannerData>,
+    errors: Option<Vec<serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -357,15 +358,20 @@ impl MediaCache {
                             .json()
                             .await
                             .context("failed to parse AniList banner GraphQL response")?;
-                        let banner = parsed
-                            .data
-                            .and_then(|d| d.media)
-                            .and_then(|m| m.banner_image)
-                            .map(|s| s.trim().to_string())
-                            .filter(|s| !s.is_empty());
-                        return Ok(banner);
-                    }
-                    if is_retryable_status(status) {
+                        let has_errors = parsed.errors.as_ref().is_some_and(|e| !e.is_empty());
+                        let media = parsed.data.and_then(|d| d.media);
+                        if has_errors && media.is_none() {
+                            last_err = Some(anyhow!(
+                                "AniList banner GraphQL returned errors without media payload"
+                            ));
+                        } else {
+                            let banner = media
+                                .and_then(|m| m.banner_image)
+                                .map(|s| s.trim().to_string())
+                                .filter(|s| !s.is_empty());
+                            return Ok(banner);
+                        }
+                    } else if is_retryable_status(status) {
                         last_err = Some(anyhow!("AniList banner lookup returned HTTP {status}"));
                     } else {
                         bail!("AniList banner lookup failed with HTTP {status}");

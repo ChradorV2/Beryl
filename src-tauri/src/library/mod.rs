@@ -12,7 +12,9 @@ use walkdir::WalkDir;
 use crate::db::Database;
 use crate::models::{AnimeEntry, AnimeOverride, LocalEpisode, ServiceKind};
 use crate::recognition::matcher::match_media;
-use crate::recognition::parser::{parse_media_title, parse_media_title_with_extensions};
+use crate::recognition::parser::{
+    parse_episode_token, parse_media_title, parse_media_title_with_extensions,
+};
 use crate::recognition::relations::RelationTable;
 
 const WATCH_DEBOUNCE: Duration = Duration::from_millis(500);
@@ -151,7 +153,9 @@ impl LibraryWatcher {
             }
             let key = normalize_path_key(path);
             if watched_keys.insert(key) {
-                watcher.watch(path, RecursiveMode::Recursive)?;
+                if let Err(err) = watcher.watch(path, RecursiveMode::Recursive) {
+                    eprintln!("library watcher skipped {}: {err}", path.display());
+                }
             }
         }
 
@@ -365,7 +369,7 @@ fn extract_episode_for_assigned(
     if let Some(ep) = parsed.episode {
         return Some(ep);
     }
-    if let Some(ep) = parse_bare_episode(&parsed.title) {
+    if let Some(ep) = parse_episode_token(parsed.title.trim()) {
         return Some(ep);
     }
     if entry.and_then(|e| e.episodes_total) == Some(1) {
@@ -386,7 +390,7 @@ fn match_unassigned_file(
 
     let matched = if !parsed.title.is_empty() {
         if parsed.episode.is_none() {
-            if let Some(ep) = parse_bare_episode(&parsed.title) {
+            if let Some(ep) = parse_episode_token(parsed.title.trim()) {
                 synthesize_parent_media(file_path, Some(ep), parsed.season, parsed.is_special)
                     .and_then(|synth| match_media(&synth, entries, overrides, relations))
             } else {
@@ -417,29 +421,6 @@ fn synthesize_parent_media(
         _ => return None,
     };
     Some(parse_media_title(&synthetic))
-}
-
-fn parse_bare_episode(raw: &str) -> Option<u32> {
-    let token = raw.trim();
-    let bytes = token.as_bytes();
-    let mut end = 0;
-    while end < bytes.len() && bytes[end].is_ascii_digit() {
-        end += 1;
-    }
-    if end == 0 || end > 4 {
-        return None;
-    }
-    let rest = &token[end..];
-    if !rest.is_empty() {
-        let rest_bytes = rest.as_bytes();
-        if !((rest_bytes[0] == b'v' || rest_bytes[0] == b'V')
-            && rest_bytes.len() > 1
-            && rest_bytes[1..].iter().all(|b| b.is_ascii_digit()))
-        {
-            return None;
-        }
-    }
-    token[..end].parse::<u32>().ok()
 }
 
 #[cfg(test)]

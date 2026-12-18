@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { stripHtmlTags } from "../lib/animeHelpers";
 import { MANGA_STATUS_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
 import { MANGA_STATUS_LABELS, type CatalogManga, type MangaStatus } from "../lib/types";
@@ -14,10 +15,6 @@ export interface CatalogMangaCardProps {
     matchPercent: number;
     reasons: string[];
   };
-}
-
-function stripHtmlTags(text: string): string {
-  return text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function CatalogMangaCard({

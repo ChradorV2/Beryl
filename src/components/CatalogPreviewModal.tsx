@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Download, ExternalLink, X } from "lucide-react";
-import { AIRING_BADGE_CLASSES, formatSeasonLabel } from "../lib/animeHelpers";
+import { AIRING_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
 import { PUBLISHING_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
 import {
@@ -16,10 +16,6 @@ import { useAppStore } from "../store/appStore";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
-
-function stripHtmlTags(text: string): string {
-  return text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-}
 
 export function CatalogPreviewModal() {
   const previewAnime = useAppStore((s) => s.previewCatalogAnime);
@@ -84,7 +80,7 @@ export function CatalogPreviewModal() {
         .resolveCatalogSynopsis(mediaType, malId)
         .then((text) => {
           if (!cancelled && text && text.trim()) {
-            setResolvedSynopsis(text.trim());
+            setResolvedSynopsis(stripHtmlTags(text));
           }
         })
         .catch(() => {

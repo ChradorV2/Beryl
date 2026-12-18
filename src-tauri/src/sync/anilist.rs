@@ -12,7 +12,7 @@ use crate::models::{
     SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory,
 };
 use crate::recommendations::{RichMangaProfile, RichMediaProfile, WeightedTag};
-use crate::sync::{build_http_client, ensure_success, SyncProvider, TokenStore};
+use crate::sync::{build_http_client, ensure_success, non_empty, SyncProvider, TokenStore};
 
 pub const ANILIST_AUTH_URL: &str = "https://anilist.co/api/v2/oauth/authorize";
 pub const ANILIST_GRAPHQL_URL: &str = "https://graphql.anilist.co";
@@ -428,12 +428,6 @@ pub fn extract_bearer_token(input: &str) -> Result<String> {
     }
 
     Ok(without_bearer.to_string())
-}
-
-/// Verifies an AniList implicit/PIN access token against AniList `Viewer` and stores it in `TokenStore`.
-pub async fn save_implicit_token(token: &str) -> Result<String> {
-    let tokens = verify_and_save_token(token, ANILIST_GRAPHQL_URL, &TokenStore::new()).await?;
-    Ok(tokens.username)
 }
 
 /// Verifies an AniList access token against `graphql_url` and persists it into `token_store`.
@@ -1144,123 +1138,10 @@ pub(crate) async fn search_public_manga_catalog(
         .cloned()
         .unwrap_or_default();
 
-    let mut out = Vec::new();
-    for item in media_arr {
-        let al_id = item.get("id").and_then(|v| v.as_i64()).unwrap_or_default();
-        let mal_id = item.get("idMal").and_then(|v| v.as_i64());
-        if target_service == ServiceKind::MyAnimeList && mal_id.is_none() {
-            continue;
-        }
-        let service_id = if target_service == ServiceKind::MyAnimeList {
-            mal_id.unwrap().to_string()
-        } else {
-            al_id.to_string()
-        };
-        let title_obj = item.get("title");
-        let title = title_obj
-            .and_then(|t| t.get("romaji").or_else(|| t.get("english")).or_else(|| t.get("native")))
-            .and_then(|v| v.as_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToString::to_string);
-        let Some(title) = title else {
-            continue;
-        };
-        let title_english = title_obj
-            .and_then(|t| t.get("english"))
-            .and_then(|v| v.as_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToString::to_string);
-        let synopsis = item
-            .get("description")
-            .and_then(|v| v.as_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToString::to_string);
-        let chapters_total = item
-            .get("chapters")
-            .and_then(|v| v.as_u64())
-            .and_then(|v| u32::try_from(v).ok())
-            .filter(|&v| v > 0);
-        let volumes_total = item
-            .get("volumes")
-            .and_then(|v| v.as_u64())
-            .and_then(|v| u32::try_from(v).ok())
-            .filter(|&v| v > 0);
-        let score = item
-            .get("averageScore")
-            .and_then(|v| v.as_f64())
-            .map(|s| (s / 10.0) as f32);
-        let genres = item
-            .get("genres")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|g| g.as_str().map(ToString::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let authors = item
-            .get("staff")
-            .and_then(|s| s.get("nodes"))
-            .and_then(|n| n.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|node| {
-                        node.get("name")
-                            .and_then(|n| n.get("full"))
-                            .and_then(|v| v.as_str())
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(ToString::to_string)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let media_type = item
-            .get("format")
-            .and_then(|v| v.as_str())
-            .map(|f| f.to_ascii_lowercase());
-        let publishing_status = item
-            .get("status")
-            .and_then(|v| v.as_str())
-            .and_then(|raw| match raw.trim().to_ascii_uppercase().as_str() {
-                "RELEASING" => Some(PublishingStatus::CurrentlyPublishing),
-                "FINISHED" => Some(PublishingStatus::Finished),
-                "NOT_YET_RELEASED" => Some(PublishingStatus::NotYetPublished),
-                "HIATUS" => Some(PublishingStatus::OnHiatus),
-                "CANCELLED" => Some(PublishingStatus::Discontinued),
-                _ => None,
-            });
-        let start_date = format_fuzzy_date_json(item.get("startDate"));
-        let end_date = format_fuzzy_date_json(item.get("endDate"));
-        let cover_url = item
-            .get("coverImage")
-            .and_then(|c| c.get("extraLarge").or_else(|| c.get("large")))
-            .and_then(|v| v.as_str())
-            .map(ToString::to_string);
-
-        out.push(CatalogManga {
-            service: target_service,
-            service_id,
-            mal_id,
-            title,
-            title_english,
-            synopsis,
-            chapters_total,
-            volumes_total,
-            score,
-            genres,
-            authors,
-            media_type,
-            publishing_status,
-            start_date,
-            end_date,
-            cover_url,
-        });
-    }
-    Ok(out)
+    Ok(media_arr
+        .iter()
+        .filter_map(|item| parse_manga_media_item(item, target_service))
+        .collect())
 }
 
 fn format_fuzzy_date_json(val: Option<&serde_json::Value>) -> Option<String> {
@@ -1289,23 +1170,20 @@ fn parse_manga_media_item(
     } else {
         al_id.to_string()
     };
+    let non_empty_str = |obj: &serde_json::Value, key: &str| {
+        obj.get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+    };
     let title_obj = item.get("title");
-    let title = title_obj
-        .and_then(|t| {
-            t.get("romaji")
-                .or_else(|| t.get("english"))
-                .or_else(|| t.get("native"))
-        })
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToString::to_string)?;
-    let title_english = title_obj
-        .and_then(|t| t.get("english"))
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToString::to_string);
+    let title = title_obj.and_then(|t| {
+        non_empty_str(t, "romaji")
+            .or_else(|| non_empty_str(t, "english"))
+            .or_else(|| non_empty_str(t, "native"))
+    })?;
+    let title_english = title_obj.and_then(|t| non_empty_str(t, "english"));
     let synopsis = item
         .get("description")
         .and_then(|v| v.as_str())
@@ -1371,9 +1249,7 @@ fn parse_manga_media_item(
     let end_date = format_fuzzy_date_json(item.get("endDate"));
     let cover_url = item
         .get("coverImage")
-        .and_then(|c| c.get("extraLarge").or_else(|| c.get("large")))
-        .and_then(|v| v.as_str())
-        .map(ToString::to_string);
+        .and_then(|c| non_empty_str(c, "extraLarge").or_else(|| non_empty_str(c, "large")));
 
     Some(CatalogManga {
         service: target_service,
@@ -1908,17 +1784,6 @@ fn pick_title(title: &AniListTitle) -> String {
         .or_else(|| title.native.as_deref().filter(|s| !s.trim().is_empty()))
         .unwrap_or("Untitled")
         .to_string()
-}
-
-fn non_empty(val: Option<String>) -> Option<String> {
-    val.and_then(|s| {
-        let trimmed = s.trim();
-        if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed.to_string())
-        }
-    })
 }
 
 #[derive(Debug, Deserialize)]

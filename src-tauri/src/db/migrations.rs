@@ -173,34 +173,24 @@ ALTER TABLE manga_entries ADD COLUMN mean_score REAL;
 
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
+    const MIGRATIONS: &[(u32, &str)] = &[
+        (1, SCHEMA_V1),
+        (2, SCHEMA_V2),
+        (3, SCHEMA_V3),
+        (4, SCHEMA_V4),
+        (5, SCHEMA_V5),
+        (6, SCHEMA_V6),
+        (7, SCHEMA_V7),
+    ];
+
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if current_version < 1 {
-        conn.execute_batch(SCHEMA_V1)?;
-        conn.execute_batch("PRAGMA user_version = 1;")?;
-    }
-    if current_version < 2 {
-        conn.execute_batch(SCHEMA_V2)?;
-        conn.execute_batch("PRAGMA user_version = 2;")?;
-    }
-    if current_version < 3 {
-        conn.execute_batch(SCHEMA_V3)?;
-        conn.execute_batch("PRAGMA user_version = 3;")?;
-    }
-    if current_version < 4 {
-        conn.execute_batch(SCHEMA_V4)?;
-        conn.execute_batch("PRAGMA user_version = 4;")?;
-    }
-    if current_version < 5 {
-        conn.execute_batch(SCHEMA_V5)?;
-        conn.execute_batch("PRAGMA user_version = 5;")?;
-    }
-    if current_version < 6 {
-        conn.execute_batch(SCHEMA_V6)?;
-        conn.execute_batch("PRAGMA user_version = 6;")?;
-    }
-    if current_version < 7 {
-        conn.execute_batch(SCHEMA_V7)?;
-        conn.execute_batch("PRAGMA user_version = 7;")?;
+    for &(version, schema) in MIGRATIONS {
+        if current_version < version {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(schema)?;
+            tx.execute_batch(&format!("PRAGMA user_version = {version};"))?;
+            tx.commit()?;
+        }
     }
     Ok(())
 }

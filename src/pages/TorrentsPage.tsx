@@ -41,7 +41,7 @@ import type {
   TorrentItem,
   TorrentQuery,
 } from "../lib/types";
-import { useAppStore } from "../store/appStore";
+import { TORRENT_CACHE_TTL_MS, useAppStore } from "../store/appStore";
 
 function torrentSelectionKey(item: TorrentItem): string {
   return item.magnetUrl || item.torrentUrl || item.viewUrl || item.title;
@@ -122,6 +122,7 @@ export function TorrentsPage() {
   const setPendingNyaaQuery = useAppStore((s) => s.setPendingNyaaQuery);
   const pendingTorrentsView = useAppStore((s) => s.pendingTorrentsView);
   const setPendingTorrentsView = useAppStore((s) => s.setPendingTorrentsView);
+  const storeQbitDownloads = useAppStore((s) => s.qbitDownloads);
   const setQbitDownloads = useAppStore((s) => s.setQbitDownloads);
   const torrentCache = useAppStore((s) => s.torrentCache);
   const setTorrentCache = useAppStore((s) => s.setTorrentCache);
@@ -132,20 +133,18 @@ export function TorrentsPage() {
   const addToast = useAppStore((s) => s.addToast);
 
   const cachedTab = useMemo(
-    () => readTabState<{ activeView: TorrentsView; hadCache: boolean }>("torrents"),
+    () => readTabState<{ activeView: TorrentsView }>("torrents"),
     [],
   );
   const validCache =
-    torrentCache && (cachedTab !== null || Date.now() - torrentCache.cachedAt < 5 * 60 * 1000)
+    torrentCache &&
+    (cachedTab !== null || Date.now() - torrentCache.cachedAt < TORRENT_CACHE_TTL_MS)
       ? torrentCache
       : null;
 
   const [activeView, setActiveView] = useState<TorrentsView>(cachedTab?.activeView ?? "search");
 
-  const tabSnapshot = useMemo(
-    () => ({ activeView, hadCache: torrentCache !== null }),
-    [activeView, torrentCache],
-  );
+  const tabSnapshot = useMemo(() => ({ activeView }), [activeView]);
   usePersistTabState("torrents", tabSnapshot);
 
   // Search state (hydrated from app-inactivity cache when present)
@@ -184,13 +183,15 @@ export function TorrentsPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
 
   // Live qBittorrent Downloads state
-  const [downloads, setDownloads] = useState<QBitTorrentInfo[]>([]);
+  const [downloads, setDownloads] = useState<QBitTorrentInfo[]>(() => storeQbitDownloads);
   const [isLoadingDownloads, setIsLoadingDownloads] = useState(false);
   const [downloadsError, setDownloadsError] = useState<string | null>(null);
   const [busyControlKey, setBusyControlKey] = useState<string | null>(null);
 
   const requestSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
+  const downloadsSeqRef = useRef(0);
+  const downloadsActiveRef = useRef(false);
   const lastSelectedIdxRef = useRef<number | null>(null);
   const prevCompletionRef = useRef<Map<string, boolean>>(new Map());
   const initializedDownloadsRef = useRef(false);
@@ -209,8 +210,11 @@ export function TorrentsPage() {
           totalNyaaPages: Math.max(q.page ?? 1, paged.totalPages || 1),
         };
       }
-    } catch {
-      // Fallback to search_nyaa for older test mocks
+    } catch (err) {
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      if (!msg.includes("unknown command") && !msg.includes("not found")) {
+        throw err;
+      }
     }
     const items = await tauriApi.searchNyaa(q);
     return {
@@ -364,12 +368,14 @@ export function TorrentsPage() {
   const fetchDownloads = useCallback(
     async (silent = false) => {
       if (!isQBitConfigured) return;
+      const seq = ++downloadsSeqRef.current;
       if (!silent) {
         setIsLoadingDownloads(true);
       }
       setDownloadsError(null);
       try {
         const items = await tauriApi.getQbittorrentDownloads();
+        if (!downloadsActiveRef.current || seq !== downloadsSeqRef.current) return;
         setDownloads(items);
         setQbitDownloads(items);
 
@@ -411,12 +417,13 @@ export function TorrentsPage() {
           }
         }
       } catch (err) {
+        if (!downloadsActiveRef.current || seq !== downloadsSeqRef.current) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (!msg.includes("invoke")) {
           setDownloadsError(msg);
         }
       } finally {
-        if (!silent) {
+        if (!silent && downloadsActiveRef.current && seq === downloadsSeqRef.current) {
           setIsLoadingDownloads(false);
         }
       }
@@ -431,12 +438,17 @@ export function TorrentsPage() {
   }, [pendingTorrentsView, setPendingTorrentsView]);
 
   useEffect(() => {
-    if (activeView !== "downloads" || !isQBitConfigured) return;
+    if (activeView !== "downloads" || !isQBitConfigured) {
+      downloadsActiveRef.current = false;
+      return;
+    }
+    downloadsActiveRef.current = true;
     void fetchDownloads(false);
     const intervalId = window.setInterval(() => {
       void fetchDownloads(true);
     }, QBIT_POLL_INTERVAL_MS);
     return () => {
+      downloadsActiveRef.current = false;
       window.clearInterval(intervalId);
     };
   }, [activeView, fetchDownloads, isQBitConfigured]);
@@ -553,7 +565,7 @@ export function TorrentsPage() {
           action: isQBitConfigured
             ? {
                 label: "View Downloads",
-                onClick: () => setActiveView("downloads"),
+                onClick: () => useAppStore.getState().openTorrentsDownloads(),
               }
             : undefined,
         });
@@ -844,10 +856,10 @@ export function TorrentsPage() {
     }
   };
 
-  const activeDownloadsCount = useMemo(
-    () => downloads.filter((d) => !isTorrentCompleted(d)).length,
-    [downloads],
-  );
+  const activeDownloadsCount = useMemo(() => {
+    const source = activeView === "downloads" ? downloads : storeQbitDownloads;
+    return source.filter((d) => !isTorrentCompleted(d)).length;
+  }, [activeView, downloads, storeQbitDownloads]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -969,7 +981,7 @@ export function TorrentsPage() {
             </div>
 
             {downloadsError && (
-              <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+              <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
                 <span>qBittorrent error: {downloadsError}</span>
                 <button
                   type="button"
@@ -1256,7 +1268,7 @@ export function TorrentsPage() {
           </form>
 
           {error ? (
-            <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+            <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
               <span>Nyaa search failed: {error}</span>
               <button
                 type="button"
@@ -1767,9 +1779,11 @@ export function TorrentsPage() {
                   {torrentDetail?.description && (
                     <section className="space-y-2">
                       <h3 className="font-display text-xs font-semibold text-[#758D9D]">Description</h3>
-                      <pre className="mineral-well max-h-48 overflow-y-auto whitespace-pre-wrap p-3.5 font-sans text-xs leading-relaxed text-[#9BB0BE]">
-                        {torrentDetail.description}
-                      </pre>
+                      <div className="mineral-well overflow-hidden p-px">
+                        <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap p-3.5 font-sans text-xs leading-relaxed text-[#9BB0BE]">
+                          {torrentDetail.description}
+                        </pre>
+                      </div>
                     </section>
                   )}
 
@@ -1781,13 +1795,15 @@ export function TorrentsPage() {
                           Files ({torrentDetail.files.length})
                         </h3>
                       </div>
-                      <ul className="mineral-well max-h-48 divide-y divide-[#76C6D8]/[0.08] overflow-y-auto font-mono text-xs text-[#EDF4F7]">
-                        {torrentDetail.files.map((file, fileIdx) => (
-                          <li key={fileIdx} className="break-all px-3 py-2">
-                            {file}
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mineral-well overflow-hidden p-px">
+                        <ul className="max-h-48 divide-y divide-[#76C6D8]/[0.08] overflow-y-auto font-mono text-xs text-[#EDF4F7]">
+                          {torrentDetail.files.map((file, fileIdx) => (
+                            <li key={fileIdx} className="break-all px-3 py-2">
+                              {file}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </section>
                   )}
                 </>

@@ -65,6 +65,7 @@ function formatExactTime(unixSeconds: number): string {
 
 export function HistoryPage() {
   const animeList = useAppStore((s) => s.animeList);
+  const mangaList = useAppStore((s) => s.mangaList);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
 
@@ -119,7 +120,7 @@ export function HistoryPage() {
 
   useEffect(() => {
     void loadHistory();
-  }, [loadHistory, animeList]);
+  }, [loadHistory, animeList, mangaList]);
 
   const activeSourceList = section === "media" ? mediaEvents : activityEvents;
 
@@ -267,7 +268,7 @@ export function HistoryPage() {
       </div>
 
       {error ? (
-        <div className="mineral-panel flex items-center justify-between border-[#E5484D]/35 bg-[#36161A] px-4 py-3 text-sm text-[#EDF4F7]">
+        <div className="mineral-panel mineral-panel-garnet flex items-center justify-between px-4 py-3 text-sm text-[#EDF4F7]">
           <span>Failed to load history: {error}</span>
           <button
             type="button"

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Download } from "lucide-react";
-import { STATUS_BADGE_CLASSES, formatSeasonLabel } from "../lib/animeHelpers";
+import { STATUS_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeStatus, type CatalogAnime } from "../lib/types";
 import { useAppStore } from "../store/appStore";
@@ -14,10 +14,6 @@ export interface CatalogAnimeCardProps {
     matchPercent: number;
     reasons: string[];
   };
-}
-
-function stripHtmlTags(text: string): string {
-  return text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function CatalogAnimeCard({

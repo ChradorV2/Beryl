@@ -20,6 +20,7 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { clearPosterCache } from "../components/ReliablePoster";
 import { formatFileSize } from "../lib/animeHelpers";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { tauriApi } from "../lib/tauri";
@@ -191,6 +192,7 @@ export function SettingsPage() {
   const authStatus = useAppStore((s) => s.authStatus);
   const setAuthStatus = useAppStore((s) => s.setAuthStatus);
   const refreshAnimeList = useAppStore((s) => s.refreshAnimeList);
+  const refreshMangaList = useAppStore((s) => s.refreshMangaList);
   const refreshAuthStatus = useAppStore((s) => s.refreshAuthStatus);
   const lastScanReport = useAppStore((s) => s.lastScanReport);
   const setLastScanReport = useAppStore((s) => s.setLastScanReport);
@@ -270,7 +272,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.1.5");
+  const [appVersion, setAppVersion] = useState("1.1.6");
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
@@ -448,10 +450,7 @@ export function SettingsPage() {
   };
 
   const handleActiveServiceChange = async (nextService: ServiceKind) => {
-    const nextSettings: AppSettings = {
-      ...draft,
-      activeService: nextService,
-    };
+    const nextSettings = buildCurrentSettings({ activeService: nextService });
     const ok = await persistSettings(nextSettings, {
       successMessage: `Switched provider to ${SERVICE_LABELS[nextService]}`,
     });
@@ -459,7 +458,7 @@ export function SettingsPage() {
       if (nextService === "myAnimeList" || nextService === "aniList" || nextService === "kitsu") {
         setServiceTab(nextService);
       }
-      await Promise.all([refreshAnimeList(), refreshAuthStatus()]);
+      await Promise.all([refreshAnimeList(), refreshMangaList(), refreshAuthStatus()]);
     }
   };
 
@@ -599,10 +598,9 @@ export function SettingsPage() {
       addToast({ title: "Folder already configured", variant: "info" });
       return;
     }
-    const next = {
-      ...draft,
+    const next = buildCurrentSettings({
       libraryFolders: [...draft.libraryFolders, trimmed],
-    };
+    });
     await persistSettings(next, { successMessage: "Library folder added" });
   };
 
@@ -651,10 +649,9 @@ export function SettingsPage() {
   };
 
   const handleRemoveFolder = async (folderToRemove: string) => {
-    const next = {
-      ...draft,
+    const next = buildCurrentSettings({
       libraryFolders: draft.libraryFolders.filter((f) => f !== folderToRemove),
-    };
+    });
     await persistSettings(next, { successMessage: "Library folder removed" });
   };
 
@@ -688,6 +685,7 @@ export function SettingsPage() {
     setIsClearingCache(true);
     try {
       await tauriApi.clearImageCache();
+      clearPosterCache();
       await loadCacheStats();
       addToast({
         title: "Image cache cleared",
@@ -752,7 +750,7 @@ export function SettingsPage() {
                 type="checkbox"
                 checked={draft.autoSyncOnStartup}
                 onChange={(e) => {
-                  const next = { ...draft, autoSyncOnStartup: e.target.checked };
+                  const next = buildCurrentSettings({ autoSyncOnStartup: e.target.checked });
                   void persistSettings(next);
                 }}
                 className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
@@ -1400,10 +1398,11 @@ export function SettingsPage() {
           </span>
         </div>
 
-        <div
-          data-testid="recognition-sources-list"
-          className="mineral-well max-h-56 space-y-4 overflow-y-auto p-3.5"
-        >
+        <div className="mineral-well overflow-hidden p-px">
+          <div
+            data-testid="recognition-sources-list"
+            className="max-h-56 space-y-4 overflow-y-auto p-3.5"
+          >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#758D9D]">
               <span>Video Players</span>
@@ -1462,6 +1461,7 @@ export function SettingsPage() {
                 </label>
               ))}
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -1836,7 +1836,7 @@ export function SettingsPage() {
             type="checkbox"
             checked={draft.minimizeToTray}
             onChange={(e) =>
-              void persistSettings({ ...draft, minimizeToTray: e.target.checked })
+              void persistSettings(buildCurrentSettings({ minimizeToTray: e.target.checked }))
             }
             className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
@@ -1848,7 +1848,7 @@ export function SettingsPage() {
             type="checkbox"
             checked={draft.launchOnStartup}
             onChange={(e) =>
-              void persistSettings({ ...draft, launchOnStartup: e.target.checked })
+              void persistSettings(buildCurrentSettings({ launchOnStartup: e.target.checked }))
             }
             className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
@@ -1860,7 +1860,7 @@ export function SettingsPage() {
             type="checkbox"
             checked={Boolean(draft.startMinimized)}
             onChange={(e) =>
-              void persistSettings({ ...draft, startMinimized: e.target.checked })
+              void persistSettings(buildCurrentSettings({ startMinimized: e.target.checked }))
             }
             className="h-4 w-4 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
           />
@@ -1941,36 +1941,38 @@ export function SettingsPage() {
       ) : (
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
           <div className="flex shrink-0 flex-col gap-3 md:w-56">
-            <nav
-              aria-label="Settings sections"
-              className="mineral-well flex flex-row gap-1 overflow-x-auto p-1 md:flex-col"
-            >
-              {SECTIONS.map((section) => {
-                const Icon = section.icon;
-                const active = activeSection === section.id;
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setActiveSection(section.id)}
-                    className={`flex h-9 items-center gap-2 whitespace-nowrap px-3 text-left text-xs transition-colors duration-150 ${
-                      active
-                        ? "mineral-nav-active font-display font-semibold text-[#F1FAFC]"
-                        : "rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
-                    }`}
-                  >
-                    <Icon
-                      strokeWidth={1.5}
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? "text-[#79E1F4]" : "text-[#758D9D]"
+            <div className="mineral-well overflow-hidden p-px">
+              <nav
+                aria-label="Settings sections"
+                className="flex flex-row gap-1 overflow-x-auto p-1 md:flex-col"
+              >
+                {SECTIONS.map((section) => {
+                  const Icon = section.icon;
+                  const active = activeSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setActiveSection(section.id)}
+                      className={`flex h-9 items-center gap-2 whitespace-nowrap px-3 text-left text-xs transition-colors duration-150 ${
+                        active
+                          ? "mineral-nav-active font-display font-semibold text-[#F1FAFC]"
+                          : "rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                       }`}
-                    />
-                    <span>{section.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+                    >
+                      <Icon
+                        strokeWidth={1.5}
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-[#79E1F4]" : "text-[#758D9D]"
+                        }`}
+                      />
+                      <span>{section.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
 
             <div className="mineral-panel space-y-2.5 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -2046,13 +2048,13 @@ export function SettingsPage() {
               </div>
 
               {updateError && (
-                <div className="mineral-well border-[#E5484D]/35 bg-[#36161A] px-2.5 py-2 text-[11px] text-[#EDF4F7]">
+                <div className="mineral-well mineral-well-garnet px-2.5 py-2 text-[11px] text-[#EDF4F7]">
                   {updateError}
                 </div>
               )}
 
               {updateInfo?.updateAvailable && (
-                <div className="mineral-well space-y-1.5 border-[#4CC38A]/30 p-2.5 text-[11px]">
+                <div className="mineral-well mineral-well-emerald space-y-1.5 p-2.5 text-[11px]">
                   <div className="font-display font-semibold text-[#EDF4F7]">
                     {updateInfo.releaseName ?? `Beryl v${updateInfo.latestVersion}`}
                   </div>
