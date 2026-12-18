@@ -814,6 +814,36 @@ export function TorrentsPage() {
     }
   };
 
+  const completedDownloads = useMemo(
+    () => downloads.filter((d) => isTorrentCompleted(d)),
+    [downloads],
+  );
+  const isClearingCompleted = busyControlKey === "__clear_completed__";
+
+  const handleClearCompleted = async () => {
+    if (busyControlKey !== null) return;
+    const hashes = completedDownloads.map((t) => t.hash.trim()).filter(Boolean);
+    if (hashes.length === 0) return;
+    setBusyControlKey("__clear_completed__");
+    try {
+      await tauriApi.controlQbittorrentTorrent(hashes.join("|"), "remove", false);
+      await fetchDownloads(true);
+      addToast({
+        title: `Cleared ${hashes.length} completed ${hashes.length === 1 ? "torrent" : "torrents"}`,
+        description: "Removed from qBittorrent; ongoing downloads and files on disk kept",
+        variant: "info",
+      });
+    } catch (err) {
+      addToast({
+        title: "Failed to clear completed torrents",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setBusyControlKey(null);
+    }
+  };
+
   const activeDownloadsCount = useMemo(
     () => downloads.filter((d) => !isTorrentCompleted(d)).length,
     [downloads],
@@ -906,18 +936,36 @@ export function TorrentsPage() {
                 {downloads.length} tracked {downloads.length === 1 ? "torrent" : "torrents"} (tag:
                 beryl)
               </span>
-              <button
-                type="button"
-                disabled={isLoadingDownloads}
-                onClick={() => void fetchDownloads(false)}
-                className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
-              >
-                <RefreshCw
-                  strokeWidth={1.5}
-                  className={`h-4 w-4 text-[#9BB0BE] ${isLoadingDownloads ? "animate-spin" : ""}`}
-                />
-                <span>Refresh</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={completedDownloads.length === 0 || busyControlKey !== null}
+                  onClick={() => void handleClearCompleted()}
+                  title="Remove completed torrents from qBittorrent without affecting ongoing downloads or files on disk"
+                  className="gem-btn gem-btn-garnet gem-btn-sm h-8 gap-1.5 px-3 text-xs disabled:opacity-45"
+                >
+                  <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                  <span>
+                    {isClearingCompleted
+                      ? "Clearing..."
+                      : completedDownloads.length > 0
+                        ? `Clear Completed (${completedDownloads.length})`
+                        : "Clear Completed"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isLoadingDownloads}
+                  onClick={() => void fetchDownloads(false)}
+                  className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                >
+                  <RefreshCw
+                    strokeWidth={1.5}
+                    className={`h-4 w-4 text-[#9BB0BE] ${isLoadingDownloads ? "animate-spin" : ""}`}
+                  />
+                  <span>Refresh</span>
+                </button>
+              </div>
             </div>
 
             {downloadsError && (
@@ -959,7 +1007,8 @@ export function TorrentsPage() {
                   const paused = isTorrentPaused(torrent);
                   const completed = isTorrentCompleted(torrent);
                   const stateLabel = formatQBitState(torrent.state);
-                  const busy = busyControlKey?.startsWith(`${torrent.hash}:`) ?? false;
+                  const busy =
+                    isClearingCompleted || (busyControlKey?.startsWith(`${torrent.hash}:`) ?? false);
 
                   return (
                     <div

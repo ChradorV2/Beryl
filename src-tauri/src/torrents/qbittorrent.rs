@@ -866,6 +866,10 @@ mod tests {
         handler.control_torrent("abc123", "pause", false).await.unwrap();
         handler.control_torrent("abc123", "resume", false).await.unwrap();
         handler.control_torrent("abc123", "remove", true).await.unwrap();
+        handler
+            .control_torrent("done1|done2", "remove", false)
+            .await
+            .unwrap();
 
         let recorded = log.lock().unwrap();
         assert!(recorded.iter().any(|r| r.target == "/api/v2/torrents/stop"));
@@ -878,6 +882,9 @@ mod tests {
         assert!(recorded.iter().any(|r| r.target == "/api/v2/torrents/delete"
             && r.body.contains("hashes=abc123")
             && r.body.contains("deleteFiles=true")));
+        assert!(recorded.iter().any(|r| r.target == "/api/v2/torrents/delete"
+            && r.body.contains("hashes=done1%7Cdone2")
+            && r.body.contains("deleteFiles=false")));
     }
 
     #[test]

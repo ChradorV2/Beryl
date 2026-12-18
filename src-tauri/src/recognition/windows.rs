@@ -10,11 +10,35 @@ const KNOWN_VIDEO_PLAYERS: &[&str] = &[
     "mpc-be64.exe",
     "mpc-be.exe",
     "mpv.exe",
+    "mpvnet.exe",
     "vlc.exe",
     "potplayermini64.exe",
     "potplayermini.exe",
     "microsoft.media.player.exe",
     "wmplayer.exe",
+    "smplayer.exe",
+    "mpc-qt.exe",
+    "kmplayer.exe",
+    "kmplayer64.exe",
+    "gom.exe",
+    "gom64.exe",
+    "kodi.exe",
+    "screenbox.exe",
+    "haruna.exe",
+    "jellyfinmediaplayer.exe",
+    "plex.exe",
+];
+
+#[cfg(any(target_os = "windows", test))]
+const KNOWN_BROWSERS: &[&str] = &[
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "brave.exe",
+    "opera.exe",
+    "vivaldi.exe",
+    "zen.exe",
+    "floorp.exe",
 ];
 
 #[cfg(any(target_os = "windows", test))]
@@ -28,11 +52,21 @@ const IDLE_PLAYER_TITLES: &[&str] = &[
     "mpc-hc64",
     "mpc-be",
     "mpc-be64",
+    "mpc-qt",
     "vlc",
     "vlc media player",
     "mpv",
+    "mpv.net",
     "potplayer",
     "daum potplayer",
+    "smplayer",
+    "kmplayer",
+    "gom player",
+    "kodi",
+    "screenbox",
+    "haruna",
+    "jellyfin media player",
+    "plex",
     "no file opened",
 ];
 
@@ -80,7 +114,12 @@ impl MediaDetector for WindowsMediaDetector {
     async fn detect_active(&self) -> Option<DetectedMedia> {
         #[cfg(target_os = "windows")]
         {
-            let (windows, smtc) = capture_windows_snapshot().await;
+            let (windows, smtc) = capture_windows_snapshot(
+                &self.allowed_players,
+                &self.blocked_processes,
+                &self.video_extensions,
+            )
+            .await;
             select_active_media(
                 &windows,
                 &smtc,
@@ -126,6 +165,30 @@ pub(crate) struct SmtcSessionInfo {
 }
 
 #[cfg(any(target_os = "windows", test))]
+pub(crate) fn should_query_smtc(
+    windows: &[WindowInfo],
+    allowed_players: &[String],
+    blocked_processes: &[String],
+    video_extensions: &[String],
+) -> bool {
+    let normalized_exts = normalize_extensions(video_extensions);
+
+    windows.iter().any(|win| {
+        let proc_norm = normalize_process_name(&win.process_name);
+        if proc_norm.is_empty() || is_process_blocked(&proc_norm, blocked_processes) {
+            return false;
+        }
+        let is_explicitly_allowed = is_process_in_list(&proc_norm, allowed_players);
+        if is_known_browser(&proc_norm) {
+            return is_explicitly_allowed;
+        }
+        is_known_player(&proc_norm)
+            || is_explicitly_allowed
+            || title_has_video_extension(&win.title, &normalized_exts)
+    })
+}
+
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn select_active_media(
     windows: &[WindowInfo],
     smtc: &[SmtcSessionInfo],
@@ -143,10 +206,41 @@ pub(crate) fn select_active_media(
             continue;
         }
 
-        let is_known_or_allowed =
-            is_known_player(&proc_norm) || is_process_in_list(&proc_norm, allowed_players);
+        let is_browser = is_known_browser(&proc_norm);
+        let is_explicitly_allowed = is_process_in_list(&proc_norm, allowed_players);
+        let is_known_video = is_known_player(&proc_norm);
         let has_ext = title_has_video_extension(&win.title, &normalized_exts);
 
+        if is_browser {
+            if !is_explicitly_allowed {
+                continue;
+            }
+            let matched_smtc = find_matching_smtc(smtc, &proc_norm, &win.title);
+            let (raw_title, is_paused) = if let Some(session) =
+                matched_smtc.filter(|s| !s.title.trim().is_empty())
+            {
+                (
+                    session.title.trim().to_string(),
+                    session.status == SmtcStatus::Paused,
+                )
+            } else if has_ext {
+                (win.title.trim().to_string(), false)
+            } else {
+                // Opted-in browser with no active media session: skip scanning regular tabs.
+                continue;
+            };
+
+            if !raw_title.is_empty() {
+                known_candidates.push(DetectedMedia {
+                    raw_title,
+                    player_name: friendly_player_name(&proc_norm),
+                    is_paused,
+                });
+            }
+            continue;
+        }
+
+        let is_known_or_allowed = is_known_video || is_explicitly_allowed;
         if !is_known_or_allowed && !has_ext {
             continue;
         }
@@ -191,7 +285,7 @@ pub(crate) fn select_active_media(
         return Some(best);
     }
 
-    select_smtc_fallback(smtc, blocked_processes)
+    select_allowed_smtc_fallback(smtc, allowed_players, blocked_processes)
 }
 
 #[cfg(any(target_os = "windows", test))]
@@ -207,16 +301,22 @@ fn pick_preferred_candidate(candidates: Vec<DetectedMedia>) -> Option<DetectedMe
 }
 
 #[cfg(any(target_os = "windows", test))]
-fn select_smtc_fallback(
+fn select_allowed_smtc_fallback(
     smtc: &[SmtcSessionInfo],
+    allowed_players: &[String],
     blocked_processes: &[String],
 ) -> Option<DetectedMedia> {
+    if allowed_players.is_empty() {
+        return None;
+    }
+
     let mut active: Vec<&SmtcSessionInfo> = smtc
         .iter()
         .filter(|s| {
             matches!(s.status, SmtcStatus::Playing | SmtcStatus::Paused)
                 && !s.title.trim().is_empty()
-                && !is_smtc_app_blocked(&s.app_id, blocked_processes)
+                && is_smtc_app_in_list(&s.app_id, allowed_players)
+                && !is_smtc_app_in_list(&s.app_id, blocked_processes)
         })
         .collect();
 
@@ -309,6 +409,11 @@ fn is_known_player(proc_norm: &str) -> bool {
 }
 
 #[cfg(any(target_os = "windows", test))]
+fn is_known_browser(proc_norm: &str) -> bool {
+    KNOWN_BROWSERS.contains(&proc_norm)
+}
+
+#[cfg(any(target_os = "windows", test))]
 fn is_process_blocked(proc_norm: &str, blocked_processes: &[String]) -> bool {
     is_process_in_list(proc_norm, blocked_processes)
 }
@@ -327,7 +432,7 @@ fn is_process_in_list(proc_norm: &str, list: &[String]) -> bool {
 }
 
 #[cfg(any(target_os = "windows", test))]
-fn is_smtc_app_blocked(app_id: &str, blocked_processes: &[String]) -> bool {
+fn is_smtc_app_in_list(app_id: &str, list: &[String]) -> bool {
     let app_lower = app_id.to_ascii_lowercase();
     if app_lower.is_empty() {
         return false;
@@ -335,7 +440,7 @@ fn is_smtc_app_blocked(app_id: &str, blocked_processes: &[String]) -> bool {
     let app_base = normalize_process_name(&app_lower);
     let app_base_stem = app_base.strip_suffix(".exe").unwrap_or(&app_base);
 
-    blocked_processes.iter().any(|item| {
+    list.iter().any(|item| {
         let norm = normalize_process_name(item);
         if norm.is_empty() {
             return false;
@@ -425,11 +530,29 @@ fn friendly_player_name(proc_norm: &str) -> String {
     match proc_norm {
         "mpc-hc64.exe" | "mpc-hc.exe" => "MPC-HC".to_string(),
         "mpc-be64.exe" | "mpc-be.exe" => "MPC-BE".to_string(),
+        "mpc-qt.exe" => "MPC-QT".to_string(),
         "mpv.exe" => "mpv".to_string(),
+        "mpvnet.exe" => "mpv.net".to_string(),
         "vlc.exe" => "VLC".to_string(),
         "potplayermini64.exe" | "potplayermini.exe" => "PotPlayer".to_string(),
         "microsoft.media.player.exe" => "Media Player".to_string(),
         "wmplayer.exe" => "Windows Media Player".to_string(),
+        "smplayer.exe" => "SMPlayer".to_string(),
+        "kmplayer.exe" | "kmplayer64.exe" => "KMPlayer".to_string(),
+        "gom.exe" | "gom64.exe" => "GOM Player".to_string(),
+        "kodi.exe" => "Kodi".to_string(),
+        "screenbox.exe" => "Screenbox".to_string(),
+        "haruna.exe" => "Haruna".to_string(),
+        "jellyfinmediaplayer.exe" => "Jellyfin Media Player".to_string(),
+        "plex.exe" => "Plex".to_string(),
+        "chrome.exe" => "Chrome".to_string(),
+        "msedge.exe" => "Microsoft Edge".to_string(),
+        "firefox.exe" => "Firefox".to_string(),
+        "brave.exe" => "Brave".to_string(),
+        "opera.exe" => "Opera".to_string(),
+        "vivaldi.exe" => "Vivaldi".to_string(),
+        "zen.exe" => "Zen Browser".to_string(),
+        "floorp.exe" => "Floorp".to_string(),
         other => other
             .strip_suffix(".exe")
             .unwrap_or(other)
@@ -452,6 +575,21 @@ fn friendly_smtc_player_name(app_id: &str) -> String {
     if contains_token(&lower, "firefox") {
         return "Firefox".to_string();
     }
+    if contains_token(&lower, "brave") {
+        return "Brave".to_string();
+    }
+    if contains_token(&lower, "opera") {
+        return "Opera".to_string();
+    }
+    if contains_token(&lower, "vivaldi") {
+        return "Vivaldi".to_string();
+    }
+    if contains_token(&lower, "zen") {
+        return "Zen Browser".to_string();
+    }
+    if contains_token(&lower, "floorp") {
+        return "Floorp".to_string();
+    }
     let norm = normalize_process_name(&lower);
     let known = friendly_player_name(&norm);
     if known.is_empty() {
@@ -462,15 +600,25 @@ fn friendly_smtc_player_name(app_id: &str) -> String {
 }
 
 #[cfg(target_os = "windows")]
-async fn capture_windows_snapshot() -> (Vec<WindowInfo>, Vec<SmtcSessionInfo>) {
-    let windows_fut = tokio::task::spawn_blocking(platform::enumerate_visible_windows);
-    let smtc_fut = tokio::time::timeout(
+async fn capture_windows_snapshot(
+    allowed_players: &[String],
+    blocked_processes: &[String],
+    video_extensions: &[String],
+) -> (Vec<WindowInfo>, Vec<SmtcSessionInfo>) {
+    let windows = tokio::task::spawn_blocking(platform::enumerate_visible_windows)
+        .await
+        .unwrap_or_default();
+
+    if !should_query_smtc(&windows, allowed_players, blocked_processes, video_extensions) {
+        return (windows, Vec::new());
+    }
+
+    let smtc = match tokio::time::timeout(
         std::time::Duration::from_millis(1500),
         tokio::task::spawn_blocking(platform::query_smtc_sessions),
-    );
-    let (windows_res, smtc_res) = tokio::join!(windows_fut, smtc_fut);
-    let windows = windows_res.unwrap_or_default();
-    let smtc = match smtc_res {
+    )
+    .await
+    {
         Ok(Ok(list)) => list,
         _ => Vec::new(),
     };
@@ -810,41 +958,150 @@ mod tests {
     #[test]
     fn handles_video_extension_fallback_and_browser_smtc() {
         let ext_window = vec![WindowInfo {
-            title: "[Judas] Mob Psycho 100 II - 03.mkv - SMPlayer".into(),
-            process_name: "smplayer.exe".into(),
+            title: "[Judas] Mob Psycho 100 II - 03.mkv - UnknownPlayer".into(),
+            process_name: "unknownplayer.exe".into(),
         }];
         let ext_detected =
             select_active_media(&ext_window, &[], &[], &[], &["mkv".into()]).unwrap();
-        assert_eq!(ext_detected.player_name, "smplayer");
+        assert_eq!(ext_detected.player_name, "unknownplayer");
         assert_eq!(
             ext_detected.raw_title,
-            "[Judas] Mob Psycho 100 II - 03.mkv - SMPlayer"
+            "[Judas] Mob Psycho 100 II - 03.mkv - UnknownPlayer"
         );
 
-        // Browser SMTC fallback when no video-player window is open.
-        let browser_smtc = vec![SmtcSessionInfo {
-            app_id: "Chrome".into(),
-            title: "Sousou no Frieren Episode 09".into(),
-            status: SmtcStatus::Playing,
-            is_current: true,
+        // Unselected browser and music SMTC sessions must be ignored by default.
+        let browser_and_music_smtc = vec![
+            SmtcSessionInfo {
+                app_id: "Chrome".into(),
+                title: "Sousou no Frieren Episode 09".into(),
+                status: SmtcStatus::Playing,
+                is_current: true,
+            },
+            SmtcSessionInfo {
+                app_id: "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App".into(),
+                title: "Some Track".into(),
+                status: SmtcStatus::Playing,
+                is_current: false,
+            },
+            SmtcSessionInfo {
+                app_id: "Spotify.exe".into(),
+                title: "Another Song".into(),
+                status: SmtcStatus::Playing,
+                is_current: false,
+            },
+        ];
+        assert_eq!(
+            select_active_media(&[], &browser_and_music_smtc, &[], &[], &default_exts()),
+            None
+        );
+
+        // Even a browser window title containing a video extension is ignored unless opted in.
+        let youtube_mp4_window = vec![WindowInfo {
+            title: "My Test Video.mp4 - YouTube - Google Chrome".into(),
+            process_name: "chrome.exe".into(),
         }];
-        let browser_detected =
-            select_active_media(&[], &browser_smtc, &[], &[], &default_exts()).unwrap();
+        assert_eq!(
+            select_active_media(
+                &youtube_mp4_window,
+                &browser_and_music_smtc,
+                &[],
+                &[],
+                &default_exts()
+            ),
+            None
+        );
+
+        // Opting Chrome in via allowed_players enables browser SMTC detection.
+        let chrome_allowed = vec!["chrome.exe".to_string()];
+        let browser_detected = select_active_media(
+            &[WindowInfo {
+                title: "Inbox - Gmail - Google Chrome".into(),
+                process_name: "chrome.exe".into(),
+            }],
+            &browser_and_music_smtc,
+            &chrome_allowed,
+            &[],
+            &default_exts(),
+        )
+        .expect("opted-in Chrome SMTC should match");
         assert_eq!(browser_detected.player_name, "Chrome");
         assert_eq!(browser_detected.raw_title, "Sousou no Frieren Episode 09");
         assert!(!browser_detected.is_paused);
 
-        // Blocking chrome.exe suppresses browser SMTC fallback as well.
+        // Opted-in Chrome with NO active SMTC and no video extension must NOT scan random tab titles.
+        assert_eq!(
+            select_active_media(
+                &[WindowInfo {
+                    title: "Inbox - Gmail - Google Chrome".into(),
+                    process_name: "chrome.exe".into(),
+                }],
+                &[],
+                &chrome_allowed,
+                &[],
+                &default_exts(),
+            ),
+            None
+        );
+
+        // Blocking chrome.exe overrides allowed_players and suppresses detection.
         assert_eq!(
             select_active_media(
                 &[],
-                &browser_smtc,
-                &[],
+                &browser_and_music_smtc,
+                &chrome_allowed,
                 &["chrome.exe".into()],
                 &default_exts()
             ),
             None
         );
+    }
+
+    #[test]
+    fn recognizes_expanded_known_video_players_and_skips_smtc_when_none_open() {
+        let idle_desktop = vec![
+            WindowInfo {
+                title: "Lo-fi Beats - YouTube - Google Chrome".into(),
+                process_name: "chrome.exe".into(),
+            },
+            WindowInfo {
+                title: "Apple Music".into(),
+                process_name: "AppleMusic.exe".into(),
+            },
+            WindowInfo {
+                title: "notes.txt - Notepad".into(),
+                process_name: "notepad.exe".into(),
+            },
+        ];
+        assert!(!should_query_smtc(
+            &idle_desktop,
+            &[],
+            &[],
+            &default_exts()
+        ));
+
+        // Opting Chrome in enables SMTC polling when Chrome is open.
+        assert!(should_query_smtc(
+            &idle_desktop,
+            &["chrome.exe".into()],
+            &[],
+            &default_exts()
+        ));
+
+        // Known video player triggers SMTC check (unless blocked).
+        let mpvnet_win = vec![WindowInfo {
+            title: "[SubsPlease] Sousou no Frieren - 10.mkv - mpv.net".into(),
+            process_name: "mpvnet.exe".into(),
+        }];
+        assert!(should_query_smtc(&mpvnet_win, &[], &[], &default_exts()));
+        assert!(!should_query_smtc(
+            &mpvnet_win,
+            &[],
+            &["mpvnet.exe".into()],
+            &default_exts()
+        ));
+
+        let detected = select_active_media(&mpvnet_win, &[], &[], &[], &default_exts()).unwrap();
+        assert_eq!(detected.player_name, "mpv.net");
     }
 
     #[tokio::test]
@@ -870,7 +1127,7 @@ mod tests {
             select_active_media(
                 &[],
                 &smtc,
-                &[],
+                &["xアニメ_player".to_string()],
                 &["アニメ.exe".to_string()],
                 &default_exts()
             )

@@ -259,7 +259,7 @@ export function formatWeeksRemaining(weeks: number): string {
   return weeks === 1 ? "1w left" : `${weeks}w left`;
 }
 
-export type PlanToWatchSectionId = AiringStatus | "unknown";
+export type PlanToWatchSectionId = AiringStatus | "finishedThisSeason" | "unknown";
 
 export interface PlanToWatchSection {
   id: PlanToWatchSectionId;
@@ -267,21 +267,66 @@ export interface PlanToWatchSection {
   entries: AnimeEntry[];
 }
 
-export function groupPlanToWatchByAiring(entries: AnimeEntry[]): PlanToWatchSection[] {
+const ISO_YEAR_MONTH_RE = /^(\d{4})-(\d{2})(?:-\d{2})?$/;
+
+function monthToSeason(month1Based: number): "winter" | "spring" | "summer" | "fall" | null {
+  if (month1Based >= 1 && month1Based <= 3) return "winter";
+  if (month1Based >= 4 && month1Based <= 6) return "spring";
+  if (month1Based >= 7 && month1Based <= 9) return "summer";
+  if (month1Based >= 10 && month1Based <= 12) return "fall";
+  return null;
+}
+
+function isFinishedThisSeason(entry: AnimeEntry, nowMs: number): boolean {
+  if (entry.airingStatus !== "finishedAiring") {
+    return false;
+  }
+
+  const now = new Date(nowMs);
+  const currentYear = now.getUTCFullYear();
+  const currentSeason = monthToSeason(now.getUTCMonth() + 1);
+  if (!currentSeason) return false;
+
+  const endRaw = entry.endDate?.trim();
+  if (endRaw) {
+    const match = ISO_YEAR_MONTH_RE.exec(endRaw);
+    if (match) {
+      const endYear = Number(match[1]);
+      const endSeason = monthToSeason(Number(match[2]));
+      if (endSeason !== null) {
+        return endYear === currentYear && endSeason === currentSeason;
+      }
+    }
+  }
+
+  return (
+    entry.seasonYear === currentYear &&
+    entry.season?.trim().toLowerCase() === currentSeason
+  );
+}
+
+export function groupPlanToWatchByAiring(
+  entries: AnimeEntry[],
+  nowMs: number = Date.now(),
+): PlanToWatchSection[] {
   const buckets: Record<PlanToWatchSectionId, AnimeEntry[]> = {
     currentlyAiring: [],
+    finishedThisSeason: [],
     finishedAiring: [],
     notYetAired: [],
     unknown: [],
   };
 
   for (const entry of entries) {
-    const key: PlanToWatchSectionId = entry.airingStatus ?? "unknown";
+    const key: PlanToWatchSectionId = isFinishedThisSeason(entry, nowMs)
+      ? "finishedThisSeason"
+      : (entry.airingStatus ?? "unknown");
     buckets[key].push(entry);
   }
 
   const ordered: Array<{ id: PlanToWatchSectionId; label: string }> = [
     { id: "currentlyAiring", label: "Currently Airing" },
+    { id: "finishedThisSeason", label: "Finished This Season" },
     { id: "finishedAiring", label: "Finished Airing" },
     { id: "notYetAired", label: "Not Aired Yet" },
     { id: "unknown", label: "Unknown Airing Status" },

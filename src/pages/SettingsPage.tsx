@@ -92,6 +92,92 @@ const DEFAULT_SETTINGS: AppSettings = {
   githubRepo: null,
 };
 
+interface RecognitionSourcePreset {
+  id: string;
+  label: string;
+  processes: string[];
+  defaultEnabled: boolean;
+}
+
+const RECOGNITION_VIDEO_PLAYERS: RecognitionSourcePreset[] = [
+  { id: "mpc-hc", label: "MPC-HC", processes: ["mpc-hc64.exe", "mpc-hc.exe"], defaultEnabled: true },
+  { id: "mpc-be", label: "MPC-BE", processes: ["mpc-be64.exe", "mpc-be.exe"], defaultEnabled: true },
+  { id: "mpv", label: "mpv", processes: ["mpv.exe"], defaultEnabled: true },
+  { id: "mpvnet", label: "mpv.net", processes: ["mpvnet.exe"], defaultEnabled: true },
+  { id: "vlc", label: "VLC", processes: ["vlc.exe"], defaultEnabled: true },
+  {
+    id: "potplayer",
+    label: "PotPlayer",
+    processes: ["potplayermini64.exe", "potplayermini.exe"],
+    defaultEnabled: true,
+  },
+  {
+    id: "wmp",
+    label: "Windows Media Player",
+    processes: ["microsoft.media.player.exe", "wmplayer.exe"],
+    defaultEnabled: true,
+  },
+  { id: "smplayer", label: "SMPlayer", processes: ["smplayer.exe"], defaultEnabled: true },
+  { id: "mpc-qt", label: "MPC-QT", processes: ["mpc-qt.exe"], defaultEnabled: true },
+  {
+    id: "kmplayer",
+    label: "KMPlayer",
+    processes: ["kmplayer.exe", "kmplayer64.exe"],
+    defaultEnabled: true,
+  },
+  { id: "gom", label: "GOM Player", processes: ["gom.exe", "gom64.exe"], defaultEnabled: true },
+  { id: "kodi", label: "Kodi", processes: ["kodi.exe"], defaultEnabled: true },
+  { id: "screenbox", label: "Screenbox", processes: ["screenbox.exe"], defaultEnabled: true },
+  { id: "haruna", label: "Haruna", processes: ["haruna.exe"], defaultEnabled: true },
+  {
+    id: "jellyfin",
+    label: "Jellyfin Media Player",
+    processes: ["jellyfinmediaplayer.exe"],
+    defaultEnabled: true,
+  },
+  { id: "plex", label: "Plex", processes: ["plex.exe"], defaultEnabled: true },
+];
+
+const RECOGNITION_BROWSERS: RecognitionSourcePreset[] = [
+  { id: "chrome", label: "Google Chrome", processes: ["chrome.exe"], defaultEnabled: false },
+  { id: "msedge", label: "Microsoft Edge", processes: ["msedge.exe"], defaultEnabled: false },
+  { id: "firefox", label: "Mozilla Firefox", processes: ["firefox.exe"], defaultEnabled: false },
+  { id: "brave", label: "Brave", processes: ["brave.exe"], defaultEnabled: false },
+  { id: "opera", label: "Opera", processes: ["opera.exe"], defaultEnabled: false },
+  { id: "vivaldi", label: "Vivaldi", processes: ["vivaldi.exe"], defaultEnabled: false },
+  { id: "zen", label: "Zen Browser", processes: ["zen.exe"], defaultEnabled: false },
+  { id: "floorp", label: "Floorp", processes: ["floorp.exe"], defaultEnabled: false },
+];
+
+function normalizeProcessStem(raw: string): string {
+  const trimmed = raw.trim();
+  const base = trimmed.split(/[\\/]/).pop()?.trim().toLowerCase() ?? "";
+  return base.endsWith(".exe") ? base.slice(0, -4) : base;
+}
+
+function hasAnyProcess(list: string[], targets: string[]): boolean {
+  const stems = new Set(list.map(normalizeProcessStem).filter(Boolean));
+  return targets.some((t) => stems.has(normalizeProcessStem(t)));
+}
+
+function removeProcesses(list: string[], targets: string[]): string[] {
+  const targetStems = new Set(targets.map(normalizeProcessStem));
+  return list.filter((item) => !targetStems.has(normalizeProcessStem(item)));
+}
+
+function addProcesses(list: string[], targets: string[]): string[] {
+  const existing = new Set(list.map(normalizeProcessStem).filter(Boolean));
+  const next = [...list];
+  for (const target of targets) {
+    const stem = normalizeProcessStem(target);
+    if (stem && !existing.has(stem)) {
+      next.push(target);
+      existing.add(stem);
+    }
+  }
+  return next;
+}
+
 function parseCsvList(raw: string): string[] {
   return raw
     .split(",")
@@ -184,7 +270,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.1.4");
+  const [appVersion, setAppVersion] = useState("1.1.5");
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
@@ -1076,8 +1162,59 @@ export function SettingsPage() {
     </div>
   );
 
-  const renderRecognitionSection = () => (
-    <div className="mineral-panel space-y-5 p-5">
+  const renderRecognitionSection = () => {
+    const currentAllowed = parseCsvList(allowedPlayersText);
+    const currentBlocked = parseCsvList(blockedProcessesText);
+
+    const isSourceEnabled = (source: RecognitionSourcePreset): boolean => {
+      if (hasAnyProcess(currentBlocked, source.processes)) {
+        return false;
+      }
+      if (source.defaultEnabled) {
+        return true;
+      }
+      return hasAnyProcess(currentAllowed, source.processes);
+    };
+
+    const handleToggleRecognitionSource = (
+      source: RecognitionSourcePreset,
+      checked: boolean,
+    ) => {
+      let nextAllowed = currentAllowed;
+      let nextBlocked = currentBlocked;
+
+      if (source.defaultEnabled) {
+        if (checked) {
+          nextBlocked = removeProcesses(nextBlocked, source.processes);
+        } else {
+          nextBlocked = addProcesses(nextBlocked, source.processes);
+          nextAllowed = removeProcesses(nextAllowed, source.processes);
+        }
+      } else {
+        if (checked) {
+          nextAllowed = addProcesses(nextAllowed, source.processes);
+          nextBlocked = removeProcesses(nextBlocked, source.processes);
+        } else {
+          nextAllowed = removeProcesses(nextAllowed, source.processes);
+        }
+      }
+
+      setAllowedPlayersText(nextAllowed.join(", "));
+      setBlockedProcessesText(nextBlocked.join(", "));
+      void persistSettings(
+        buildCurrentSettings({
+          allowedPlayers: nextAllowed,
+          blockedProcesses: nextBlocked,
+        }),
+        { silentSuccess: true },
+      );
+    };
+
+    const enabledVideoCount = RECOGNITION_VIDEO_PLAYERS.filter(isSourceEnabled).length;
+    const enabledBrowserCount = RECOGNITION_BROWSERS.filter(isSourceEnabled).length;
+
+    return (
+      <div className="mineral-panel space-y-5 p-5">
       <div>
         <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
           Automatic Media Player Recognition
@@ -1254,9 +1391,84 @@ export function SettingsPage() {
         </div>
       </div>
 
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#9BB0BE]">Detected players &amp; browsers</span>
+          <span className="font-mono text-[11px] text-[#758D9D]">
+            {enabledVideoCount}/{RECOGNITION_VIDEO_PLAYERS.length} players ·{" "}
+            {enabledBrowserCount}/{RECOGNITION_BROWSERS.length} browsers
+          </span>
+        </div>
+
+        <div
+          data-testid="recognition-sources-list"
+          className="mineral-well max-h-56 space-y-4 overflow-y-auto p-3.5"
+        >
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#758D9D]">
+              <span>Video Players</span>
+              <span>On by default</span>
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {RECOGNITION_VIDEO_PLAYERS.map((player) => (
+                <label
+                  key={player.id}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-xs text-[#EDF4F7] transition-colors hover:bg-[#142029]"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={player.label}
+                      checked={isSourceEnabled(player)}
+                      onChange={(e) => handleToggleRecognitionSource(player, e.target.checked)}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
+                    />
+                    <span className="truncate">{player.label}</span>
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 font-mono text-[10px] text-[#758D9D]">
+                    {player.processes[0]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-[#76C6D8]/10 pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] uppercase tracking-wider text-[#758D9D]">
+              <span>Web Browsers</span>
+              <span className="normal-case tracking-normal text-[#758D9D]">
+                Off by default to prevent YouTube/music CPU spikes
+              </span>
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {RECOGNITION_BROWSERS.map((browser) => (
+                <label
+                  key={browser.id}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-xs text-[#EDF4F7] transition-colors hover:bg-[#142029]"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={browser.label}
+                      checked={isSourceEnabled(browser)}
+                      onChange={(e) => handleToggleRecognitionSource(browser, e.target.checked)}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-[#76C6D8]/30 bg-[#0B1217] accent-[#38A3B8]"
+                    />
+                    <span className="truncate">{browser.label}</span>
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 font-mono text-[10px] text-[#758D9D]">
+                    {browser.processes[0]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
-          <span>Allowed media players (comma-separated)</span>
+          <span>Custom allowed players (comma-separated)</span>
           <input
             type="text"
             value={allowedPlayersText}
@@ -1275,7 +1487,7 @@ export function SettingsPage() {
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
-            placeholder="mpv, vlc, mpc-hc64"
+            placeholder="customplayer, chrome"
             className={`${inputClass} font-mono`}
           />
         </label>
@@ -1300,13 +1512,14 @@ export function SettingsPage() {
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
-            placeholder="chrome, msedge"
+            placeholder="vlc, wmplayer"
             className={`${inputClass} font-mono`}
           />
         </label>
       </div>
     </div>
-  );
+    );
+  };
 
   const renderTorrentsSection = () => (
     <div className="mineral-panel space-y-5 p-5">

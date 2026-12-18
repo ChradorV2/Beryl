@@ -268,7 +268,7 @@ function PaginationBar({
 
 function SkeletonGrid({ count = 12 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
       {Array.from({ length: count }, (_, idx) => (
         <div
           key={idx}
@@ -956,7 +956,7 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                 {searchResults.map((item) => (
                   <CatalogAnimeCard
                     key={`${item.service}:${item.serviceId}`}
@@ -1043,7 +1043,7 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                 {topItems.map((item, idx) => (
                   <CatalogAnimeCard
                     key={`${item.service}:${item.serviceId}`}
@@ -1195,7 +1195,7 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                 {mangaSearchResults.map((item) => (
                   <CatalogMangaCard
                     key={`${item.service}:${item.serviceId}`}
@@ -1282,7 +1282,7 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                 {topMangaItems.map((item, idx) => (
                   <CatalogMangaCard
                     key={`${item.service}:${item.serviceId}`}
@@ -1421,7 +1421,7 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                 {seasonItems.map((item) => (
                   <CatalogAnimeCard
                     key={`${item.service}:${item.serviceId}`}

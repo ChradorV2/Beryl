@@ -26,6 +26,7 @@ const LIST_BUCKETS: Array<{ id: ListBucket; label: string }> = [
 
 const AIRING_SECTION_DOT_CLASSES: Record<PlanToWatchSectionId, string> = {
   currentlyAiring: "bg-[#4CC38A]",
+  finishedThisSeason: "bg-[#67D0E4]",
   finishedAiring: "bg-[#7289DA]",
   notYetAired: "bg-[#D9A14A]",
   unknown: "bg-[#85858B]",
@@ -107,6 +108,7 @@ export function AnimeListPage() {
     const counts: Record<PlanToWatchSectionId | "all", number> = {
       all: visibleEntries.length,
       currentlyAiring: 0,
+      finishedThisSeason: 0,
       finishedAiring: 0,
       notYetAired: 0,
       unknown: 0,
@@ -230,6 +232,7 @@ export function AnimeListPage() {
             [
               { id: "all", label: "All" },
               { id: "currentlyAiring", label: "Currently Airing" },
+              { id: "finishedThisSeason", label: "Finished This Season" },
               { id: "finishedAiring", label: "Finished Airing" },
               { id: "notYetAired", label: "Not Aired Yet" },
               ...(ptwSectionCounts.unknown > 0
@@ -320,7 +323,7 @@ export function AnimeListPage() {
               </div>
 
               {viewMode === "grid" ? (
-                <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                   {section.entries.map((entry) => (
                     <AnimeCard key={entry.id} entry={entry} variant="grid" />
                   ))}
@@ -337,7 +340,7 @@ export function AnimeListPage() {
         </div>
         )
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
           {visibleEntries.map((entry) => (
             <AnimeCard
               key={entry.id}

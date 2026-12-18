@@ -138,7 +138,12 @@ fn match_fuzzy(
     entries: &[AnimeEntry],
     overrides: &HashMap<i64, AnimeOverride>,
 ) -> Option<(usize, f32)> {
-    // Tier 3: Combined token-Jaccard + normalized Levenshtein above 0.72 threshold
+    // Tier 3: Combined token-Jaccard + normalized Levenshtein above 0.72 threshold.
+    let query_tokens: HashSet<&str> = query.split_whitespace().collect();
+    if query_tokens.is_empty() {
+        return None;
+    }
+    let query_chars: Vec<char> = query.chars().collect();
     let mut best: Option<(usize, f32)> = None;
     for (idx, entry) in entries.iter().enumerate() {
         let mut candidates: Vec<&str> = entry_titles(entry).collect();
@@ -153,7 +158,14 @@ fn match_fuzzy(
             if cand_norm.is_empty() {
                 continue;
             }
-            let score = combined_similarity(query, &cand_norm);
+            let min_score = best.map_or(FUZZY_THRESHOLD, |(_, s)| s);
+            let score = combined_similarity_bounded(
+                query,
+                &query_tokens,
+                &query_chars,
+                &cand_norm,
+                min_score,
+            );
             if score >= FUZZY_THRESHOLD && best.is_none_or(|(_, best_score)| score > best_score) {
                 best = Some((idx, score));
             }
@@ -215,7 +227,13 @@ pub fn normalize_title(input: &str) -> String {
     cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn combined_similarity(a: &str, b: &str) -> f32 {
+fn combined_similarity_bounded(
+    a: &str,
+    tokens_a: &HashSet<&str>,
+    a_chars: &[char],
+    b: &str,
+    min_threshold: f32,
+) -> f32 {
     if a.is_empty() || b.is_empty() {
         return 0.0;
     }
@@ -223,7 +241,6 @@ fn combined_similarity(a: &str, b: &str) -> f32 {
         return 1.0;
     }
 
-    let tokens_a: HashSet<&str> = a.split_whitespace().collect();
     let tokens_b: HashSet<&str> = b.split_whitespace().collect();
     let intersection = tokens_a.intersection(&tokens_b).count() as f32;
     let union = tokens_a.union(&tokens_b).count() as f32;
@@ -233,21 +250,30 @@ fn combined_similarity(a: &str, b: &str) -> f32 {
         0.0
     };
 
-    let len_a = a.chars().count();
-    let len_b = b.chars().count();
-    let max_len = len_a.max(len_b) as f32;
-    let lev_sim = if max_len > 0.0 {
-        1.0 - (levenshtein(a, b) as f32 / max_len)
-    } else {
-        0.0
-    };
+    // Exact upper bound: lev_sim <= 1.0, so 0.5 * jaccard + 0.5 < min_threshold guarantees a miss.
+    if 0.5 * jaccard + 0.5 < min_threshold {
+        return 0.0;
+    }
 
+    let b_chars: Vec<char> = b.chars().collect();
+    let len_a = a_chars.len();
+    let len_b = b_chars.len();
+    let max_len = len_a.max(len_b) as f32;
+    if max_len <= 0.0 {
+        return 0.0;
+    }
+
+    // Tighter upper bound: levenshtein >= |len_a - len_b|, so lev_sim <= min_len / max_len.
+    let min_len = len_a.min(len_b) as f32;
+    if 0.5 * jaccard + 0.5 * (min_len / max_len) < min_threshold {
+        return 0.0;
+    }
+
+    let lev_sim = 1.0 - (levenshtein_chars(a_chars, &b_chars) as f32 / max_len);
     0.5 * jaccard + 0.5 * lev_sim
 }
 
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a_chars: Vec<char> = a.chars().collect();
-    let b_chars: Vec<char> = b.chars().collect();
+fn levenshtein_chars(a_chars: &[char], b_chars: &[char]) -> usize {
     let m = a_chars.len();
     let n = b_chars.len();
 

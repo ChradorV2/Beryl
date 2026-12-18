@@ -225,7 +225,7 @@ export function CatalogAnimeCard({
                 disabled={addingStatus !== null}
                 aria-label="Add to Watching"
                 title="Add to Currently Watching"
-                className="gem-btn gem-btn-beryl gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
+                className="gem-btn gem-btn-beryl gem-btn-sm h-8 min-w-fit flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>{addingStatus === "watching" ? "Adding" : "+ Watching"}</span>
               </button>
@@ -235,7 +235,7 @@ export function CatalogAnimeCard({
                 disabled={addingStatus !== null}
                 aria-label="Add to Plan to Watch"
                 title="Add to Plan to Watch"
-                className="gem-btn gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
+                className="gem-btn gem-btn-sm h-8 min-w-fit flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>
                   {addingStatus === "planToWatch" ? "Adding" : "+ Plan to Watch"}

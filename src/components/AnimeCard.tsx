@@ -124,13 +124,13 @@ export function AnimeCard({
   };
 
   const listActionControls = (
-    <div className="flex flex-nowrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
       <button
         type="button"
         onClick={() => void handleStepEpisode(-1)}
         disabled={isUpdating || entry.episodesWatched <= 0}
         title={`Decrease episode for ${entry.title}`}
-        className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
+        className="gem-btn gem-btn-sapphire gem-btn-sm h-7 shrink-0 px-2 font-mono text-xs tabular-nums"
       >
         -1
       </button>
@@ -139,7 +139,7 @@ export function AnimeCard({
         onClick={() => void handleStepEpisode(1)}
         disabled={isUpdating || isAtMax}
         title={`Increase episode for ${entry.title}`}
-        className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
+        className="gem-btn gem-btn-beryl gem-btn-sm h-7 shrink-0 px-2 font-mono text-xs tabular-nums"
       >
         +1
       </button>
@@ -159,7 +159,7 @@ export function AnimeCard({
           onClick={() => void handlePlayNextEpisode()}
           disabled={isLaunching}
           title={`Play Episode ${nextLocalEp} from local library`}
-          className="gem-btn gem-btn-emerald gem-btn-sm h-7 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+          className="gem-btn gem-btn-emerald gem-btn-sm h-7 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
         >
           <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
           <span>Play Ep {nextLocalEp}</span>
@@ -170,7 +170,7 @@ export function AnimeCard({
         onClick={handleSearchNyaa}
         aria-label="Search on Nyaa"
         title={`Search "${entry.title}" on Nyaa`}
-        className="gem-btn gem-btn-sm h-7 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+        className="gem-btn gem-btn-sm h-7 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
       >
         <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
         <span>Nyaa</span>
@@ -180,45 +180,45 @@ export function AnimeCard({
 
   const gridActionControls = (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => void handleStepEpisode(-1)}
-          disabled={isUpdating || entry.episodesWatched <= 0}
-          title={`Decrease episode for ${entry.title}`}
-          className="gem-btn gem-btn-sapphire gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
-        >
-          -1
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleStepEpisode(1)}
-          disabled={isUpdating || isAtMax}
-          title={`Increase episode for ${entry.title}`}
-          className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2.5 font-mono text-xs tabular-nums"
-        >
-          +1
-        </button>
-        <div className="flex min-w-0 flex-1 justify-center">
-          {entry.meanScore != null && entry.meanScore > 0 && (
-            <span
-              data-testid="card-mean-score"
-              title={`MAL score: ${entry.meanScore.toFixed(2)}`}
-              className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
-            >
-              <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
-              <span>{entry.meanScore.toFixed(2)}</span>
-            </span>
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void handleStepEpisode(-1)}
+            disabled={isUpdating || entry.episodesWatched <= 0}
+            title={`Decrease episode for ${entry.title}`}
+            className="gem-btn gem-btn-sapphire gem-btn-sm h-7 shrink-0 px-2 font-mono text-xs tabular-nums"
+          >
+            -1
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleStepEpisode(1)}
+            disabled={isUpdating || isAtMax}
+            title={`Increase episode for ${entry.title}`}
+            className="gem-btn gem-btn-beryl gem-btn-sm h-7 shrink-0 px-2 font-mono text-xs tabular-nums"
+          >
+            +1
+          </button>
         </div>
+        {entry.meanScore != null && entry.meanScore > 0 && (
+          <span
+            data-testid="card-mean-score"
+            title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+            className={`inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+          >
+            <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+            <span>{entry.meanScore.toFixed(2)}</span>
+          </span>
+        )}
         <button
           type="button"
           onClick={handleSearchNyaa}
           aria-label="Search on Nyaa"
           title={`Search "${entry.title}" on Nyaa`}
-          className="gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs"
+          className="gem-btn gem-btn-sm h-7 shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
         >
-          <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+          <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
           <span>Nyaa</span>
         </button>
       </div>

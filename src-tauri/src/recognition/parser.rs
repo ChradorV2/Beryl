@@ -20,7 +20,14 @@ const PLAYER_SUFFIXES: &[&str] = &[
     " - mpc-hc",
     " - mpc-be64",
     " - mpc-be",
+    " - mpc-qt",
+    " - mpv.net",
     " - mpv",
+    " - smplayer",
+    " - kmplayer",
+    " - gom player",
+    " - screenbox",
+    " - haruna",
 ];
 
 const VIDEO_EXTENSIONS: &[&str] = &[".mkv", ".mp4", ".avi", ".webm", ".mov"];

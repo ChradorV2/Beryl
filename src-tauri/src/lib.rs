@@ -24,6 +24,10 @@ use crate::recognition::{MediaDetector, TrackerAction};
 
 const PLAYBACK_POLL_INTERVAL: Duration = Duration::from_secs(3);
 const PENDING_SYNC_RETRY_INTERVAL: Duration = Duration::from_secs(60);
+const PENDING_UPDATE_FOCUS_FILE: &str = "pending-update-focus";
+const PENDING_UPDATE_FOCUS_MAX_AGE_SECS: i64 = 600;
+#[cfg(target_os = "windows")]
+const SINGLE_INSTANCE_PIPE_NAME: &str = r"\\.\pipe\com.beryl.desktop.single_instance";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,7 +36,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let app_handle = app.handle();
+            if !acquire_single_instance(app_handle) {
+                app_handle.exit(0);
+                return Ok(());
+            }
+
             let data_root = resolve_data_root(app_handle)?;
+            std::fs::create_dir_all(&data_root)?;
+            commands::register_windows_aumid(&data_root);
             let db_path = data_root.join("data.db");
             let cache_dir = data_root.join("cache").join("images");
             std::fs::create_dir_all(&cache_dir)?;
@@ -55,8 +66,14 @@ pub fn run() {
 
             let initial_settings = state.db.load_settings().unwrap_or_default();
             let _ = commands::refresh_windows_startup_if_enabled(&initial_settings);
-            let launched_minimized_arg = std::env::args().any(|arg| arg == "--minimized");
-            if !(launched_minimized_arg || initial_settings.start_minimized) {
+            let startup_args: Vec<String> = std::env::args().collect();
+            let pending_update_focus =
+                consume_pending_update_focus_marker(&data_root, chrono::Utc::now().timestamp());
+            if should_show_window_on_startup(
+                initial_settings.start_minimized,
+                &startup_args,
+                pending_update_focus,
+            ) {
                 show_main_window(app_handle);
             }
 
@@ -165,7 +182,115 @@ pub fn is_running_portable() -> bool {
         .is_some()
 }
 
-fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
+pub(crate) fn write_pending_update_focus_marker(data_root: &std::path::Path) -> std::io::Result<()> {
+    write_pending_update_focus_marker_at(data_root, chrono::Utc::now().timestamp())
+}
+
+fn write_pending_update_focus_marker_at(
+    data_root: &std::path::Path,
+    now_secs: i64,
+) -> std::io::Result<()> {
+    std::fs::create_dir_all(data_root)?;
+    std::fs::write(
+        data_root.join(PENDING_UPDATE_FOCUS_FILE),
+        now_secs.to_string(),
+    )
+}
+
+pub(crate) fn consume_pending_update_focus_marker(
+    data_root: &std::path::Path,
+    now_secs: i64,
+) -> bool {
+    let marker_path = data_root.join(PENDING_UPDATE_FOCUS_FILE);
+    let Ok(raw) = std::fs::read_to_string(&marker_path) else {
+        return false;
+    };
+    let _ = std::fs::remove_file(&marker_path);
+    raw.trim()
+        .parse::<i64>()
+        .ok()
+        .is_some_and(|ts| now_secs.saturating_sub(ts) <= PENDING_UPDATE_FOCUS_MAX_AGE_SECS)
+}
+
+pub(crate) fn should_show_window_on_startup(
+    start_minimized: bool,
+    args: &[String],
+    pending_update_focus: bool,
+) -> bool {
+    if pending_update_focus || args.iter().any(|arg| arg == "--focus") {
+        return true;
+    }
+    let launched_minimized_arg = args.iter().any(|arg| arg == "--minimized");
+    !(launched_minimized_arg || start_minimized)
+}
+
+fn acquire_single_instance(app: &AppHandle) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let app_handle = app.clone();
+        let rt_handle = tauri::async_runtime::handle();
+        let _guard = rt_handle.inner().enter();
+        acquire_single_instance_on_pipe(SINGLE_INSTANCE_PIPE_NAME, move || {
+            show_main_window(&app_handle);
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        true
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn acquire_single_instance_on_pipe<F>(pipe_name: &str, on_activate: F) -> bool
+where
+    F: Fn() + Send + Sync + 'static,
+{
+    use std::io::Write;
+    use tokio::net::windows::named_pipe::ServerOptions;
+    use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+
+    match ServerOptions::new()
+        .first_pipe_instance(true)
+        .create(pipe_name)
+    {
+        Ok(mut server) => {
+            let owned_pipe_name = pipe_name.to_string();
+            tokio::spawn(async move {
+                loop {
+                    if server.connect().await.is_err() {
+                        break;
+                    }
+                    // Create the replacement pipe instance BEFORE dropping the connected one
+                    // so there is never an unprotected gap where a second instance could win.
+                    let next = ServerOptions::new().create(&owned_pipe_name);
+                    on_activate();
+                    match next {
+                        Ok(next_server) => server = next_server,
+                        Err(_) => break,
+                    }
+                }
+            });
+            true
+        }
+        Err(_) => {
+            unsafe {
+                let _ = AllowSetForegroundWindow(ASFW_ANY);
+            }
+            for _ in 0..10 {
+                if let Ok(mut client) = std::fs::OpenOptions::new().write(true).open(pipe_name) {
+                    let _ = client.write_all(b"ACTIVATE");
+                    let _ = client.flush();
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            false
+        }
+    }
+}
+
+pub(crate) fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
             if let Some(portable_dir) = resolve_portable_data_dir(exe_dir) {
@@ -381,5 +506,64 @@ mod tests {
             resolve_portable_data_dir(dir.path()),
             Some(dir.path().join("data"))
         );
+    }
+
+    #[test]
+    fn pending_update_focus_marker_is_one_shot_and_expires() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = 1_800_000_000i64;
+
+        assert!(!consume_pending_update_focus_marker(dir.path(), now));
+
+        write_pending_update_focus_marker_at(dir.path(), now).unwrap();
+        // First read consumes marker and returns true.
+        assert!(consume_pending_update_focus_marker(dir.path(), now + 30));
+        // Second read sees marker already deleted.
+        assert!(!consume_pending_update_focus_marker(dir.path(), now + 31));
+
+        // Stale marker (> 600s) is deleted and ignored.
+        write_pending_update_focus_marker_at(dir.path(), now).unwrap();
+        assert!(!consume_pending_update_focus_marker(dir.path(), now + 601));
+        assert!(!dir.path().join(PENDING_UPDATE_FOCUS_FILE).exists());
+    }
+
+    #[test]
+    fn startup_focus_overrides_start_minimized_after_update_or_focus_flag() {
+        let plain: Vec<String> = vec!["beryl.exe".into()];
+        let minimized: Vec<String> = vec!["beryl.exe".into(), "--minimized".into()];
+        let focused: Vec<String> = vec!["beryl.exe".into(), "--focus".into()];
+
+        assert!(should_show_window_on_startup(false, &plain, false));
+        assert!(!should_show_window_on_startup(true, &plain, false));
+        assert!(!should_show_window_on_startup(false, &minimized, false));
+
+        // Post-update relaunch always opens focused even with start_minimized enabled.
+        assert!(should_show_window_on_startup(true, &plain, true));
+        assert!(should_show_window_on_startup(true, &focused, false));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[tokio::test]
+    async fn single_instance_pipe_allows_first_and_signals_second() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        let pipe_name = format!(
+            r"\\.\pipe\com.beryl.desktop.test_single_instance.{}",
+            std::process::id()
+        );
+        let activations = Arc::new(AtomicUsize::new(0));
+        let counter = activations.clone();
+
+        let is_primary = acquire_single_instance_on_pipe(&pipe_name, move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        assert!(is_primary);
+
+        let second_is_primary = acquire_single_instance_on_pipe(&pipe_name, || {});
+        assert!(!second_is_primary);
+
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert_eq!(activations.load(Ordering::SeqCst), 1);
     }
 }

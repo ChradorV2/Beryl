@@ -225,7 +225,7 @@ export function CatalogMangaCard({
                 onClick={() => void handleAdd("reading")}
                 disabled={addingStatus !== null}
                 aria-label="Add to Reading"
-                className="gem-btn gem-btn-beryl gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
+                className="gem-btn gem-btn-beryl gem-btn-sm h-8 min-w-fit flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>{addingStatus === "reading" ? "Adding" : "+ Reading"}</span>
               </button>
@@ -234,7 +234,7 @@ export function CatalogMangaCard({
                 onClick={() => void handleAdd("planToRead")}
                 disabled={addingStatus !== null}
                 aria-label="Add to Plan to Read"
-                className="gem-btn gem-btn-sm h-8 flex-1 whitespace-nowrap px-2 text-xs"
+                className="gem-btn gem-btn-sm h-8 min-w-fit flex-1 whitespace-nowrap px-2 text-xs"
               >
                 <span>
                   {addingStatus === "planToRead" ? "Adding" : "+ Plan to Read"}

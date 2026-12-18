@@ -182,7 +182,7 @@ export function AnimeContextMenu({ entry, x, y, onClose }: AnimeContextMenuProps
       role="menu"
       aria-label={`${entry.title} actions`}
       style={{ left: pos.left, top: pos.top }}
-      className="mineral-panel fixed z-50 w-60 overflow-hidden py-1.5 shadow-[0_18px_44px_rgba(3,9,13,0.78)]"
+      className="mineral-panel fixed z-[70] w-60 overflow-hidden py-1.5 shadow-[0_18px_44px_rgba(3,9,13,0.78)]"
     >
       <button
         type="button"

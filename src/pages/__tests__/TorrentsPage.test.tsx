@@ -480,4 +480,100 @@ describe("TorrentsPage", () => {
     expect(screen.getByText(webRip.title)).toBeInTheDocument();
     expect(screen.getByText(bdRip.title)).toBeInTheDocument();
   });
+
+  it("clears only completed torrents from Downloads without affecting ongoing or paused downloads", async () => {
+    resetStore(null, makeQBitSettings());
+
+    const activeDl: QBitTorrentInfo = {
+      hash: "h-active-1",
+      name: "[SubsPlease] Active Episode - 01 (1080p).mkv",
+      size: 1_200_000_000,
+      progress: 0.42,
+      dlspeed: 3_000_000,
+      upspeed: 0,
+      eta: 200,
+      state: "downloading",
+      numSeeds: 18,
+      numLeechs: 5,
+      savePath: "D:\\Anime",
+    };
+    const pausedDl: QBitTorrentInfo = {
+      hash: "h-paused-1",
+      name: "[SubsPlease] Paused Episode - 02 (1080p).mkv",
+      size: 1_100_000_000,
+      progress: 0.15,
+      dlspeed: 0,
+      upspeed: 0,
+      eta: 8_640_000,
+      state: "pausedDL",
+      numSeeds: 10,
+      numLeechs: 2,
+      savePath: "D:\\Anime",
+    };
+    const doneSeeding: QBitTorrentInfo = {
+      hash: "h-done-1",
+      name: "[SubsPlease] Completed Episode - 03 (1080p).mkv",
+      size: 1_400_000_000,
+      progress: 1.0,
+      dlspeed: 0,
+      upspeed: 50_000,
+      eta: 8_640_000,
+      state: "uploading",
+      numSeeds: 40,
+      numLeechs: 3,
+      savePath: "D:\\Anime",
+    };
+    const doneStalled: QBitTorrentInfo = {
+      hash: "h-done-2",
+      name: "[SubsPlease] Completed Episode - 04 (1080p).mkv",
+      size: 1_350_000_000,
+      progress: 1.0,
+      dlspeed: 0,
+      upspeed: 0,
+      eta: 8_640_000,
+      state: "stalledUP",
+      numSeeds: 25,
+      numLeechs: 0,
+      savePath: "D:\\Anime",
+    };
+
+    let cleared = false;
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "get_qbittorrent_downloads") {
+        return Promise.resolve(
+          cleared ? [activeDl, pausedDl] : [activeDl, pausedDl, doneSeeding, doneStalled],
+        );
+      }
+      if (cmd === "control_qbittorrent_torrent") {
+        cleared = true;
+        return Promise.resolve(null);
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<TorrentsPage />);
+    fireEvent.click(screen.getByRole("tab", { name: /Downloads/i }));
+
+    expect(await screen.findByText(doneSeeding.name)).toBeInTheDocument();
+    const clearBtn = screen.getByRole("button", { name: /Clear Completed \(2\)/i });
+    expect(clearBtn).toBeEnabled();
+
+    fireEvent.click(clearBtn);
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("control_qbittorrent_torrent", {
+        hash: "h-done-1|h-done-2",
+        action: "remove",
+        deleteFiles: false,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(doneSeeding.name)).not.toBeInTheDocument();
+      expect(screen.queryByText(doneStalled.name)).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(activeDl.name)).toBeInTheDocument();
+    expect(screen.getByText(pausedDl.name)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Clear Completed$/i })).toBeDisabled();
+  });
 });

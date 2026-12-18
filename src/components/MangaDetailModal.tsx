@@ -15,7 +15,7 @@ import {
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
-import { RelatedEntriesSection } from "./RelatedEntriesSection";
+import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
 import { ScoreSelect } from "./ScoreSelect";
@@ -23,7 +23,6 @@ import { ScoreSelect } from "./ScoreSelect";
 export function MangaDetailModal() {
   const selectedMangaId = useAppStore((s) => s.selectedMangaId);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
-  const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
   const animeList = useAppStore((s) => s.animeList);
   const mangaList = useAppStore((s) => s.mangaList);
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
@@ -216,23 +215,7 @@ export function MangaDetailModal() {
   };
 
   const handleOpenRelated = (rel: RelatedMediaItem) => {
-    if (rel.mediaType === "manga") {
-      const tracked = mangaList.find((m) => m.malId === rel.malId);
-      if (tracked) {
-        setSelectedMangaId(tracked.id);
-        return;
-      }
-    } else if (rel.mediaType === "anime") {
-      const tracked = animeList.find((a) => a.malId === rel.malId);
-      if (tracked) {
-        setSelectedMangaId(null);
-        setSelectedAnimeId(tracked.id);
-        return;
-      }
-    }
-    void tauriApi.openExternalUrl(rel.url).catch(() => {
-      window.open(rel.url, "_blank", "noopener,noreferrer");
-    });
+    openRelatedMediaInApp(rel);
   };
 
   const handleDelete = async () => {

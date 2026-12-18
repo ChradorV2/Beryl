@@ -386,6 +386,53 @@ describe("SettingsPage", () => {
     expect(muteCheckbox).toBeDisabled();
   });
 
+  it("lets user toggle video players (default on) and web browsers (default off) in a scrollable recognition list", async () => {
+    resetStore(makeSettings({ allowedPlayers: [], blockedProcesses: [] }));
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "save_settings") return Promise.resolve(null);
+      return Promise.resolve(null);
+    });
+
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Recognition" }));
+
+    const listBox = screen.getByTestId("recognition-sources-list");
+    expect(listBox.className).toContain("overflow-y-auto");
+
+    const vlcCheckbox = within(listBox).getByLabelText(/^VLC\b/i);
+    const chromeCheckbox = within(listBox).getByLabelText(/Google Chrome/i);
+
+    expect(vlcCheckbox).toBeChecked();
+    expect(chromeCheckbox).not.toBeChecked();
+
+    // Disable built-in VLC -> adds vlc.exe to blockedProcesses
+    fireEvent.click(vlcCheckbox);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+        settings: expect.objectContaining({
+          blockedProcesses: expect.arrayContaining(["vlc.exe"]),
+        }),
+      });
+    });
+
+    // Enable Google Chrome -> adds chrome.exe to allowedPlayers
+    fireEvent.click(chromeCheckbox);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+        settings: expect.objectContaining({
+          allowedPlayers: expect.arrayContaining(["chrome.exe"]),
+        }),
+      });
+    });
+
+    // Re-enable VLC -> removes vlc.exe from blockedProcesses
+    fireEvent.click(vlcCheckbox);
+    await waitFor(() => {
+      const lastCall = invokeMock.mock.calls.filter(([cmd]) => cmd === "save_settings").at(-1);
+      expect(lastCall?.[1]?.settings?.blockedProcesses).not.toContain("vlc.exe");
+    });
+  });
+
   it("shows app version and supports checking and installing updates from GitHub Releases", async () => {
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === "get_app_version") return Promise.resolve("0.1.0");

@@ -408,7 +408,7 @@ export function MangaListPage() {
           )}
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
           {visibleEntries.map((entry) => (
             <MangaCard key={entry.id} entry={entry} variant="grid" />
           ))}

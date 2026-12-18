@@ -13,7 +13,7 @@ import {
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
-import { RelatedEntriesSection } from "./RelatedEntriesSection";
+import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
 
@@ -204,22 +204,7 @@ export function CatalogPreviewModal() {
   };
 
   const handleOpenRelated = (rel: RelatedMediaItem) => {
-    if (rel.mediaType === "anime") {
-      const tracked = animeList.find((a) => a.malId === rel.malId);
-      if (tracked) {
-        closeModal();
-        setSelectedAnimeId(tracked.id);
-        return;
-      }
-    } else if (rel.mediaType === "manga") {
-      const tracked = mangaList.find((m) => m.malId === rel.malId);
-      if (tracked) {
-        closeModal();
-        setSelectedMangaId(tracked.id);
-        return;
-      }
-    }
-    handleOpenExternal(rel.url);
+    openRelatedMediaInApp(rel);
   };
 
   const seasonLabel = previewAnime

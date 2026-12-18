@@ -508,6 +508,9 @@ pub async fn set_anime_override(
     override_data: AnimeOverride,
 ) -> Result<(), String> {
     set_anime_override_in_db(&state.db, override_data).map_err(err_str)?;
+    if let Ok(mut tracker) = state.tracker.lock() {
+        tracker.invalidate_cache();
+    }
 
     let state_clone = state.inner().clone();
     let app_clone = app.clone();
@@ -1157,46 +1160,149 @@ pub async fn open_external_url(url: String) -> Result<(), String> {
     open::that(trimmed).map_err(err_str)
 }
 
-#[tauri::command]
-pub async fn send_recognition_notification(
-    title: String,
-    body: String,
-    muted: bool,
-) -> Result<(), String> {
-    let safe_title = xml_escape(&title);
-    let safe_body = xml_escape(&body);
+pub const BERYL_AUMID: &str = "com.beryl.desktop";
+const BERYL_TOAST_ICON_PNG: &[u8] = include_bytes!("../../icons/128x128.png");
+
+pub(crate) fn ensure_toast_icon(data_root: &std::path::Path) -> Option<std::path::PathBuf> {
+    let icon_path = data_root.join("beryl-toast-icon.png");
+    let already_valid = std::fs::metadata(&icon_path)
+        .map(|meta| meta.len() == BERYL_TOAST_ICON_PNG.len() as u64)
+        .unwrap_or(false);
+    if !already_valid {
+        std::fs::create_dir_all(data_root).ok()?;
+        std::fs::write(&icon_path, BERYL_TOAST_ICON_PNG).ok()?;
+    }
+    Some(icon_path)
+}
+
+pub(crate) fn build_recognition_toast_xml(title: &str, body: &str, muted: bool) -> String {
+    let safe_title = xml_escape(title);
+    let safe_body = xml_escape(body);
     let audio_node = if muted {
         r#"<audio silent="true"/>"#
     } else {
         r#"<audio src="ms-winsoundevent:Notification.Default"/>"#
     };
+    format!(
+        "<toast><visual><binding template=\"ToastGeneric\"><text>{safe_title}</text><text>{safe_body}</text></binding></visual>{audio_node}</toast>"
+    )
+}
+
+#[cfg(all(target_os = "windows", not(test)))]
+pub(crate) fn register_windows_aumid(data_root: &std::path::Path) {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
+        RegCreateKeyExW, RegSetValueExW,
+    };
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+
+    let to_wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let aumid_w = to_wide(BERYL_AUMID);
+    unsafe {
+        let _ = SetCurrentProcessExplicitAppUserModelID(PCWSTR(aumid_w.as_ptr()));
+    }
+
+    let subkey = format!("Software\\Classes\\AppUserModelId\\{BERYL_AUMID}");
+    let subkey_w = to_wide(&subkey);
+    let mut hkey = HKEY::default();
+    let opened = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey_w.as_ptr()),
+            Some(0),
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            None,
+            &mut hkey,
+            None,
+        )
+    };
+    if opened.is_err() {
+        return;
+    }
+
+    let set_sz = |name: &str, value: &str| {
+        let name_w = to_wide(name);
+        let value_w = to_wide(value);
+        let bytes = unsafe {
+            std::slice::from_raw_parts(
+                value_w.as_ptr() as *const u8,
+                value_w.len() * std::mem::size_of::<u16>(),
+            )
+        };
+        unsafe {
+            let _ = RegSetValueExW(hkey, PCWSTR(name_w.as_ptr()), Some(0), REG_SZ, Some(bytes));
+        }
+    };
+
+    set_sz("DisplayName", "Beryl");
+    set_sz("IconBackgroundColor", "FF0F171D");
+    if let Some(icon_path) = ensure_toast_icon(data_root) {
+        set_sz("IconUri", &icon_path.to_string_lossy());
+    }
+
+    unsafe {
+        let _ = RegCloseKey(hkey);
+    }
+}
+
+#[cfg(not(all(target_os = "windows", not(test))))]
+pub(crate) fn register_windows_aumid(_data_root: &std::path::Path) {}
+
+#[tauri::command]
+pub async fn send_recognition_notification(
+    app: AppHandle,
+    title: String,
+    body: String,
+    muted: bool,
+) -> Result<(), String> {
+    if let Ok(data_root) = crate::resolve_data_root(&app) {
+        register_windows_aumid(&data_root);
+    }
+    let xml = build_recognition_toast_xml(&title, &body, muted);
 
     tokio::task::spawn_blocking(move || {
         #[cfg(target_os = "windows")]
         {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            let xml = format!(
-                "<toast><visual><binding template=\"ToastGeneric\"><text>{safe_title}</text><text>{safe_body}</text></binding></visual>{audio_node}</toast>"
-            );
-            let escaped_xml = xml.replace('\'', "''");
-            let script = format!(
-                "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; \
-                 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; \
-                 $doc = New-Object Windows.Data.Xml.Dom.XmlDocument; \
-                 $doc.LoadXml('{escaped_xml}'); \
-                 $toast = [Windows.UI.Notifications.ToastNotification]::new($doc); \
-                 $appId = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe'; \
-                 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast);"
-            );
-            let _ = std::process::Command::new("powershell")
-                .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
+            use windows::core::HSTRING;
+            use windows::Data::Xml::Dom::XmlDocument;
+            use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+            use windows::Win32::Foundation::{RPC_E_CHANGED_MODE, S_FALSE, S_OK};
+            use windows::Win32::System::Com::{
+                CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED,
+            };
+
+            let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            let should_uninit = hr == S_OK || hr == S_FALSE;
+            if hr != S_OK && hr != S_FALSE && hr != RPC_E_CHANGED_MODE {
+                return;
+            }
+
+            if let Ok(doc) = XmlDocument::new() {
+                if doc.LoadXml(&HSTRING::from(&xml)).is_ok() {
+                    if let Ok(toast) = ToastNotification::CreateToastNotification(&doc) {
+                        if let Ok(notifier) =
+                            ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
+                                BERYL_AUMID,
+                            ))
+                        {
+                            let _ = notifier.Show(&toast);
+                        }
+                    }
+                }
+            }
+
+            if should_uninit {
+                unsafe {
+                    CoUninitialize();
+                }
+            }
         }
         #[cfg(not(target_os = "windows"))]
         {
-            let _ = (safe_title, safe_body, audio_node);
+            let _ = xml;
         }
     })
     .await
@@ -1664,6 +1770,10 @@ pub async fn save_settings(
     }
 
     state.db.save_settings(&normalized).map_err(err_str)?;
+
+    if let Ok(mut tracker) = state.tracker.lock() {
+        tracker.invalidate_cache();
+    }
 
     if !normalized.recognition_enabled {
         let cleared = {
@@ -3437,6 +3547,10 @@ pub async fn install_update(
         .await
         .map_err(|err| format!("Failed to save downloaded update: {err}"))?;
 
+    if let Ok(data_root) = crate::resolve_data_root(&app) {
+        let _ = crate::write_pending_update_focus_marker(&data_root);
+    }
+
     launch_windows_update(&dest_path, &safe_name)
         .map_err(|err| format!("Downloaded update, but failed to launch updater: {err}"))?;
 
@@ -3620,7 +3734,7 @@ try {
   Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
 }
 if (Test-Path -LiteralPath $ExePath) {
-  Start-Process -FilePath $ExePath
+  Start-Process -FilePath $ExePath -ArgumentList "--focus"
 }
 Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
 "#;
@@ -4478,5 +4592,21 @@ mod tests {
         let legacy: AppSettings = serde_json::from_str(r#"{"launchOnStartup":true}"#).unwrap();
         assert!(legacy.launch_on_startup);
         assert!(!legacy.start_minimized);
+    }
+
+    #[test]
+    fn recognition_toast_xml_and_icon_asset_are_well_formed() {
+        let dir = tempfile::tempdir().unwrap();
+        let icon_path = ensure_toast_icon(dir.path()).expect("should write embedded Beryl icon");
+        assert!(icon_path.is_file());
+        assert!(std::fs::metadata(&icon_path).unwrap().len() > 100);
+
+        let xml_sound = build_recognition_toast_xml("Now Watching & <Test>", "Ep 1 \"Sub\"", false);
+        assert!(xml_sound.contains("Now Watching &amp; &lt;Test&gt;"));
+        assert!(xml_sound.contains("Ep 1 &quot;Sub&quot;"));
+        assert!(xml_sound.contains("ms-winsoundevent:Notification.Default"));
+
+        let xml_muted = build_recognition_toast_xml("Title", "Body", true);
+        assert!(xml_muted.contains(r#"<audio silent="true"/>"#));
     }
 }

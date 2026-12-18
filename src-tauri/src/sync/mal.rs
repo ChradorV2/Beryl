@@ -515,7 +515,7 @@ impl MalProvider {
 
     pub async fn fetch_user_manga_list(&self) -> Result<Vec<MangaEntry>> {
         let mut next_url = Some(format!(
-            "{}/users/@me/mangalist?fields={}&limit=1000",
+            "{}/users/@me/mangalist?fields={}&limit=1000&nsfw=true",
             self.api_base,
             url::form_urlencoded::byte_serialize(MANGA_LIST_FIELDS.as_bytes()).collect::<String>()
         ));
@@ -794,7 +794,7 @@ impl SyncProvider for MalProvider {
 
     async fn fetch_user_list(&self) -> Result<Vec<AnimeEntry>> {
         let mut next_url = Some(format!(
-            "{}/users/@me/animelist?fields={}&limit=1000",
+            "{}/users/@me/animelist?fields={}&limit=1000&nsfw=true",
             self.api_base,
             url::form_urlencoded::byte_serialize(LIST_FIELDS.as_bytes()).collect::<String>()
         ));
@@ -2052,6 +2052,17 @@ mod tests {
         assert_eq!(provider.authenticated_username().as_deref(), Some("Chrador"));
 
         let list = provider.fetch_user_list().await.unwrap();
+        {
+            let reqs = requests.lock().unwrap();
+            let anime_get = reqs
+                .iter()
+                .find(|r| r.method == "GET" && r.target.starts_with("/users/@me/animelist"))
+                .unwrap();
+            assert!(
+                anime_get.target.contains("nsfw=true"),
+                "MAL animelist sync must include nsfw=true so gray/NSFW anime sync mean_score"
+            );
+        }
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].service_id, "52991");
         assert_eq!(list[0].episodes_watched, 7);
@@ -2566,6 +2577,14 @@ mod tests {
         assert_eq!(summary.conflicts_resolved, 1);
 
         let reqs = requests.lock().unwrap();
+        let manga_get = reqs
+            .iter()
+            .find(|r| r.method == "GET" && r.target.starts_with("/users/@me/mangalist"))
+            .unwrap();
+        assert!(
+            manga_get.target.contains("nsfw=true"),
+            "MAL mangalist sync must include nsfw=true so gray/NSFW manga (e.g. Btooom!) sync mean_score"
+        );
         let patch = reqs.iter().find(|r| r.method == "PATCH").unwrap();
         assert!(patch.body.contains("num_chapters_read=120"));
         assert!(patch.body.contains("num_volumes_read=15"));

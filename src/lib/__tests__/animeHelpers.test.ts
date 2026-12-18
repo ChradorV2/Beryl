@@ -140,23 +140,56 @@ describe("estimateAiringFinale", () => {
 });
 
 describe("groupPlanToWatchByAiring", () => {
-  it("groups entries in Currently Airing -> Finished Airing -> Not Aired Yet -> Unknown order and omits empty groups", () => {
+  it("groups entries in Currently Airing -> Finished This Season -> Finished Airing -> Not Aired Yet -> Unknown order and omits empty groups", () => {
+    const fall2026Now = Date.UTC(2026, 11, 18); // Dec 18, 2026 (Fall 2026)
     const entries = [
       makeEntry({ id: 1, title: "Upcoming", airingStatus: "notYetAired" }),
       makeEntry({ id: 2, title: "Airing", airingStatus: "currentlyAiring" }),
       makeEntry({ id: 3, title: "Legacy", airingStatus: null }),
-      makeEntry({ id: 4, title: "Finished", airingStatus: "finishedAiring" }),
+      makeEntry({
+        id: 4,
+        title: "Older Finished",
+        airingStatus: "finishedAiring",
+        season: "summer",
+        seasonYear: 2026,
+        endDate: "2026-09-22",
+      }),
+      makeEntry({
+        id: 5,
+        title: "1-Cour Finished This Season",
+        airingStatus: "finishedAiring",
+        season: "fall",
+        seasonYear: 2026,
+        endDate: "2026-12-13",
+      }),
+      makeEntry({
+        id: 6,
+        title: "2-Cour Finished This Season",
+        airingStatus: "finishedAiring",
+        season: "summer",
+        seasonYear: 2026,
+        endDate: "2026-12-10",
+      }),
+      makeEntry({
+        id: 7,
+        title: "No EndDate Fallback This Season",
+        airingStatus: "finishedAiring",
+        season: "fall",
+        seasonYear: 2026,
+        endDate: null,
+      }),
     ];
 
-    const grouped = groupPlanToWatchByAiring(entries);
-    expect(grouped.map((g) => [g.id, g.label, g.entries.length])).toEqual([
-      ["currentlyAiring", "Currently Airing", 1],
-      ["finishedAiring", "Finished Airing", 1],
-      ["notYetAired", "Not Aired Yet", 1],
-      ["unknown", "Unknown Airing Status", 1],
+    const grouped = groupPlanToWatchByAiring(entries, fall2026Now);
+    expect(grouped.map((g) => [g.id, g.label, g.entries.map((e) => e.id)])).toEqual([
+      ["currentlyAiring", "Currently Airing", [2]],
+      ["finishedThisSeason", "Finished This Season", [5, 6, 7]],
+      ["finishedAiring", "Finished Airing", [4]],
+      ["notYetAired", "Not Aired Yet", [1]],
+      ["unknown", "Unknown Airing Status", [3]],
     ]);
 
-    const onlyAiring = groupPlanToWatchByAiring([entries[1]]);
+    const onlyAiring = groupPlanToWatchByAiring([entries[1]], fall2026Now);
     expect(onlyAiring.map((g) => g.id)).toEqual(["currentlyAiring"]);
   });
 });
