@@ -759,6 +759,7 @@ impl MalProvider {
             conflicts_resolved,
             skipped: false,
             synced_at: synced_at.max(finish_ts),
+            changes: Vec::new(),
         })
     }
 }
@@ -1143,6 +1144,7 @@ fn map_manga_list_item_to_entry(item: MalMangaListItem) -> MangaEntry {
         is_rereading: ls.is_rereading,
         num_times_reread: ls.num_times_reread,
         user_finish_date: non_empty(ls.finish_date),
+        read_url: None,
     }
 }
 
@@ -1300,6 +1302,7 @@ fn map_public_manga_item_to_entry(
         is_rereading: json_value_to_bool(item.is_rereading.as_ref()),
         num_times_reread: 0,
         user_finish_date,
+        read_url: None,
     })
 }
 

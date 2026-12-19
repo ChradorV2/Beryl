@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db::Database;
 use crate::library::{self, LibraryWatcher, ScanReport};
@@ -39,6 +39,7 @@ pub const EVENT_ANIME_LIST_UPDATED: &str = "anime-list-updated";
 pub const EVENT_MANGA_LIST_UPDATED: &str = "manga-list-updated";
 pub const EVENT_SYNC_STATUS_CHANGED: &str = "sync-status-changed";
 pub const EVENT_LIBRARY_SCAN_COMPLETE: &str = "library-scan-complete";
+pub const EVENT_SETTINGS_UPDATED: &str = "settings-updated";
 
 const REC_CACHE_TTL_SECS: i64 = 1800;
 
@@ -1806,6 +1807,9 @@ pub async fn save_settings(
         emit_manga_list_updated(&app, normalized.active_service, "service_switched");
     }
 
+    let _ = app.emit(EVENT_SETTINGS_UPDATED, &normalized);
+    crate::refresh_tray_menu(&app, &state);
+
     Ok(())
 }
 
@@ -2039,6 +2043,7 @@ pub async fn sync_manga_now(
             conflicts_resolved: 0,
             skipped: true,
             synced_at: Utc::now().timestamp(),
+            changes: Vec::new(),
         });
     }
     if settings.active_service != ServiceKind::MyAnimeList {
@@ -2165,6 +2170,25 @@ pub fn update_manga_entry_in_db(
         }
     }
 
+    let mut read_url_changed = false;
+    if let Some(ref raw_url) = patch.read_url {
+        let trimmed = raw_url.trim();
+        let next_url = if trimmed.is_empty() {
+            None
+        } else {
+            let parsed = url::Url::parse(trimmed)
+                .map_err(|_| anyhow!("Reader URL must be a valid http:// or https:// URL"))?;
+            if !matches!(parsed.scheme(), "http" | "https") {
+                bail!("Reader URL must start with http:// or https://");
+            }
+            Some(parsed.to_string())
+        };
+        if next_url != existing.read_url {
+            updated.read_url = next_url;
+            read_url_changed = true;
+        }
+    }
+
     let ch_changed = updated.chapters_read != existing.chapters_read;
     let vol_changed = updated.volumes_read != existing.volumes_read;
     let status_changed = updated.status != existing.status;
@@ -2173,14 +2197,15 @@ pub fn update_manga_entry_in_db(
     let rereading_changed = updated.is_rereading != existing.is_rereading;
     let reread_count_changed = updated.num_times_reread != existing.num_times_reread;
 
-    if !(ch_changed
+    let remote_fields_changed = ch_changed
         || vol_changed
         || status_changed
         || score_changed
         || notes_changed
         || rereading_changed
-        || reread_count_changed)
-    {
+        || reread_count_changed;
+
+    if !remote_fields_changed && !read_url_changed {
         return Ok(existing);
     }
 
@@ -2193,6 +2218,9 @@ pub fn update_manga_entry_in_db(
     }
     updated.updated_at = now;
     db.upsert_manga(&updated)?;
+    if read_url_changed {
+        db.set_manga_read_url(updated.id, updated.read_url.as_deref())?;
+    }
 
     if ch_changed {
         db.append_history(&HistoryEvent {
@@ -2240,7 +2268,7 @@ pub fn update_manga_entry_in_db(
         })?;
     }
 
-    if updated.service != ServiceKind::LocalOnly {
+    if remote_fields_changed && updated.service != ServiceKind::LocalOnly {
         db.enqueue_manga_sync_op(&PendingMangaSyncOp {
             id: 0,
             service: updated.service,
@@ -2340,6 +2368,7 @@ pub fn add_manga_to_list_in_db(
         is_rereading: false,
         num_times_reread: 0,
         user_finish_date: None,
+        read_url: None,
     };
 
     let inserted_id = db.upsert_manga(&new_entry)?;
@@ -3404,6 +3433,9 @@ fn emit_anime_list_updated(app: &AppHandle, service: ServiceKind, reason: &str) 
             reason: reason.to_string(),
         },
     );
+    if let Some(state) = app.try_state::<AppState>() {
+        crate::refresh_tray_menu(app, state.inner());
+    }
 }
 
 /// Default GitHub repository (`owner/repo`) used for checking releases when no custom override is set.
@@ -4634,5 +4666,93 @@ mod tests {
 
         let xml_muted = build_recognition_toast_xml("Title", "Body", true);
         assert!(xml_muted.contains(r#"<audio silent="true"/>"#));
+    }
+
+    #[test]
+    fn manga_read_url_persists_validates_clears_and_skips_remote_sync_queue() {
+        let db = Database::open_in_memory().unwrap();
+        let added = add_manga_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogManga {
+                service: ServiceKind::MyAnimeList,
+                service_id: "90125".into(),
+                mal_id: Some(90125),
+                title: "Kaguya-sama".into(),
+                title_english: None,
+                synopsis: None,
+                chapters_total: Some(281),
+                volumes_total: Some(28),
+                score: Some(8.9),
+                genres: vec![],
+                authors: vec![],
+                media_type: Some("manga".into()),
+                publishing_status: None,
+                start_date: None,
+                end_date: None,
+                cover_url: None,
+            },
+            MangaStatus::Reading,
+        )
+        .unwrap();
+
+        // Drain initial add op so we can assert read_url updates do not enqueue remote sync ops.
+        for op in db.list_pending_manga_sync_ops(ServiceKind::MyAnimeList).unwrap() {
+            db.remove_manga_sync_op(op.id).unwrap();
+        }
+
+        // Reject invalid schemes
+        assert!(update_manga_entry_in_db(
+            &db,
+            added.id,
+            MangaPatch {
+                read_url: Some("javascript:alert(1)".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+
+        // Save valid https URL
+        let saved = update_manga_entry_in_db(
+            &db,
+            added.id,
+            MangaPatch {
+                read_url: Some("https://mangadex.org/title/kaguya".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            saved.read_url.as_deref(),
+            Some("https://mangadex.org/title/kaguya")
+        );
+        assert!(db
+            .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
+
+        // Remote upsert without read_url preserves custom read_url
+        let mut remote = saved.clone();
+        remote.read_url = None;
+        remote.chapters_read = 12;
+        db.upsert_manga(&remote).unwrap();
+        let after_sync = db.get_manga(added.id).unwrap().unwrap();
+        assert_eq!(after_sync.chapters_read, 12);
+        assert_eq!(
+            after_sync.read_url.as_deref(),
+            Some("https://mangadex.org/title/kaguya")
+        );
+
+        // Clearing read_url removes it from SQLite
+        let cleared = update_manga_entry_in_db(
+            &db,
+            added.id,
+            MangaPatch {
+                read_url: Some("   ".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(cleared.read_url, None);
     }
 }

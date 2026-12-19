@@ -178,6 +178,47 @@ export function App() {
     };
   }, []);
 
+  // Wire Alt+Left / Alt+Right and mouse side buttons (4/5 -> button 3/4) to Back / Forward history.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === "ArrowLeft") {
+        if (useAppStore.getState().navigateBack()) {
+          event.preventDefault();
+        }
+      } else if (event.key === "ArrowRight") {
+        if (useAppStore.getState().navigateForward()) {
+          event.preventDefault();
+        }
+      }
+    };
+
+    const handleMouseDown = (event: MouseEvent) => {
+      if (event.button === 3 || event.button === 4) {
+        event.preventDefault();
+      }
+    };
+
+    const handleMouseUp = (event: MouseEvent) => {
+      if (event.button === 3) {
+        event.preventDefault();
+        useAppStore.getState().navigateBack();
+      } else if (event.button === 4) {
+        event.preventDefault();
+        useAppStore.getState().navigateForward();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, []);
+
   useEffect(() => {
     void loadInitialData();
 
@@ -273,8 +314,23 @@ export function App() {
           }
         });
 
-        const unlistenList = await tauriEvents.onAnimeListUpdated(() => {
-          void useAppStore.getState().refreshAnimeList();
+        const unlistenList = await tauriEvents.onAnimeListUpdated((payload) => {
+          const prevStatuses = new Map(
+            useAppStore.getState().animeList.map((entry) => [entry.id, entry.status]),
+          );
+          void useAppStore
+            .getState()
+            .refreshAnimeList()
+            .then(() => {
+              if (payload.reason !== "playback_committed") return;
+              const store = useAppStore.getState();
+              for (const entry of store.animeList) {
+                const prev = prevStatuses.get(entry.id);
+                if (prev && prev !== "completed" && entry.status === "completed") {
+                  void store.checkSequelNudge(entry);
+                }
+              }
+            });
         });
 
         const unlistenMangaList = await tauriEvents.onMangaListUpdated(() => {
@@ -286,11 +342,17 @@ export function App() {
           store.setSyncStatus(payload);
           if (payload.state === "error" && payload.message) {
             store.notifySyncError(payload.message);
+          } else if (payload.state === "idle" && payload.summary && !payload.summary.skipped) {
+            store.notifySyncComplete(payload.summary, true);
           }
         });
 
         const unlistenScan = await tauriEvents.onLibraryScanComplete((report) => {
           useAppStore.getState().setLastScanReport(report);
+        });
+
+        const unlistenSettings = await tauriEvents.onSettingsUpdated((nextSettings) => {
+          useAppStore.getState().setSettings(nextSettings);
         });
 
         if (disposed) {
@@ -299,6 +361,7 @@ export function App() {
           unlistenMangaList();
           unlistenSync();
           unlistenScan();
+          unlistenSettings();
         } else {
           unlisteners.push(
             unlistenPlayback,
@@ -306,6 +369,7 @@ export function App() {
             unlistenMangaList,
             unlistenSync,
             unlistenScan,
+            unlistenSettings,
           );
         }
       } catch {

@@ -136,6 +136,38 @@ export function getNextPlayableEpisode(entry: AnimeEntry): number | null {
   return entry.localEpisodes.includes(nextEp) ? nextEp : null;
 }
 
+export function findLocalEpisodeGaps(localEpisodes: number[]): number[] {
+  const unique = Array.from(
+    new Set(
+      localEpisodes
+        .filter((ep) => Number.isFinite(ep) && ep >= 1)
+        .map((ep) => Math.floor(ep)),
+    ),
+  ).sort((a, b) => a - b);
+
+  if (unique.length < 2) {
+    return [];
+  }
+
+  const present = new Set(unique);
+  const first = unique[0];
+  const last = unique[unique.length - 1];
+  const gaps: number[] = [];
+
+  for (let ep = first + 1; ep < last; ep += 1) {
+    if (!present.has(ep)) {
+      gaps.push(ep);
+    }
+  }
+  return gaps;
+}
+
+export function formatEpisodeNyaaQuery(title: string, episode: number): string {
+  const ep = Math.max(1, Math.floor(episode));
+  const padded = String(ep).padStart(2, "0");
+  return `${title.trim()} ${padded}`;
+}
+
 export const AIRING_BADGE_CLASSES: Record<AiringStatus, string> = {
   currentlyAiring: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
   finishedAiring: "border-[#76C6D8]/20 bg-[#142029] text-[#9BB0BE]",

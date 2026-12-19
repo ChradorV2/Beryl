@@ -17,8 +17,9 @@ use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 use crate::commands::{
     AnimeListUpdatedPayload, AppState, EVENT_ANIME_LIST_UPDATED, EVENT_PLAYBACK_STATE_CHANGED,
+    EVENT_SETTINGS_UPDATED,
 };
-use crate::models::PlaybackState;
+use crate::models::{AnimeStatus, PlaybackState};
 use crate::recognition::windows::WindowsMediaDetector;
 use crate::recognition::{MediaDetector, TrackerAction};
 
@@ -62,7 +63,7 @@ pub fn run() {
                 eprintln!("failed to start initial library watcher: {err}");
             }
 
-            setup_tray(app_handle)?;
+            setup_tray(app_handle, &state)?;
 
             let initial_settings = state.db.load_settings().unwrap_or_default();
             let _ = commands::refresh_windows_startup_if_enabled(&initial_settings);
@@ -325,17 +326,121 @@ pub(crate) fn resolve_data_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
     Ok(app.path().app_local_data_dir()?)
 }
 
-fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TrayPlayNextTarget {
+    pub anime_id: i64,
+    pub title: String,
+    pub episode: u32,
+    pub file_path: String,
+}
+
+pub(crate) fn truncate_tray_title(title: &str, max_chars: usize) -> String {
+    let count = title.chars().count();
+    if count <= max_chars {
+        title.to_string()
+    } else {
+        let clipped: String = title.chars().take(max_chars.saturating_sub(1)).collect();
+        format!("{}…", clipped.trim_end())
+    }
+}
+
+pub(crate) fn resolve_tray_play_next(db: &db::Database) -> Option<TrayPlayNextTarget> {
+    let settings = db.load_settings().ok()?;
+    let watching = db
+        .list_anime(settings.active_service, Some(AnimeStatus::Watching))
+        .ok()?;
+    for entry in watching {
+        let next_ep = entry.episodes_watched.saturating_add(1);
+        if let Some(total) = entry.episodes_total {
+            if total > 0 && next_ep > total {
+                continue;
+            }
+        }
+        let Ok(files) = db.list_local_episodes(entry.id) else {
+            continue;
+        };
+        if let Some(file) = files.into_iter().find(|f| f.episode_number == next_ep) {
+            return Some(TrayPlayNextTarget {
+                anime_id: entry.id,
+                title: entry.title,
+                episode: next_ep,
+                file_path: file.file_path,
+            });
+        }
+    }
+    None
+}
+
+fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<tauri::Wry>> {
+    let recognition_enabled = state
+        .db
+        .load_settings()
+        .map(|s| s.recognition_enabled)
+        .unwrap_or(true);
+    let play_next = resolve_tray_play_next(&state.db);
+
     let show_item = MenuItem::with_id(app, "tray_show", "Show", true, None::<&str>)?;
+    let play_next_item = match play_next {
+        Some(target) => {
+            let label = format!(
+                "Play next: {} Ep {}",
+                truncate_tray_title(&target.title, 28),
+                target.episode
+            );
+            MenuItem::with_id(app, "tray_play_next", label, true, None::<&str>)?
+        }
+        None => MenuItem::with_id(
+            app,
+            "tray_play_next",
+            "Play next: No local episode ready",
+            false,
+            None::<&str>,
+        )?,
+    };
+    let detection_label = if recognition_enabled {
+        "Pause Detection"
+    } else {
+        "Resume Detection"
+    };
+    let detection_item = MenuItem::with_id(
+        app,
+        "tray_toggle_detection",
+        detection_label,
+        true,
+        None::<&str>,
+    )?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
     let sync_item = MenuItem::with_id(app, "tray_sync", "Sync Now", true, None::<&str>)?;
     let rescan_item = MenuItem::with_id(app, "tray_rescan", "Rescan Library", true, None::<&str>)?;
-    let separator = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "tray_quit", "Quit", true, None::<&str>)?;
 
-    let menu = Menu::with_items(
+    Menu::with_items(
         app,
-        &[&show_item, &sync_item, &rescan_item, &separator, &quit_item],
-    )?;
+        &[
+            &show_item,
+            &play_next_item,
+            &detection_item,
+            &sep1,
+            &sync_item,
+            &rescan_item,
+            &sep2,
+            &quit_item,
+        ],
+    )
+}
+
+pub(crate) fn refresh_tray_menu(app: &AppHandle, state: &AppState) {
+    let Some(tray) = app.tray_by_id("main-tray") else {
+        return;
+    };
+    if let Ok(menu) = build_tray_menu(app, state) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+fn setup_tray(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, state)?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
@@ -343,6 +448,44 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "tray_show" => show_main_window(app),
+            "tray_play_next" => {
+                let state = app.state::<AppState>().inner().clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Some(target) = resolve_tray_play_next(&state.db) {
+                        if let Ok(validated) =
+                            commands::validate_local_episode_path(&state.db, &target.file_path)
+                        {
+                            let _ = tokio::task::spawn_blocking(move || {
+                                tauri_plugin_opener::open_path(&validated, None::<&str>)
+                            })
+                            .await;
+                        }
+                    }
+                });
+            }
+            "tray_toggle_detection" => {
+                let app_handle = app.clone();
+                let state = app.state::<AppState>().inner().clone();
+                if let Ok(mut settings) = state.db.load_settings() {
+                    settings.recognition_enabled = !settings.recognition_enabled;
+                    if state.db.save_settings(&settings).is_ok() {
+                        if !settings.recognition_enabled {
+                            if let Ok(mut tracker) = state.tracker.lock() {
+                                let had_active = tracker.current_state().is_some();
+                                tracker.clear_all();
+                                if had_active {
+                                    let _ = app_handle.emit(
+                                        EVENT_PLAYBACK_STATE_CHANGED,
+                                        Option::<PlaybackState>::None,
+                                    );
+                                }
+                            }
+                        }
+                        let _ = app_handle.emit(EVENT_SETTINGS_UPDATED, &settings);
+                        refresh_tray_menu(&app_handle, &state);
+                    }
+                }
+            }
             "tray_sync" => {
                 let app_handle = app.clone();
                 let state = app.state::<AppState>().inner().clone();
@@ -433,6 +576,7 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
                                 reason: "playback_committed".to_string(),
                             },
                         );
+                        refresh_tray_menu(&app, &state);
                         commands::spawn_background_push_sync(&state, settings.active_service);
                     }
                 }
@@ -565,5 +709,78 @@ mod tests {
 
         tokio::time::sleep(Duration::from_millis(80)).await;
         assert_eq!(activations.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn resolve_tray_play_next_picks_most_recent_watching_show_with_next_local_file() {
+        use crate::models::{AnimeEntry, LocalEpisode, ServiceKind};
+
+        let db = db::Database::open_in_memory().unwrap();
+        let settings = crate::models::AppSettings {
+            active_service: ServiceKind::LocalOnly,
+            ..Default::default()
+        };
+        db.save_settings(&settings).unwrap();
+
+        let make_entry = |sid: &str, title: &str, watched: u32, total: Option<u32>, updated_at: i64| AnimeEntry {
+            id: 0,
+            service: ServiceKind::LocalOnly,
+            service_id: sid.into(),
+            mal_id: None,
+            title: title.into(),
+            title_english: None,
+            title_native: None,
+            synonyms: vec![],
+            status: AnimeStatus::Watching,
+            episodes_watched: watched,
+            episodes_total: total,
+            score: 0.0,
+            mean_score: None,
+            synopsis: None,
+            genres: vec![],
+            studio: None,
+            season: None,
+            season_year: None,
+            cover_url: None,
+            banner_url: None,
+            local_episodes: vec![],
+            notes: None,
+            updated_at,
+            airing_status: None,
+            start_date: None,
+            end_date: None,
+            next_airing_episode: None,
+            next_airing_at: None,
+            is_rewatching: false,
+            num_times_rewatched: 0,
+            user_finish_date: None,
+        };
+
+        let newer_no_file_id = db
+            .upsert_anime(&make_entry("1", "Newer Without File", 3, Some(12), 200))
+            .unwrap();
+        let older_with_file_id = db
+            .upsert_anime(&make_entry("2", "Frieren: Beyond Journey's End", 4, Some(28), 100))
+            .unwrap();
+        let _ = newer_no_file_id;
+        db.replace_local_episodes(
+            older_with_file_id,
+            &[LocalEpisode {
+                anime_id: older_with_file_id,
+                episode_number: 5,
+                file_path: r"C:\Anime\Frieren\Frieren - 05.mkv".into(),
+                file_size: 1024,
+            }],
+        )
+        .unwrap();
+
+        let target = resolve_tray_play_next(&db).expect("should find next playable episode");
+        assert_eq!(target.anime_id, older_with_file_id);
+        assert_eq!(target.episode, 5);
+        assert_eq!(target.file_path, r"C:\Anime\Frieren\Frieren - 05.mkv");
+        assert_eq!(
+            truncate_tray_title(&target.title, 20),
+            "Frieren: Beyond Jou…"
+        );
     }
 }

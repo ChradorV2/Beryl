@@ -120,6 +120,8 @@ function buildEffectiveNyaaQuery(
 export function TorrentsPage() {
   const pendingNyaaQuery = useAppStore((s) => s.pendingNyaaQuery);
   const setPendingNyaaQuery = useAppStore((s) => s.setPendingNyaaQuery);
+  const pendingNyaaCategory = useAppStore((s) => s.pendingNyaaCategory);
+  const setPendingNyaaCategory = useAppStore((s) => s.setPendingNyaaCategory);
   const pendingTorrentsView = useAppStore((s) => s.pendingTorrentsView);
   const setPendingTorrentsView = useAppStore((s) => s.setPendingTorrentsView);
   const storeQbitDownloads = useAppStore((s) => s.qbitDownloads);
@@ -348,13 +350,19 @@ export function TorrentsPage() {
   useEffect(() => {
     if (pendingNyaaQuery === null) return;
     const prefill = pendingNyaaQuery;
+    const prefillCategory = pendingNyaaCategory;
     setPendingNyaaQuery(null);
+    setPendingNyaaCategory(null);
     setActiveView("search");
     setQuery(prefill);
+    const effectiveCategory = prefillCategory ?? category;
+    if (prefillCategory) {
+      setCategory(prefillCategory);
+    }
     void executeSearch(
       {
         query: prefill,
-        category,
+        category: effectiveCategory,
         filter,
         sortBy: sortBy === "leechers" ? "seeders" : sortBy,
         order,
@@ -363,7 +371,17 @@ export function TorrentsPage() {
       sortBy,
       order,
     );
-  }, [category, executeSearch, filter, order, pendingNyaaQuery, setPendingNyaaQuery, sortBy]);
+  }, [
+    category,
+    executeSearch,
+    filter,
+    order,
+    pendingNyaaCategory,
+    pendingNyaaQuery,
+    setPendingNyaaCategory,
+    setPendingNyaaQuery,
+    sortBy,
+  ]);
 
   const fetchDownloads = useCallback(
     async (silent = false) => {

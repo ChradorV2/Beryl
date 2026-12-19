@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -19,6 +20,8 @@ import {
   STATUS_BADGE_CLASSES,
   estimateAiringFinale,
   extractFilename,
+  findLocalEpisodeGaps,
+  formatEpisodeNyaaQuery,
   formatFileSize,
   formatSeasonLabel,
   formatWeeksRemaining,
@@ -447,6 +450,14 @@ export function AnimeDetailModal() {
     setSelectedAnimeId(null);
   };
 
+  const handleFindMissingEpisodeOnNyaa = (episode: number) => {
+    if (!entry) return;
+    openTorrentsSearch(formatEpisodeNyaaQuery(entry.title, episode));
+    setSelectedAnimeId(null);
+  };
+
+  const missingEpisodes = entry ? findLocalEpisodeGaps(entry.localEpisodes) : [];
+
   const handleAddSimilar = async (catalogItem: CatalogAnime) => {
     const key = `${catalogItem.service}:${catalogItem.serviceId}`;
     if (addingSimilarKey !== null) return;
@@ -721,6 +732,43 @@ export function AnimeDetailModal() {
                   total={entry.episodesTotal}
                   localEpisodes={entry.localEpisodes}
                 />
+
+                {missingEpisodes.length > 0 && (
+                  <div
+                    data-testid="detail-missing-episodes"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#D9A14A]/30 bg-[#362814]/45 px-3 py-2 text-xs text-[#ECC06D]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Missing local{" "}
+                        {missingEpisodes.length === 1 ? "episode" : "episodes"}:{" "}
+                        <span className="font-mono font-semibold tabular-nums">
+                          {missingEpisodes
+                            .slice(0, 6)
+                            .map((ep) => `Ep ${ep}`)
+                            .join(", ")}
+                          {missingEpisodes.length > 6
+                            ? ` (+${missingEpisodes.length - 6} more)`
+                            : ""}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {missingEpisodes.slice(0, 3).map((ep) => (
+                        <button
+                          key={ep}
+                          type="button"
+                          onClick={() => handleFindMissingEpisodeOnNyaa(ep)}
+                          className="gem-btn gem-btn-amber gem-btn-sm h-7 gap-1 px-2.5 text-xs"
+                        >
+                          <Download strokeWidth={1.5} className="h-3 w-3" />
+                          <span>Grab Ep {ep}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block space-y-2">

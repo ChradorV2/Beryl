@@ -6,7 +6,8 @@ import { useAppStore } from "../store/appStore";
 function ToastCard({ toast }: { toast: ToastItem }) {
   const dismissToast = useAppStore((s) => s.dismissToast);
   const variant: ToastVariant = toast.variant ?? "info";
-  const durationMs = toast.durationMs ?? (toast.action ? 8000 : 5000);
+  const durationMs =
+    toast.durationMs ?? (toast.action || toast.secondaryAction ? 8000 : 5000);
 
   useEffect(() => {
     if (durationMs <= 0) return;
@@ -23,10 +24,10 @@ function ToastCard({ toast }: { toast: ToastItem }) {
     error: <XCircle strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#E5484D]" />,
   }[variant];
 
-  const handleAction = async () => {
-    if (!toast.action) return;
+  const handleAction = async (action?: ToastItem["action"]) => {
+    if (!action) return;
     try {
-      await toast.action.onClick();
+      await action.onClick();
     } finally {
       dismissToast(toast.id);
     }
@@ -45,14 +46,27 @@ function ToastCard({ toast }: { toast: ToastItem }) {
             {toast.description}
           </p>
         )}
-        {toast.action && (
-          <button
-            type="button"
-            onClick={() => void handleAction()}
-            className="gem-btn gem-btn-beryl gem-btn-sm mt-2 h-7 px-3 text-xs"
-          >
-            {toast.action.label}
-          </button>
+        {(toast.action || toast.secondaryAction) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => void handleAction(toast.action)}
+                className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-3 text-xs"
+              >
+                {toast.action.label}
+              </button>
+            )}
+            {toast.secondaryAction && (
+              <button
+                type="button"
+                onClick={() => void handleAction(toast.secondaryAction)}
+                className="gem-btn gem-btn-sm h-7 px-3 text-xs"
+              >
+                {toast.secondaryAction.label}
+              </button>
+            )}
+          </div>
         )}
       </div>
       <button

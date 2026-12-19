@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Play, Search, Shuffle, X } from "lucide-react";
 import { AnimeCard } from "../components/AnimeCard";
+import { ReliablePoster } from "../components/ReliablePoster";
+import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
   type AnimeSortKey,
   type PlanToWatchSectionId,
+  formatSeasonLabel,
   groupPlanToWatchByAiring,
   matchesAnimeSearch,
   sortAnimeEntries,
@@ -36,6 +39,9 @@ export function AnimeListPage() {
   const animeList = useAppStore((s) => s.animeList);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
+  const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
+  const updateAnimeProgress = useAppStore((s) => s.updateAnimeProgress);
+  const addToast = useAppStore((s) => s.addToast);
 
   const cached = useMemo(
     () =>
@@ -56,6 +62,8 @@ export function AnimeListPage() {
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
   const [sortBy, setSortBy] = useState<AnimeSortKey>(cached?.sortBy ?? "updated");
   const [viewMode, setViewMode] = useState<ViewMode>(cached?.viewMode ?? "grid");
+  const [pickedAnimeId, setPickedAnimeId] = useState<number | null>(null);
+  const [isStartingPick, setIsStartingPick] = useState(false);
 
   const tabSnapshot = useMemo(
     () => ({ activeBucket, ptwAiringFilter, localFilter, sortBy, viewMode }),
@@ -103,6 +111,50 @@ export function AnimeListPage() {
     if (ptwAiringFilter === "all") return planToWatchSections;
     return planToWatchSections.filter((s) => s.id === ptwAiringFilter);
   }, [planToWatchSections, ptwAiringFilter]);
+
+  const visiblePlanToWatchPool = useMemo(
+    () => visiblePlanToWatchSections.flatMap((section) => section.entries),
+    [visiblePlanToWatchSections],
+  );
+
+  const pickedAnime = useMemo(() => {
+    if (activeBucket !== "planToWatch" || pickedAnimeId === null) return null;
+    return visiblePlanToWatchPool.find((entry) => entry.id === pickedAnimeId) ?? null;
+  }, [activeBucket, pickedAnimeId, visiblePlanToWatchPool]);
+
+  const handlePickRandom = () => {
+    if (visiblePlanToWatchPool.length === 0) return;
+    if (visiblePlanToWatchPool.length === 1) {
+      setPickedAnimeId(visiblePlanToWatchPool[0].id);
+      return;
+    }
+    const candidates = visiblePlanToWatchPool.filter((entry) => entry.id !== pickedAnimeId);
+    const pool = candidates.length > 0 ? candidates : visiblePlanToWatchPool;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    setPickedAnimeId(chosen.id);
+  };
+
+  const handleStartPickedAnime = async () => {
+    if (!pickedAnime || isStartingPick) return;
+    setIsStartingPick(true);
+    try {
+      await updateAnimeProgress(pickedAnime.id, { status: "watching" });
+      setPickedAnimeId(null);
+      addToast({
+        title: `Started ${pickedAnime.title}`,
+        description: "Moved to Currently Watching",
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Failed to start anime",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setIsStartingPick(false);
+    }
+  };
 
   const ptwSectionCounts = useMemo(() => {
     const counts: Record<PlanToWatchSectionId | "all", number> = {
@@ -154,6 +206,7 @@ export function AnimeListPage() {
                   setActiveBucket(bucket.id);
                   if (bucket.id !== "planToWatch") {
                     setPtwAiringFilter("all");
+                    setPickedAnimeId(null);
                   }
                 }}
                 className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
@@ -225,46 +278,142 @@ export function AnimeListPage() {
       </div>
 
       {activeBucket === "planToWatch" && visibleEntries.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Filter Plan to Watch by airing status"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "currentlyAiring", label: "Currently Airing" },
+                { id: "finishedThisSeason", label: "Finished This Season" },
+                { id: "finishedAiring", label: "Finished Airing" },
+                { id: "notYetAired", label: "Not Aired Yet" },
+                ...(ptwSectionCounts.unknown > 0
+                  ? [{ id: "unknown" as const, label: "Unknown" }]
+                  : []),
+              ] as Array<{ id: PlanToWatchSectionId | "all"; label: string }>
+            ).map((opt) => {
+              const active = ptwAiringFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPtwAiringFilter(opt.id)}
+                  className={`gem-btn gem-btn-sm h-8 gap-2 px-3 text-xs ${
+                    active ? "gem-btn-beryl" : ""
+                  }`}
+                >
+                  {opt.id !== "all" && (
+                    <span
+                      className={`h-1.5 w-1.5 rotate-45 ${AIRING_SECTION_DOT_CLASSES[opt.id]}`}
+                    />
+                  )}
+                  <span>{opt.label}</span>
+                  <span className="font-mono text-xs tabular-nums opacity-80">
+                    {ptwSectionCounts[opt.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {visiblePlanToWatchPool.length > 0 && (
+            <button
+              type="button"
+              onClick={handlePickRandom}
+              aria-label="Pick for me"
+              title="Pick a random anime from the currently visible Plan to Watch list"
+              className="gem-btn gem-btn-beryl gem-btn-sm h-8 shrink-0 gap-1.5 px-3 text-xs"
+            >
+              <Shuffle strokeWidth={1.6} className="h-3.5 w-3.5" />
+              <span>Pick for me</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {pickedAnime && (
         <div
-          role="group"
-          aria-label="Filter Plan to Watch by airing status"
-          className="flex flex-wrap items-center gap-1.5"
+          data-testid="ptw-random-pick"
+          className="mineral-panel flex flex-wrap items-center justify-between gap-4 border border-[#67D0E4]/35 bg-[#12222C]/90 p-3.5"
         >
-          {(
-            [
-              { id: "all", label: "All" },
-              { id: "currentlyAiring", label: "Currently Airing" },
-              { id: "finishedThisSeason", label: "Finished This Season" },
-              { id: "finishedAiring", label: "Finished Airing" },
-              { id: "notYetAired", label: "Not Aired Yet" },
-              ...(ptwSectionCounts.unknown > 0
-                ? [{ id: "unknown" as const, label: "Unknown" }]
-                : []),
-            ] as Array<{ id: PlanToWatchSectionId | "all"; label: string }>
-          ).map((opt) => {
-            const active = ptwAiringFilter === opt.id;
-            return (
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSelectedAnimeId(pickedAnime.id)}
+              aria-label={`Open ${pickedAnime.title} details`}
+              className="h-14 w-10 shrink-0 overflow-hidden rounded border border-[#76C6D8]/25 bg-[#0A1014]"
+            >
+              <ReliablePoster
+                coverUrl={pickedAnime.coverUrl}
+                title={pickedAnime.title}
+                className="h-full w-full"
+              />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-[#79E1F4] uppercase">
+                <Shuffle strokeWidth={1.6} className="h-3 w-3" />
+                <span>Picked for you</span>
+              </div>
               <button
-                key={opt.id}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setPtwAiringFilter(opt.id)}
-                className={`gem-btn gem-btn-sm h-8 gap-2 px-3 text-xs ${
-                  active ? "gem-btn-beryl" : ""
-                }`}
+                onClick={() => setSelectedAnimeId(pickedAnime.id)}
+                className="font-display mt-0.5 block truncate text-left text-sm font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
               >
-                {opt.id !== "all" && (
-                  <span
-                    className={`h-1.5 w-1.5 rotate-45 ${AIRING_SECTION_DOT_CLASSES[opt.id]}`}
-                  />
-                )}
-                <span>{opt.label}</span>
-                <span className="font-mono text-xs tabular-nums opacity-80">
-                  {ptwSectionCounts[opt.id]}
-                </span>
+                {pickedAnime.title}
               </button>
-            );
-          })}
+              <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-xs text-[#9BB0BE]">
+                {pickedAnime.episodesTotal != null && (
+                  <span className="font-mono tabular-nums">{pickedAnime.episodesTotal} eps</span>
+                )}
+                {formatSeasonLabel(pickedAnime.season, pickedAnime.seasonYear) && (
+                  <span>{formatSeasonLabel(pickedAnime.season, pickedAnime.seasonYear)}</span>
+                )}
+                {pickedAnime.meanScore != null && pickedAnime.meanScore > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 font-mono font-semibold tabular-nums ${getScoreColorClass(pickedAnime.meanScore, 2)}`}
+                  >
+                    <ScoreIcon score={pickedAnime.meanScore} decimals={2} className="h-3.5 w-3.5" />
+                    {pickedAnime.meanScore.toFixed(2)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isStartingPick}
+              onClick={() => void handleStartPickedAnime()}
+              className="gem-btn gem-btn-emerald gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
+              <span>Start Watching</span>
+            </button>
+            <button
+              type="button"
+              disabled={visiblePlanToWatchPool.length <= 1}
+              onClick={handlePickRandom}
+              aria-label="Re-roll random pick"
+              className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <Shuffle strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Re-roll</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPickedAnimeId(null)}
+              aria-label="Dismiss random pick"
+              className="rounded p-1.5 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
+            >
+              <X strokeWidth={1.5} className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 

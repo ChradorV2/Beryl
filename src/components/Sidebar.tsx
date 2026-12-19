@@ -148,16 +148,18 @@ export function Sidebar() {
       }`}
     >
       <div
-        className={`flex h-14 shrink-0 items-center border-b border-[#76C6D8]/[0.12] ${
+        data-tauri-drag-region
+        className={`flex h-14 shrink-0 items-center border-b border-[#76C6D8]/[0.12] select-none ${
           collapsed
             ? "justify-center px-2"
             : "justify-center px-2 md:justify-between md:px-4"
         }`}
       >
         {!collapsed && (
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div data-tauri-drag-region className="flex min-w-0 items-center gap-2.5">
             <svg
               aria-hidden="true"
+              data-tauri-drag-region
               data-testid="sidebar-brand-icon"
               viewBox="0 0 24 24"
               className="h-8 w-8 shrink-0"
@@ -173,7 +175,10 @@ export function Sidebar() {
               <polygon points="10.05,8.85 15.5,12 10.05,12" fill="#E8FAFD" />
               <polygon points="10.05,12 15.5,12 10.05,15.15" fill="#8CDDF0" />
             </svg>
-            <span className="font-display hidden truncate text-lg font-semibold tracking-[0.02em] leading-none text-[#EDF4F7] md:inline">
+            <span
+              data-tauri-drag-region
+              className="font-display hidden truncate text-lg font-semibold tracking-[0.02em] leading-none text-[#EDF4F7] md:inline"
+            >
               Beryl
             </span>
           </div>

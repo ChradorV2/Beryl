@@ -50,6 +50,7 @@ export const TAURI_EVENTS = {
   MANGA_LIST_UPDATED: "manga-list-updated",
   SYNC_STATUS_CHANGED: "sync-status-changed",
   LIBRARY_SCAN_COMPLETE: "library-scan-complete",
+  SETTINGS_UPDATED: "settings-updated",
 } as const;
 
 export { convertFileSrc };
@@ -366,6 +367,12 @@ export const tauriEvents = {
 
   onLibraryScanComplete(handler: (payload: ScanReport) => void): Promise<UnlistenFn> {
     return listen<ScanReport>(TAURI_EVENTS.LIBRARY_SCAN_COMPLETE, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onSettingsUpdated(handler: (payload: AppSettings) => void): Promise<UnlistenFn> {
+    return listen<AppSettings>(TAURI_EVENTS.SETTINGS_UPDATED, (event) => {
       handler(event.payload);
     });
   },

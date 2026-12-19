@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
+import { BookOpen, Download, ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
 import {
   MANGA_STATUS_BADGE_CLASSES,
   PUBLISHING_BADGE_CLASSES,
@@ -28,6 +28,7 @@ export function MangaDetailModal() {
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
   const updateMangaProgress = useAppStore((s) => s.updateMangaProgress);
   const removeMangaEntry = useAppStore((s) => s.removeMangaEntry);
+  const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const addToast = useAppStore((s) => s.addToast);
 
   const entry = useMemo(
@@ -40,6 +41,7 @@ export function MangaDetailModal() {
   const [volumesRead, setVolumesRead] = useState(0);
   const [score, setScore] = useState(0);
   const [notes, setNotes] = useState("");
+  const [readUrl, setReadUrl] = useState("");
   const [isRereading, setIsRereading] = useState(false);
   const [numTimesReread, setNumTimesReread] = useState(0);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
@@ -51,6 +53,7 @@ export function MangaDetailModal() {
   const notesDebounceRef = useRef<number | null>(null);
   const savedTimerRef = useRef<number | null>(null);
   const lastSavedNotesRef = useRef("");
+  const lastSavedReadUrlRef = useRef("");
 
   useEffect(() => {
     const clearPendingTimers = () => {
@@ -86,6 +89,9 @@ export function MangaDetailModal() {
     const initialNotes = currentEntry.notes ?? "";
     setNotes(initialNotes);
     lastSavedNotesRef.current = initialNotes.trim();
+    const initialReadUrl = currentEntry.readUrl ?? "";
+    setReadUrl(initialReadUrl);
+    lastSavedReadUrlRef.current = initialReadUrl.trim();
     setIsRereading(Boolean(currentEntry.isRereading));
     setNumTimesReread(currentEntry.numTimesReread ?? 0);
 
@@ -203,6 +209,11 @@ export function MangaDetailModal() {
       if (patch.notes !== undefined) {
         lastSavedNotesRef.current = (updated.notes ?? "").trim();
       }
+      if (patch.readUrl !== undefined) {
+        const savedUrl = (updated.readUrl ?? "").trim();
+        setReadUrl(savedUrl);
+        lastSavedReadUrlRef.current = savedUrl;
+      }
       setSaveStatus("saved");
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current);
@@ -258,6 +269,25 @@ export function MangaDetailModal() {
     void tauriApi.openExternalUrl(malUrl).catch(() => {
       window.open(malUrl, "_blank", "noopener,noreferrer");
     });
+  };
+
+  const trimmedReadUrl = readUrl.trim();
+  const handleOpenReader = () => {
+    if (!trimmedReadUrl) return;
+    void tauriApi.openExternalUrl(trimmedReadUrl).catch(() => {
+      window.open(trimmedReadUrl, "_blank", "noopener,noreferrer");
+    });
+  };
+
+  const handleSaveReadUrl = () => {
+    if (trimmedReadUrl !== lastSavedReadUrlRef.current) {
+      void persistMangaPatch({ readUrl: trimmedReadUrl });
+    }
+  };
+
+  const handleSearchNyaaManga = () => {
+    openTorrentsSearch(entry.title, "3_1");
+    setSelectedMangaId(null);
   };
 
   return (
@@ -615,6 +645,49 @@ export function MangaDetailModal() {
                     className="gem-btn gem-btn-beryl gem-btn-sm h-7 px-2 font-mono text-xs"
                   >
                     +1
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="manga-read-url" className="block text-xs text-[#758D9D]">
+                  Reader URL
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="manga-read-url"
+                    aria-label="Reader URL"
+                    type="url"
+                    value={readUrl}
+                    onChange={(e) => setReadUrl(e.target.value)}
+                    onBlur={handleSaveReadUrl}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSaveReadUrl();
+                      }
+                    }}
+                    placeholder="https://mangadex.org/title/..."
+                    className="mineral-input h-9 min-w-[200px] flex-1 px-3 text-sm"
+                  />
+                  {trimmedReadUrl && (
+                    <button
+                      type="button"
+                      onClick={handleOpenReader}
+                      className="gem-btn gem-btn-emerald gem-btn-sm h-9 gap-1.5 px-3 text-xs"
+                    >
+                      <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
+                      <span>Read</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSearchNyaaManga}
+                    title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
+                    className="gem-btn gem-btn-sm h-9 gap-1.5 px-3 text-xs"
+                  >
+                    <Download strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
+                    <span>Search Nyaa</span>
                   </button>
                 </div>
               </div>

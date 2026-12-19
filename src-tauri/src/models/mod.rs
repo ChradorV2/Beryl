@@ -553,6 +553,8 @@ pub struct MangaEntry {
     pub num_times_reread: u32,
     #[serde(default)]
     pub user_finish_date: Option<String>,
+    #[serde(default)]
+    pub read_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -586,6 +588,7 @@ pub struct MangaPatch {
     pub notes: Option<String>,
     pub is_rereading: Option<bool>,
     pub num_times_reread: Option<u32>,
+    pub read_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

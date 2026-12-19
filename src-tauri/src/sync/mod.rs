@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::Database;
 use crate::models::{
-    AnimeEntry, CatalogAnime, CatalogPage, HistoryEvent, PendingSyncOp, SeasonQuery, ServiceKind,
+    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogPage, HistoryEvent, PendingSyncOp,
+    SeasonQuery, ServiceKind,
 };
 
 const KEYRING_SERVICE: &str = "Beryl";
@@ -302,6 +303,8 @@ pub struct SyncSummary {
     pub conflicts_resolved: usize,
     pub skipped: bool,
     pub synced_at: i64,
+    #[serde(default)]
+    pub changes: Vec<String>,
 }
 
 /// Unified interface implemented by every anime tracking service provider.
@@ -383,6 +386,7 @@ impl SyncEngine {
                 conflicts_resolved: 0,
                 skipped: true,
                 synced_at,
+                changes: Vec::new(),
             });
         }
 
@@ -419,13 +423,26 @@ impl SyncEngine {
             }
         }
 
+        let existing_before = db.list_anime(kind, None)?;
         let fresh_remote = provider.fetch_user_list().await?;
+        let changes = compute_sync_diff(&existing_before, &fresh_remote);
         let pulled_entries = fresh_remote.len();
         for entry in &fresh_remote {
             db.upsert_anime(entry)?;
         }
 
         let finish_ts = Utc::now().timestamp();
+        let mut details = format!(
+            "Synced {pulled_entries} entries ({pushed_ops} pushed, {conflicts_resolved} conflicts resolved)"
+        );
+        if !changes.is_empty() {
+            let preview = changes.iter().take(3).cloned().collect::<Vec<_>>().join("; ");
+            if changes.len() > 3 {
+                details.push_str(&format!(" — {preview} (+{} more)", changes.len() - 3));
+            } else {
+                details.push_str(&format!(" — {preview}"));
+            }
+        }
         db.append_history(&HistoryEvent {
             id: 0,
             service: kind,
@@ -433,9 +450,7 @@ impl SyncEngine {
             anime_title: service_label(kind).to_string(),
             kind: "sync".to_string(),
             source: "sync".to_string(),
-            details: format!(
-                "Synced {pulled_entries} entries ({pushed_ops} pushed, {conflicts_resolved} conflicts resolved)"
-            ),
+            details,
             timestamp: finish_ts,
         })?;
 
@@ -446,8 +461,104 @@ impl SyncEngine {
             conflicts_resolved,
             skipped: false,
             synced_at: finish_ts,
+            changes,
         })
     }
+}
+
+fn sync_airing_label(status: AiringStatus) -> &'static str {
+    match status {
+        AiringStatus::CurrentlyAiring => "Currently Airing",
+        AiringStatus::FinishedAiring => "Finished Airing",
+        AiringStatus::NotYetAired => "Not Yet Aired",
+    }
+}
+
+fn sync_anime_status_label(status: AnimeStatus) -> &'static str {
+    match status {
+        AnimeStatus::Watching => "Watching",
+        AnimeStatus::Completed => "Completed",
+        AnimeStatus::OnHold => "On Hold",
+        AnimeStatus::Dropped => "Dropped",
+        AnimeStatus::PlanToWatch => "Plan to Watch",
+    }
+}
+
+/// Computes concise, human-readable notable changes between a local snapshot and freshly pulled remote entries.
+pub(crate) fn compute_sync_diff(before: &[AnimeEntry], after: &[AnimeEntry]) -> Vec<String> {
+    if before.is_empty() {
+        return Vec::new();
+    }
+
+    let before_map: HashMap<&str, &AnimeEntry> = before
+        .iter()
+        .map(|entry| (entry.service_id.as_str(), entry))
+        .collect();
+
+    let mut high_priority: Vec<String> = Vec::new();
+    let mut medium_priority: Vec<String> = Vec::new();
+    let mut added_titles: Vec<&str> = Vec::new();
+
+    for remote in after {
+        let Some(prev) = before_map.get(remote.service_id.as_str()) else {
+            added_titles.push(remote.title.as_str());
+            continue;
+        };
+
+        if let Some(new_airing) = remote.airing_status {
+            if prev.airing_status.is_some() && prev.airing_status != Some(new_airing) {
+                let note = match (prev.airing_status, new_airing) {
+                    (Some(AiringStatus::NotYetAired), AiringStatus::CurrentlyAiring) => {
+                        format!("{} started airing", remote.title)
+                    }
+                    (Some(AiringStatus::CurrentlyAiring), AiringStatus::FinishedAiring) => {
+                        format!("{} finished airing", remote.title)
+                    }
+                    _ => format!(
+                        "{} is now {}",
+                        remote.title,
+                        sync_airing_label(new_airing)
+                    ),
+                };
+                high_priority.push(note);
+            }
+        }
+
+        if let Some(new_total) = remote.episodes_total {
+            if prev.episodes_total != Some(new_total) {
+                let note = match prev.episodes_total {
+                    Some(old_total) => {
+                        format!("{} total episodes {} -> {}", remote.title, old_total, new_total)
+                    }
+                    None => format!("{} episode count set to {}", remote.title, new_total),
+                };
+                high_priority.push(note);
+            }
+        }
+
+        if remote.status != prev.status {
+            medium_priority.push(format!(
+                "{} moved to {}",
+                remote.title,
+                sync_anime_status_label(remote.status)
+            ));
+        } else if remote.episodes_watched != prev.episodes_watched {
+            medium_priority.push(format!(
+                "{} ep {} -> {}",
+                remote.title, prev.episodes_watched, remote.episodes_watched
+            ));
+        }
+    }
+
+    let mut changes = high_priority;
+    changes.extend(medium_priority);
+    if added_titles.len() == 1 {
+        changes.push(format!("Added {}", added_titles[0]));
+    } else if added_titles.len() > 1 {
+        changes.push(format!("{} new entries added", added_titles.len()));
+    }
+    changes.truncate(20);
+    changes
 }
 
 fn coalesce_anime_sync_ops(ops: Vec<PendingSyncOp>) -> Vec<(PendingSyncOp, Vec<i64>)> {
@@ -1148,5 +1259,43 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[test]
+    fn compute_sync_diff_surfaces_airing_flips_and_episode_total_updates() {
+        let mut before_airing = make_entry(ServiceKind::MyAnimeList, "1", 4, 0.0);
+        before_airing.title = "Frieren".into();
+        before_airing.airing_status = Some(AiringStatus::CurrentlyAiring);
+        before_airing.episodes_total = None;
+
+        let mut after_airing = before_airing.clone();
+        after_airing.airing_status = Some(AiringStatus::FinishedAiring);
+        after_airing.episodes_total = Some(28);
+
+        let mut before_upcoming = make_entry(ServiceKind::MyAnimeList, "2", 0, 0.0);
+        before_upcoming.title = "Dandadan".into();
+        before_upcoming.airing_status = Some(AiringStatus::NotYetAired);
+        before_upcoming.episodes_total = Some(12);
+
+        let mut after_upcoming = before_upcoming.clone();
+        after_upcoming.airing_status = Some(AiringStatus::CurrentlyAiring);
+        after_upcoming.episodes_total = Some(13);
+
+        let mut added = make_entry(ServiceKind::MyAnimeList, "3", 1, 0.0);
+        added.title = "Dungeon Meshi".into();
+
+        let changes = compute_sync_diff(
+            &[before_airing, before_upcoming],
+            &[after_airing, after_upcoming, added],
+        );
+
+        assert!(changes.contains(&"Frieren finished airing".to_string()));
+        assert!(changes.contains(&"Frieren episode count set to 28".to_string()));
+        assert!(changes.contains(&"Dandadan started airing".to_string()));
+        assert!(changes.contains(&"Dandadan total episodes 12 -> 13".to_string()));
+        assert!(changes.contains(&"Added Dungeon Meshi".to_string()));
+
+        // Initial sync from empty DB does not spam added diffs.
+        assert!(compute_sync_diff(&[], &[make_entry(ServiceKind::MyAnimeList, "1", 1, 0.0)]).is_empty());
     }
 }

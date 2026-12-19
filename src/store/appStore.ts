@@ -15,6 +15,7 @@ import type {
   QBitTorrentInfo,
   ScanReport,
   SyncStatusPayload,
+  SyncSummary,
   ToastItem,
   TorrentItem,
   UpdateCheckResult,
@@ -22,6 +23,49 @@ import type {
 
 export const TORRENT_CACHE_TTL_MS = 5 * 60 * 1000;
 export const UPDATE_BANNER_TTL_MS = 3 * 60 * 1000;
+const MAX_NAV_HISTORY = 50;
+
+export interface NavSnapshot {
+  activeTab: NavTab;
+  discoverSubTab: DiscoverSubTab;
+  selectedAnimeId: number | null;
+  selectedMangaId: number | null;
+  previewCatalogAnime: CatalogAnime | null;
+  previewCatalogManga: CatalogManga | null;
+}
+
+function captureNavSnapshot(state: AppStoreState): NavSnapshot {
+  return {
+    activeTab: state.activeTab,
+    discoverSubTab: state.discoverSubTab,
+    selectedAnimeId: state.selectedAnimeId,
+    selectedMangaId: state.selectedMangaId,
+    previewCatalogAnime: state.previewCatalogAnime,
+    previewCatalogManga: state.previewCatalogManga,
+  };
+}
+
+function navSnapshotsEqual(a: NavSnapshot, b: NavSnapshot): boolean {
+  return (
+    a.activeTab === b.activeTab &&
+    a.discoverSubTab === b.discoverSubTab &&
+    a.selectedAnimeId === b.selectedAnimeId &&
+    a.selectedMangaId === b.selectedMangaId &&
+    a.previewCatalogAnime?.serviceId === b.previewCatalogAnime?.serviceId &&
+    a.previewCatalogManga?.serviceId === b.previewCatalogManga?.serviceId
+  );
+}
+
+export function formatSyncSummaryDescription(summary: SyncSummary): string {
+  const base = `${summary.pulledEntries} entries synced (${summary.pushedOps} pushed)`;
+  const changes = summary.changes ?? [];
+  if (changes.length === 0) {
+    return base;
+  }
+  const preview = changes.slice(0, 2).join(" · ");
+  const extra = changes.length > 2 ? ` (+${changes.length - 2} more)` : "";
+  return `${base} — ${preview}${extra}`;
+}
 
 export interface TorrentSearchCache {
   query: string;
@@ -62,13 +106,17 @@ export interface AppStoreState {
   playbackState: PlaybackState | null;
   syncStatus: SyncStatusPayload;
   syncErrorNotified: boolean;
+  lastNotifiedSyncAt: number | null;
   settings: AppSettings | null;
   authStatus: AuthStatusMap | null;
   selectedAnimeId: number | null;
   selectedMangaId: number | null;
   previewCatalogAnime: CatalogAnime | null;
   previewCatalogManga: CatalogManga | null;
+  navBackStack: NavSnapshot[];
+  navForwardStack: NavSnapshot[];
   pendingNyaaQuery: string | null;
+  pendingNyaaCategory: string | null;
   pendingTorrentsView: "search" | "downloads" | null;
   qbitDownloads: QBitTorrentInfo[];
   torrentCache: TorrentSearchCache | null;
@@ -89,19 +137,23 @@ export interface AppStoreState {
   setPlaybackState: (state: PlaybackState | null) => void;
   setSyncStatus: (status: SyncStatusPayload) => void;
   notifySyncError: (message: string) => void;
+  notifySyncComplete: (summary: SyncSummary, onlyIfNotable?: boolean) => void;
   setSettings: (settings: AppSettings | null) => void;
   setAuthStatus: (authStatus: AuthStatusMap | null) => void;
   setSelectedAnimeId: (animeId: number | null) => void;
   setSelectedMangaId: (mangaId: number | null) => void;
   setPreviewCatalogAnime: (item: CatalogAnime | null) => void;
   setPreviewCatalogManga: (item: CatalogManga | null) => void;
+  navigateBack: () => boolean;
+  navigateForward: () => boolean;
   setPendingNyaaQuery: (query: string | null) => void;
+  setPendingNyaaCategory: (category: string | null) => void;
   setPendingTorrentsView: (view: "search" | "downloads" | null) => void;
   setQbitDownloads: (downloads: QBitTorrentInfo[]) => void;
   setTorrentCache: (cache: TorrentSearchCache | null) => void;
   setUpdateInfo: (info: UpdateCheckResult | null, showBanner?: boolean) => void;
   dismissUpdateBanner: () => void;
-  openTorrentsSearch: (query: string) => void;
+  openTorrentsSearch: (query: string, category?: string | null) => void;
   openTorrentsDownloads: () => void;
   setLastScanReport: (report: ScanReport | null) => void;
   addToast: (toast: Omit<ToastItem, "id"> & { id?: string }) => string;
@@ -115,6 +167,7 @@ export interface AppStoreState {
   triggerSync: () => Promise<void>;
   updateAnimeProgress: (animeId: number, patch: AnimePatch) => Promise<AnimeEntry>;
   updateMangaProgress: (mangaId: number, patch: MangaPatch) => Promise<MangaEntry>;
+  checkSequelNudge: (completedEntry: AnimeEntry) => Promise<void>;
 }
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
@@ -136,13 +189,17 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     summary: null,
   },
   syncErrorNotified: false,
+  lastNotifiedSyncAt: null,
   settings: null,
   authStatus: null,
   selectedAnimeId: null,
   selectedMangaId: null,
   previewCatalogAnime: null,
   previewCatalogManga: null,
+  navBackStack: [],
+  navForwardStack: [],
   pendingNyaaQuery: null,
+  pendingNyaaCategory: null,
   pendingTorrentsView: null,
   qbitDownloads: [],
   torrentCache: null,
@@ -151,9 +208,40 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   lastScanReport: null,
   toasts: [],
 
-  setActiveTab: (activeTab) => set({ activeTab }),
-  setDiscoverSubTab: (discoverSubTab) => set({ discoverSubTab }),
-  openDiscover: (discoverSubTab) => set({ activeTab: "discover", discoverSubTab }),
+  setActiveTab: (activeTab) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, activeTab };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        activeTab,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
+  setDiscoverSubTab: (discoverSubTab) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, discoverSubTab };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        discoverSubTab,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
+  openDiscover: (discoverSubTab) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, activeTab: "discover", discoverSubTab };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        activeTab: "discover",
+        discoverSubTab,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setGlobalSearch: (globalSearch) => set({ globalSearch }),
   upsertAnimeEntry: (entry) =>
@@ -202,6 +290,20 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       variant: "error",
     });
   },
+  notifySyncComplete: (summary, onlyIfNotable = false) => {
+    if (summary.skipped) return;
+    const state = get();
+    if (state.lastNotifiedSyncAt === summary.syncedAt) return;
+    const hasNotableChanges = (summary.changes?.length ?? 0) > 0;
+    if (onlyIfNotable && !hasNotableChanges) return;
+    set({ lastNotifiedSyncAt: summary.syncedAt });
+    state.addToast({
+      title: "Sync complete",
+      description: formatSyncSummaryDescription(summary),
+      variant: "success",
+      durationMs: hasNotableChanges ? 7500 : 5000,
+    });
+  },
   setSettings: (settings) =>
     set((state) => ({
       settings,
@@ -210,13 +312,108 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         : state.syncStatus,
     })),
   setAuthStatus: (authStatus) => set({ authStatus }),
-  setSelectedAnimeId: (selectedAnimeId) => set({ selectedAnimeId }),
-  setSelectedMangaId: (selectedMangaId) => set({ selectedMangaId }),
+  setSelectedAnimeId: (selectedAnimeId) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, selectedAnimeId };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        selectedAnimeId,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
+  setSelectedMangaId: (selectedMangaId) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, selectedMangaId };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        selectedMangaId,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
   setPreviewCatalogAnime: (previewCatalogAnime) =>
-    set({ previewCatalogAnime, previewCatalogManga: null }),
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, previewCatalogAnime, previewCatalogManga: null };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        previewCatalogAnime,
+        previewCatalogManga: null,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
   setPreviewCatalogManga: (previewCatalogManga) =>
-    set({ previewCatalogManga, previewCatalogAnime: null }),
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, previewCatalogManga, previewCatalogAnime: null };
+      if (navSnapshotsEqual(prev, next)) return state;
+      return {
+        previewCatalogManga,
+        previewCatalogAnime: null,
+        navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+        navForwardStack: [],
+      };
+    }),
+  navigateBack: () => {
+    const state = get();
+    if (state.navBackStack.length === 0) return false;
+    const target = state.navBackStack[state.navBackStack.length - 1];
+    const current = captureNavSnapshot(state);
+    const validAnimeId =
+      target.selectedAnimeId !== null &&
+      state.animeList.some((a) => a.id === target.selectedAnimeId)
+        ? target.selectedAnimeId
+        : null;
+    const validMangaId =
+      target.selectedMangaId !== null &&
+      state.mangaList.some((m) => m.id === target.selectedMangaId)
+        ? target.selectedMangaId
+        : null;
+    set({
+      activeTab: target.activeTab,
+      discoverSubTab: target.discoverSubTab,
+      selectedAnimeId: validAnimeId,
+      selectedMangaId: validMangaId,
+      previewCatalogAnime: target.previewCatalogAnime,
+      previewCatalogManga: target.previewCatalogManga,
+      navBackStack: state.navBackStack.slice(0, -1),
+      navForwardStack: [...state.navForwardStack, current].slice(-MAX_NAV_HISTORY),
+    });
+    return true;
+  },
+  navigateForward: () => {
+    const state = get();
+    if (state.navForwardStack.length === 0) return false;
+    const target = state.navForwardStack[state.navForwardStack.length - 1];
+    const current = captureNavSnapshot(state);
+    const validAnimeId =
+      target.selectedAnimeId !== null &&
+      state.animeList.some((a) => a.id === target.selectedAnimeId)
+        ? target.selectedAnimeId
+        : null;
+    const validMangaId =
+      target.selectedMangaId !== null &&
+      state.mangaList.some((m) => m.id === target.selectedMangaId)
+        ? target.selectedMangaId
+        : null;
+    set({
+      activeTab: target.activeTab,
+      discoverSubTab: target.discoverSubTab,
+      selectedAnimeId: validAnimeId,
+      selectedMangaId: validMangaId,
+      previewCatalogAnime: target.previewCatalogAnime,
+      previewCatalogManga: target.previewCatalogManga,
+      navForwardStack: state.navForwardStack.slice(0, -1),
+      navBackStack: [...state.navBackStack, current].slice(-MAX_NAV_HISTORY),
+    });
+    return true;
+  },
   setPendingNyaaQuery: (pendingNyaaQuery) => set({ pendingNyaaQuery }),
+  setPendingNyaaCategory: (pendingNyaaCategory) => set({ pendingNyaaCategory }),
   setPendingTorrentsView: (pendingTorrentsView) => set({ pendingTorrentsView }),
   setQbitDownloads: (qbitDownloads) => set({ qbitDownloads }),
   setTorrentCache: (torrentCache) => set({ torrentCache }),
@@ -231,15 +428,49 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
             : state.updateBannerVisible,
     })),
   dismissUpdateBanner: () => set({ updateBannerVisible: false }),
-  openTorrentsSearch: (query) =>
-    set({
-      pendingNyaaQuery: query,
-      activeTab: "torrents",
+  openTorrentsSearch: (query, category = null) =>
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = {
+        ...prev,
+        activeTab: "torrents",
+        selectedAnimeId: null,
+        selectedMangaId: null,
+        previewCatalogAnime: null,
+        previewCatalogManga: null,
+      };
+      const pushHistory = !navSnapshotsEqual(prev, next);
+      return {
+        pendingNyaaQuery: query,
+        pendingNyaaCategory: category,
+        activeTab: "torrents",
+        selectedAnimeId: null,
+        selectedMangaId: null,
+        previewCatalogAnime: null,
+        previewCatalogManga: null,
+        ...(pushHistory
+          ? {
+              navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+              navForwardStack: [],
+            }
+          : {}),
+      };
     }),
   openTorrentsDownloads: () =>
-    set({
-      pendingTorrentsView: "downloads",
-      activeTab: "torrents",
+    set((state) => {
+      const prev = captureNavSnapshot(state);
+      const next: NavSnapshot = { ...prev, activeTab: "torrents" };
+      const pushHistory = !navSnapshotsEqual(prev, next);
+      return {
+        pendingTorrentsView: "downloads",
+        activeTab: "torrents",
+        ...(pushHistory
+          ? {
+              navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
+              navForwardStack: [],
+            }
+          : {}),
+      };
     }),
   setLastScanReport: (lastScanReport) => set({ lastScanReport }),
 
@@ -368,11 +599,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         });
       } else {
         await Promise.all([get().refreshAnimeList(), get().refreshMangaList()]);
-        get().addToast({
-          title: "Sync complete",
-          description: `${summary.pulledEntries} entries synced (${summary.pushedOps} pushed)`,
-          variant: "success",
-        });
+        get().notifySyncComplete(summary, false);
       }
     } catch (err) {
       const message = formatError(err);
@@ -388,8 +615,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   updateAnimeProgress: async (animeId, patch) => {
+    const prevStatus = get().animeList.find((a) => a.id === animeId)?.status ?? null;
     const updated = await tauriApi.updateAnimeEntry(animeId, patch);
     get().upsertAnimeEntry(updated);
+    if (prevStatus !== null && prevStatus !== "completed" && updated.status === "completed") {
+      void get().checkSequelNudge(updated);
+    }
     return updated;
   },
 
@@ -397,5 +628,124 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const updated = await tauriApi.updateMangaEntry(mangaId, patch);
     get().upsertMangaEntry(updated);
     return updated;
+  },
+
+  checkSequelNudge: async (completedEntry) => {
+    if (!completedEntry.malId) return;
+    try {
+      const related = await tauriApi.getRelatedTitles("anime", completedEntry.malId);
+      if (!Array.isArray(related) || related.length === 0) return;
+
+      const sequel = related.find(
+        (item) =>
+          item.mediaType.toLowerCase() === "anime" &&
+          item.relation.trim().toLowerCase() === "sequel",
+      );
+      if (!sequel) return;
+
+      const state = get();
+      const existing = state.animeList.find(
+        (entry) =>
+          entry.malId === sequel.malId || entry.serviceId === String(sequel.malId),
+      );
+      if (existing && (existing.status === "watching" || existing.status === "completed")) {
+        return;
+      }
+
+      const toastId = `sequel-nudge-${completedEntry.id}-${sequel.malId}`;
+      if (state.toasts.some((t) => t.id === toastId)) {
+        return;
+      }
+
+      if (existing) {
+        state.addToast({
+          id: toastId,
+          title: `Sequel available: ${sequel.title}`,
+          description: `You finished ${completedEntry.title}. Move its sequel to Currently Watching?`,
+          variant: "info",
+          durationMs: 10000,
+          action: {
+            label: "Start Watching",
+            onClick: async () => {
+              try {
+                await get().updateAnimeProgress(existing.id, { status: "watching" });
+                get().addToast({
+                  title: `Started ${existing.title}`,
+                  description: "Moved to Currently Watching",
+                  variant: "success",
+                });
+              } catch (err) {
+                get().addToast({
+                  title: `Failed to update ${existing.title}`,
+                  description: formatError(err),
+                  variant: "error",
+                });
+              }
+            },
+          },
+        });
+        return;
+      }
+
+      const activeService = state.settings?.activeService ?? state.syncStatus.service;
+      const catalogSequel: CatalogAnime = {
+        service: activeService,
+        serviceId: String(sequel.malId),
+        malId: sequel.malId,
+        title: sequel.title,
+        titleEnglish: null,
+        synopsis: null,
+        episodesTotal: null,
+        score: null,
+        genres: [],
+        studio: null,
+        season: null,
+        seasonYear: null,
+        coverUrl: sequel.coverUrl ?? null,
+        bannerUrl: null,
+        airingStatus: null,
+        startDate: null,
+        endDate: null,
+      };
+
+      const addSequelAs = async (targetStatus: "watching" | "planToWatch") => {
+        try {
+          const saved = await tauriApi.addAnimeToList(catalogSequel, targetStatus);
+          get().upsertAnimeEntry(saved);
+          get().addToast({
+            title: `Added ${saved.title}`,
+            description:
+              targetStatus === "watching"
+                ? "Added to Currently Watching"
+                : "Added to Plan to Watch",
+            variant: "success",
+          });
+        } catch (err) {
+          get().addToast({
+            title: `Failed to add ${sequel.title}`,
+            description: formatError(err),
+            variant: "error",
+          });
+        }
+      };
+
+      state.addToast({
+        id: toastId,
+        title: `Sequel available: ${sequel.title}`,
+        description: `Finished ${completedEntry.title}. Add its sequel to your list?`,
+        variant: "info",
+        durationMs: 10000,
+        action: {
+          label: "Add to Watching",
+          onClick: () => addSequelAs("watching"),
+        },
+        secondaryAction: {
+          label: "Plan to Watch",
+          onClick: () => addSequelAs("planToWatch"),
+        },
+      });
+    } catch {
+      // Silently ignore related-title fetch errors when offline or rate-limited
+    }
   },
 }));

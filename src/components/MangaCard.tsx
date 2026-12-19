@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { BookOpen, Download, Plus } from "lucide-react";
 import { formatScore } from "../lib/animeHelpers";
 import {
   MANGA_STATUS_BADGE_CLASSES,
@@ -24,6 +24,7 @@ export interface MangaCardProps {
 export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
   const updateMangaProgress = useAppStore((s) => s.updateMangaProgress);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const addToast = useAppStore((s) => s.addToast);
 
   const [isUpdating, setIsUpdating] = useState(false);
@@ -46,12 +47,24 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
 
   const mediaTypeLabel = formatMediaType(entry.mediaType);
   const malUrl = entry.malId ? `https://myanimelist.net/manga/${entry.malId}` : null;
+  const readUrl = entry.readUrl?.trim() || null;
 
   const handleOpenMal = () => {
     if (!malUrl) return;
     void tauriApi.openExternalUrl(malUrl).catch(() => {
       window.open(malUrl, "_blank", "noopener,noreferrer");
     });
+  };
+
+  const handleOpenReader = () => {
+    if (!readUrl) return;
+    void tauriApi.openExternalUrl(readUrl).catch(() => {
+      window.open(readUrl, "_blank", "noopener,noreferrer");
+    });
+  };
+
+  const handleSearchNyaa = () => {
+    openTorrentsSearch(entry.title, "3_1");
   };
 
   const handleIncrementChapter = async () => {
@@ -202,6 +215,28 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
             <Plus strokeWidth={1.5} className="h-3.5 w-3.5" />
             <span>1 vol</span>
           </button>
+          {readUrl && (
+            <button
+              type="button"
+              onClick={handleOpenReader}
+              aria-label={`Read ${entry.title}`}
+              title={`Open reader link for ${entry.title}`}
+              className="gem-btn gem-btn-emerald gem-btn-sm h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+            >
+              <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Read</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSearchNyaa}
+            aria-label="Search manga on Nyaa"
+            title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
+            className="gem-btn gem-btn-sm h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+          >
+            <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+            <span>Nyaa</span>
+          </button>
         </div>
       </article>
     );
@@ -287,41 +322,69 @@ export function MangaCard({ entry, variant = "grid" }: MangaCardProps) {
           </div>
         </div>
 
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 pt-2">
-          <button
-            type="button"
-            disabled={isUpdating || !canIncrementChapter}
-            onClick={() => void handleIncrementChapter()}
-            aria-label={`Increment chapter for ${entry.title}`}
-            className={`gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1 whitespace-nowrap px-2 font-mono text-xs ${
-              entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "min-w-fit flex-1"
-            }`}
-          >
-            <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-            <span>1 ch</span>
-          </button>
-          {entry.meanScore != null && entry.meanScore > 0 && (
-            <span
-              data-testid="card-mean-score"
-              title={`MAL score: ${entry.meanScore.toFixed(2)}`}
-              className={`inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+        <div className="mt-auto flex flex-col gap-1.5 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <button
+              type="button"
+              disabled={isUpdating || !canIncrementChapter}
+              onClick={() => void handleIncrementChapter()}
+              aria-label={`Increment chapter for ${entry.title}`}
+              className={`gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1 whitespace-nowrap px-2 font-mono text-xs ${
+                entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "min-w-fit flex-1"
+              }`}
             >
-              <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
-              <span>{entry.meanScore.toFixed(2)}</span>
-            </span>
-          )}
-          <button
-            type="button"
-            disabled={isUpdating || !canIncrementVolume}
-            onClick={() => void handleIncrementVolume()}
-            aria-label={`Increment volume for ${entry.title}`}
-            className={`gem-btn gem-btn-amber gem-btn-sm h-8 gap-1 whitespace-nowrap px-2 font-mono text-xs ${
-              entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "min-w-fit flex-1"
-            }`}
-          >
-            <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-            <span>1 vol</span>
-          </button>
+              <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+              <span>1 ch</span>
+            </button>
+            {entry.meanScore != null && entry.meanScore > 0 && (
+              <span
+                data-testid="card-mean-score"
+                title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+                className={`inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+              >
+                <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+                <span>{entry.meanScore.toFixed(2)}</span>
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={isUpdating || !canIncrementVolume}
+              onClick={() => void handleIncrementVolume()}
+              aria-label={`Increment volume for ${entry.title}`}
+              className={`gem-btn gem-btn-amber gem-btn-sm h-8 gap-1 whitespace-nowrap px-2 font-mono text-xs ${
+                entry.meanScore != null && entry.meanScore > 0 ? "shrink-0" : "min-w-fit flex-1"
+              }`}
+            >
+              <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+              <span>1 vol</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {readUrl && (
+              <button
+                type="button"
+                onClick={handleOpenReader}
+                aria-label={`Read ${entry.title}`}
+                title={`Open reader link for ${entry.title}`}
+                className="gem-btn gem-btn-emerald gem-btn-sm h-7 flex-1 gap-1.5 px-2.5 text-xs"
+              >
+                <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+                <span>Read</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSearchNyaa}
+              aria-label="Search manga on Nyaa"
+              title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
+              className={`gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs ${
+                readUrl ? "shrink-0" : "w-full"
+              }`}
+            >
+              <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+              <span>Nyaa</span>
+            </button>
+          </div>
         </div>
       </div>
     </article>

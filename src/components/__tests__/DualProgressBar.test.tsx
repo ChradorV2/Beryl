@@ -48,8 +48,14 @@ describe("DualProgressBar", () => {
 
     expect(bar).toHaveAttribute(
       "title",
-      "Watched: 2 / ? · On disk: 4 episodes (Ep 1–2, Ep 5–6)",
+      "Watched: 2 / ? · On disk: 4 episodes (Ep 1–2, Ep 5–6) · Missing: Ep 3–4",
     );
+    const gapSegments = screen.getAllByTestId("local-episode-gap-segment");
+    expect(gapSegments).toHaveLength(1);
+    expect(gapSegments[0]).toHaveStyle({
+      left: `${((3 - 1) / 14) * 100}%`,
+      width: `${(2 / 14) * 100}%`,
+    });
   });
 
   it("renders zero segments and omits range parentheses when no episodes are on disk", () => {

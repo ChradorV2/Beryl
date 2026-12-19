@@ -92,6 +92,7 @@ export interface MangaEntry {
   isRereading?: boolean;
   numTimesReread?: number;
   userFinishDate?: string | null;
+  readUrl?: string | null;
 }
 
 export interface CatalogManga {
@@ -121,6 +122,7 @@ export interface MangaPatch {
   notes?: string | null;
   isRereading?: boolean | null;
   numTimesReread?: number | null;
+  readUrl?: string | null;
 }
 
 export interface AnimeEntry {
@@ -434,6 +436,7 @@ export interface SyncSummary {
   conflictsResolved: number;
   skipped: boolean;
   syncedAt: number;
+  changes?: string[];
 }
 
 // TEMPORARY TESTING HELPER — remove once official MAL OAuth Client ID is live.
@@ -550,4 +553,5 @@ export interface ToastItem {
   variant?: ToastVariant;
   durationMs?: number;
   action?: ToastAction;
+  secondaryAction?: ToastAction;
 }

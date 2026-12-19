@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { findLocalEpisodeGaps } from "../lib/animeHelpers";
 
 export interface DualProgressBarProps {
   watched: number;
@@ -50,8 +51,10 @@ export function DualProgressBar({
   localEpisodes,
   className = "",
 }: DualProgressBarProps) {
-  const { denominator, watchedPercent, segments, gridColumns, tooltip } = useMemo(() => {
+  const { denominator, watchedPercent, segments, gapSegments, gridColumns, tooltip } = useMemo(() => {
     const { uniqueEpisodes, ranges } = mergeEpisodeRanges(localEpisodes);
+    const missingEpisodes = findLocalEpisodeGaps(uniqueEpisodes);
+    const { ranges: gapRanges } = mergeEpisodeRanges(missingEpisodes);
     const maxLocal =
       uniqueEpisodes.length > 0 ? uniqueEpisodes[uniqueEpisodes.length - 1] : 0;
     const safeWatched = Math.max(0, watched);
@@ -76,13 +79,30 @@ export function DualProgressBar({
         };
       });
 
+    const gapSegs = gapRanges
+      .filter((r) => r.start <= denom)
+      .map((r) => {
+        const clampedEnd = Math.min(r.end, denom);
+        const leftPct = ((r.start - 1) / denom) * 100;
+        const widthPct = ((clampedEnd - r.start + 1) / denom) * 100;
+        return {
+          key: `gap-${r.start}-${r.end}`,
+          leftPct,
+          widthPct,
+        };
+      });
+
     const count = uniqueEpisodes.length;
     const totalLabel = total ?? "?";
     const baseTooltip = `Watched: ${watched} / ${totalLabel} · On disk: ${count} ${
       count === 1 ? "episode" : "episodes"
     }`;
-    const fullTooltip =
+    const diskPart =
       count > 0 ? `${baseTooltip} (${formatRangeLabel(ranges)})` : baseTooltip;
+    const fullTooltip =
+      gapRanges.length > 0
+        ? `${diskPart} · Missing: ${formatRangeLabel(gapRanges)}`
+        : diskPart;
 
     let cols = 0;
     if (denom > 1 && denom <= 50) {
@@ -96,6 +116,7 @@ export function DualProgressBar({
       denominator: denom,
       watchedPercent: watchedPct,
       segments: segs,
+      gapSegments: gapSegs,
       gridColumns: cols,
       tooltip: fullTooltip,
     };
@@ -148,6 +169,17 @@ export function DualProgressBar({
               style={{
                 left: `${seg.leftPct}%`,
                 width: `${seg.widthPct}%`,
+              }}
+            />
+          ))}
+          {gapSegments.map((gap) => (
+            <div
+              key={gap.key}
+              data-testid="local-episode-gap-segment"
+              className="absolute inset-y-0 bg-[#D9A14A]/70"
+              style={{
+                left: `${gap.leftPct}%`,
+                width: `${gap.widthPct}%`,
               }}
             />
           ))}

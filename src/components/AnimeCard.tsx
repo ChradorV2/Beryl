@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { Download, HardDrive, Play } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, Download, HardDrive, Play } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
   estimateAiringFinale,
+  findLocalEpisodeGaps,
+  formatEpisodeNyaaQuery,
   formatScore,
   formatSeasonLabel,
   getNextPlayableEpisode,
@@ -34,10 +36,25 @@ export function AnimeCard({
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [isEditingEp, setIsEditingEp] = useState(false);
+  const [epDraft, setEpDraft] = useState("");
+  const epInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasTotalCap = entry.episodesTotal !== null && entry.episodesTotal > 0;
   const isAtMax = hasTotalCap && entry.episodesWatched >= (entry.episodesTotal ?? 0);
   const nextLocalEp = getNextPlayableEpisode(entry);
+  const grabEpisodeNumber =
+    nextLocalEp === null &&
+    !isAtMax &&
+    entry.status !== "completed" &&
+    entry.status !== "dropped"
+      ? entry.episodesWatched + 1
+      : null;
+  const missingEpisodes = useMemo(
+    () => findLocalEpisodeGaps(entry.localEpisodes),
+    [entry.localEpisodes],
+  );
+  const firstMissingEp = missingEpisodes.length > 0 ? missingEpisodes[0] : null;
   const seasonLabel = formatSeasonLabel(entry.season, entry.seasonYear);
   const airingFinale = estimateAiringFinale(entry);
   const airingLine1 =
@@ -107,6 +124,100 @@ export function AnimeCard({
     openTorrentsSearch(entry.title);
   };
 
+  const handleGrabEpisode = (episode: number) => {
+    openTorrentsSearch(formatEpisodeNyaaQuery(entry.title, episode));
+  };
+
+  const startEditingEpisode = () => {
+    if (isUpdating) return;
+    setEpDraft(String(entry.episodesWatched));
+    setIsEditingEp(true);
+    window.setTimeout(() => {
+      epInputRef.current?.focus();
+      epInputRef.current?.select();
+    }, 0);
+  };
+
+  const commitEpisodeJump = async () => {
+    setIsEditingEp(false);
+    const trimmed = epDraft.trim();
+    if (!trimmed) return;
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.max(
+      0,
+      hasTotalCap && entry.episodesTotal ? Math.min(parsed, entry.episodesTotal) : parsed,
+    );
+    if (clamped === entry.episodesWatched || isUpdating) return;
+
+    setIsUpdating(true);
+    try {
+      await updateAnimeProgress(entry.id, { episodesWatched: clamped });
+    } catch (err) {
+      addToast({
+        title: "Failed to update progress",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const progressControl = isEditingEp ? (
+    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums text-[#EDF4F7]">
+      <input
+        ref={epInputRef}
+        type="number"
+        min={0}
+        max={hasTotalCap && entry.episodesTotal ? entry.episodesTotal : undefined}
+        value={epDraft}
+        onChange={(e) => setEpDraft(e.target.value)}
+        onBlur={() => void commitEpisodeJump()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void commitEpisodeJump();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            setIsEditingEp(false);
+          }
+        }}
+        aria-label={`Set episode count for ${entry.title}`}
+        className="mineral-input h-5 w-12 px-1.5 text-center font-mono text-xs tabular-nums"
+      />
+      <span className="text-[#758D9D]">/ {entry.episodesTotal ?? "?"}</span>
+    </span>
+  ) : (
+    <button
+      type="button"
+      onClick={startEditingEpisode}
+      aria-label={`Jump to episode for ${entry.title}`}
+      title="Click to jump to an episode"
+      className="shrink-0 cursor-pointer rounded px-0.5 font-mono text-xs font-medium tabular-nums text-[#EDF4F7] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#67D0E4]"
+    >
+      {entry.episodesWatched} / {entry.episodesTotal ?? "?"}
+    </button>
+  );
+
+  const missingGapChip =
+    firstMissingEp !== null ? (
+      <button
+        type="button"
+        onClick={() => handleGrabEpisode(firstMissingEp)}
+        data-testid="missing-episode-gap-btn"
+        title={`Missing ${missingEpisodes.map((ep) => `Ep ${ep}`).join(", ")} on disk — click to search Nyaa`}
+        className="inline-flex shrink-0 items-center gap-1 rounded border border-[#D9A14A]/35 bg-[#362814]/80 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#ECC06D] transition-colors duration-150 hover:border-[#ECC06D]/60 hover:bg-[#473419]"
+      >
+        <AlertTriangle strokeWidth={1.75} className="h-3 w-3 shrink-0" />
+        <span>
+          {missingEpisodes.length === 1
+            ? `Missing Ep ${firstMissingEp}`
+            : `Missing Ep ${firstMissingEp} (+${missingEpisodes.length - 1})`}
+        </span>
+      </button>
+    ) : null;
+
   const malUrl = entry.malId ? `https://myanimelist.net/anime/${entry.malId}` : null;
 
   const handleOpenMal = () => {
@@ -115,8 +226,6 @@ export function AnimeCard({
       window.open(malUrl, "_blank", "noopener,noreferrer");
     });
   };
-
-  const progressText = `${entry.episodesWatched} / ${entry.episodesTotal ?? "?"}`;
 
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -153,7 +262,7 @@ export function AnimeCard({
           <span>{entry.meanScore.toFixed(2)}</span>
         </span>
       )}
-      {nextLocalEp !== null && (
+      {nextLocalEp !== null ? (
         <button
           type="button"
           onClick={() => void handlePlayNextEpisode()}
@@ -164,7 +273,17 @@ export function AnimeCard({
           <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
           <span>Play Ep {nextLocalEp}</span>
         </button>
-      )}
+      ) : grabEpisodeNumber !== null ? (
+        <button
+          type="button"
+          onClick={() => handleGrabEpisode(grabEpisodeNumber)}
+          title={`Search Nyaa for Episode ${grabEpisodeNumber}`}
+          className="gem-btn gem-btn-sapphire gem-btn-sm h-7 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+        >
+          <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+          <span>Grab Ep {grabEpisodeNumber}</span>
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={handleSearchNyaa}
@@ -222,7 +341,7 @@ export function AnimeCard({
           <span>Nyaa</span>
         </button>
       </div>
-      {nextLocalEp !== null && (
+      {nextLocalEp !== null ? (
         <button
           type="button"
           onClick={() => void handlePlayNextEpisode()}
@@ -233,7 +352,17 @@ export function AnimeCard({
           <Play strokeWidth={1.5} className="h-3.5 w-3.5 fill-current" />
           <span>Play Ep {nextLocalEp}</span>
         </button>
-      )}
+      ) : grabEpisodeNumber !== null ? (
+        <button
+          type="button"
+          onClick={() => handleGrabEpisode(grabEpisodeNumber)}
+          title={`Search Nyaa for Episode ${grabEpisodeNumber}`}
+          className="gem-btn gem-btn-sapphire gem-btn-sm h-7 w-full gap-1.5 px-2.5 text-xs"
+        >
+          <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+          <span>Grab Ep {grabEpisodeNumber}</span>
+        </button>
+      ) : null}
     </div>
   );
 
@@ -302,9 +431,8 @@ export function AnimeCard({
               localEpisodes={entry.localEpisodes}
               className="max-w-xs"
             />
-            <span className="shrink-0 font-mono text-xs tabular-nums text-[#EDF4F7]">
-              {progressText}
-            </span>
+            {progressControl}
+            {missingGapChip}
             {seasonLabel && (
               <span className="hidden text-xs text-[#758D9D] md:inline">{seasonLabel}</span>
             )}
@@ -407,12 +535,11 @@ export function AnimeCard({
             total={entry.episodesTotal}
             localEpisodes={entry.localEpisodes}
           />
-          <div className="flex items-center justify-between text-xs text-[#758D9D]">
-            <span className="font-mono font-medium tabular-nums text-[#EDF4F7]">
-              {progressText}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs text-[#758D9D]">
+            {progressControl}
             {seasonLabel && <span className="truncate text-xs text-[#758D9D]">{seasonLabel}</span>}
           </div>
+          {missingGapChip && <div className="flex items-center">{missingGapChip}</div>}
           {(airingLine1 || airingLine2) && (
             <div
               data-testid="airing-finale-chip"
