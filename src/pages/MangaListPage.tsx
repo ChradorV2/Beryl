@@ -1,12 +1,15 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Plus, RefreshCw, Search, Star, X } from "lucide-react";
+import { BookOpen, CheckCircle2, Plus, RefreshCw, Search, Shuffle, Star, X } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
 import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ReliablePoster } from "../components/ReliablePoster";
+import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
   type MangaSortKey,
+  type PlanToReadSectionId,
   formatMediaType,
+  groupPlanToReadByPublishing,
   matchesMangaSearch,
   sortMangaEntries,
 } from "../lib/mangaHelpers";
@@ -19,20 +22,34 @@ import {
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { useAppStore } from "../store/appStore";
 
-const BUCKETS: MangaStatus[] = [
-  "reading",
-  "completed",
-  "onHold",
-  "dropped",
-  "planToRead",
+type MangaListBucket = MangaStatus | "all";
+
+const LIST_BUCKETS: Array<{ id: MangaListBucket; label: string }> = [
+  { id: "reading", label: MANGA_STATUS_LABELS.reading },
+  { id: "completed", label: MANGA_STATUS_LABELS.completed },
+  { id: "onHold", label: MANGA_STATUS_LABELS.onHold },
+  { id: "dropped", label: MANGA_STATUS_LABELS.dropped },
+  { id: "planToRead", label: MANGA_STATUS_LABELS.planToRead },
+  { id: "all", label: "All" },
 ];
+
+const PUBLISHING_SECTION_DOT_CLASSES: Record<PlanToReadSectionId, string> = {
+  currentlyPublishing: "bg-[#4CC38A]",
+  finished: "bg-[#7289DA]",
+  onHiatus: "bg-[#D9A14A]",
+  notYetPublished: "bg-[#67D0E4]",
+  discontinued: "bg-[#E5484D]",
+  unknown: "bg-[#85858B]",
+};
 
 export function MangaListPage() {
   const mangaList = useAppStore((s) => s.mangaList);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
+  const updateMangaProgress = useAppStore((s) => s.updateMangaProgress);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const setPreviewCatalogManga = useAppStore((s) => s.setPreviewCatalogManga);
   const setVisibleMangaIds = useAppStore((s) => s.setVisibleMangaIds);
   const refreshMangaList = useAppStore((s) => s.refreshMangaList);
   const addToast = useAppStore((s) => s.addToast);
@@ -40,7 +57,10 @@ export function MangaListPage() {
   const cached = useMemo(
     () =>
       readTabState<{
-        activeBucket: MangaStatus;
+        activeBucket: MangaListBucket;
+        ptrPublishingFilter?: PlanToReadSectionId | "all";
+        formatFilter?: string;
+        yearFilter?: string;
         localFilter: string;
         sortBy: MangaSortKey;
         viewMode: ViewMode;
@@ -48,14 +68,31 @@ export function MangaListPage() {
     [],
   );
 
-  const [activeBucket, setActiveBucket] = useState<MangaStatus>(cached?.activeBucket ?? "reading");
+  const [activeBucket, setActiveBucket] = useState<MangaListBucket>(
+    cached?.activeBucket ?? "reading",
+  );
+  const [ptrPublishingFilter, setPtrPublishingFilter] = useState<PlanToReadSectionId | "all">(
+    cached?.ptrPublishingFilter ?? "all",
+  );
+  const [formatFilter, setFormatFilter] = useState<string>(cached?.formatFilter ?? "all");
+  const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
   const [sortBy, setSortBy] = useState<MangaSortKey>(cached?.sortBy ?? "updated");
   const [viewMode, setViewMode] = useState<ViewMode>(cached?.viewMode ?? "grid");
+  const [pickedMangaId, setPickedMangaId] = useState<number | null>(null);
+  const [isStartingPick, setIsStartingPick] = useState(false);
 
   const tabSnapshot = useMemo(
-    () => ({ activeBucket, localFilter, sortBy, viewMode }),
-    [activeBucket, localFilter, sortBy, viewMode],
+    () => ({
+      activeBucket,
+      ptrPublishingFilter,
+      formatFilter,
+      yearFilter,
+      localFilter,
+      sortBy,
+      viewMode,
+    }),
+    [activeBucket, ptrPublishingFilter, formatFilter, yearFilter, localFilter, sortBy, viewMode],
   );
   usePersistTabState("mangaList", tabSnapshot);
   const [isSyncingManga, setIsSyncingManga] = useState(false);
@@ -68,13 +105,43 @@ export function MangaListPage() {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [addingKey, setAddingKey] = useState<string | null>(null);
 
+  const supportsYearFilter = activeBucket === "completed" || activeBucket === "onHold";
+
+  const formatOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of mangaList) {
+      const normalized = entry.mediaType?.trim().toLowerCase();
+      if (!normalized) continue;
+      if (!map.has(normalized)) {
+        map.set(normalized, formatMediaType(normalized) ?? normalized);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [mangaList]);
+
+  const bucketYearOptions = useMemo(() => {
+    if (!supportsYearFilter) return [];
+    const years = new Set<number>();
+    for (const entry of mangaList) {
+      if (entry.status !== activeBucket) continue;
+      if (entry.startDate) {
+        const parsed = Number.parseInt(entry.startDate.slice(0, 4), 10);
+        if (Number.isFinite(parsed) && parsed > 1900) years.add(parsed);
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [mangaList, activeBucket, supportsYearFilter]);
+
   const bucketCounts = useMemo(() => {
-    const counts: Record<MangaStatus, number> = {
+    const counts: Record<MangaListBucket, number> = {
       reading: 0,
       completed: 0,
       onHold: 0,
       dropped: 0,
       planToRead: 0,
+      all: mangaList.length,
     };
     for (const entry of mangaList) {
       counts[entry.status] += 1;
@@ -82,20 +149,119 @@ export function MangaListPage() {
     return counts;
   }, [mangaList]);
 
-  const effectiveQuery = localFilter.trim() || globalSearch.trim();
-
   const visibleEntries = useMemo(() => {
-    const filtered = mangaList.filter(
-      (entry) =>
-        entry.status === activeBucket && matchesMangaSearch(entry, effectiveQuery),
-    );
+    const filtered = mangaList.filter((entry) => {
+      if (activeBucket !== "all" && entry.status !== activeBucket) {
+        return false;
+      }
+      if (formatFilter !== "all") {
+        if ((entry.mediaType ?? "").trim().toLowerCase() !== formatFilter) {
+          return false;
+        }
+      }
+      if (supportsYearFilter && yearFilter !== "all") {
+        const entryYear = entry.startDate
+          ? Number.parseInt(entry.startDate.slice(0, 4), 10)
+          : null;
+        if (String(entryYear ?? "") !== yearFilter) {
+          return false;
+        }
+      }
+      if (!matchesMangaSearch(entry, globalSearch)) {
+        return false;
+      }
+      if (!matchesMangaSearch(entry, localFilter)) {
+        return false;
+      }
+      return true;
+    });
     return sortMangaEntries(filtered, sortBy);
-  }, [mangaList, activeBucket, effectiveQuery, sortBy]);
+  }, [
+    mangaList,
+    activeBucket,
+    formatFilter,
+    supportsYearFilter,
+    yearFilter,
+    globalSearch,
+    localFilter,
+    sortBy,
+  ]);
+
+  const planToReadSections = useMemo(
+    () => (activeBucket === "planToRead" ? groupPlanToReadByPublishing(visibleEntries) : []),
+    [activeBucket, visibleEntries],
+  );
+
+  const visiblePlanToReadSections = useMemo(() => {
+    if (ptrPublishingFilter === "all") return planToReadSections;
+    return planToReadSections.filter((s) => s.id === ptrPublishingFilter);
+  }, [planToReadSections, ptrPublishingFilter]);
+
+  const visiblePlanToReadPool = useMemo(
+    () => visiblePlanToReadSections.flatMap((section) => section.entries),
+    [visiblePlanToReadSections],
+  );
 
   useEffect(() => {
-    setVisibleMangaIds(visibleEntries.map((entry) => entry.id));
+    const ordered = activeBucket === "planToRead" ? visiblePlanToReadPool : visibleEntries;
+    setVisibleMangaIds(ordered.map((entry) => entry.id));
     return () => setVisibleMangaIds(null);
-  }, [visibleEntries, setVisibleMangaIds]);
+  }, [activeBucket, visiblePlanToReadPool, visibleEntries, setVisibleMangaIds]);
+
+  const pickedManga = useMemo(() => {
+    if (activeBucket !== "planToRead" || pickedMangaId === null) return null;
+    return visiblePlanToReadPool.find((entry) => entry.id === pickedMangaId) ?? null;
+  }, [activeBucket, pickedMangaId, visiblePlanToReadPool]);
+
+  const handlePickRandom = () => {
+    if (visiblePlanToReadPool.length === 0) return;
+    if (visiblePlanToReadPool.length === 1) {
+      setPickedMangaId(visiblePlanToReadPool[0].id);
+      return;
+    }
+    const candidates = visiblePlanToReadPool.filter((entry) => entry.id !== pickedMangaId);
+    const pool = candidates.length > 0 ? candidates : visiblePlanToReadPool;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    setPickedMangaId(chosen.id);
+  };
+
+  const handleStartPickedManga = async () => {
+    if (!pickedManga || isStartingPick) return;
+    setIsStartingPick(true);
+    try {
+      await updateMangaProgress(pickedManga.id, { status: "reading" });
+      setPickedMangaId(null);
+      addToast({
+        title: `Started ${pickedManga.title}`,
+        description: "Moved to Currently Reading",
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Failed to start manga",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setIsStartingPick(false);
+    }
+  };
+
+  const ptrSectionCounts = useMemo(() => {
+    const counts: Record<PlanToReadSectionId | "all", number> = {
+      all: visibleEntries.length,
+      currentlyPublishing: 0,
+      finished: 0,
+      onHiatus: 0,
+      notYetPublished: 0,
+      discontinued: 0,
+      unknown: 0,
+    };
+    for (const sec of planToReadSections) {
+      counts[sec.id] = sec.entries.length;
+    }
+    return counts;
+  }, [planToReadSections, visibleEntries.length]);
 
   const handleSyncManga = async () => {
     if (isSyncingManga) return;
@@ -167,7 +333,12 @@ export function MangaListPage() {
     }
   };
 
-  const hasActiveFilter = Boolean(localFilter.trim() || globalSearch.trim());
+  const hasActiveFilter = Boolean(
+    localFilter.trim() ||
+      globalSearch.trim() ||
+      formatFilter !== "all" ||
+      (supportsYearFilter && yearFilter !== "all"),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -178,7 +349,7 @@ export function MangaListPage() {
               Manga List
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#758D9D]">
-              {mangaList.length} total
+              Showing {visibleEntries.length} of {bucketCounts[activeBucket]}
             </span>
           </div>
           <p className="mt-1 text-sm text-[#9BB0BE]">
@@ -258,21 +429,39 @@ export function MangaListPage() {
                     (item.malId !== null && m.malId === item.malId),
                 );
                 const mediaType = formatMediaType(item.mediaType);
+                const handleOpenResult = () => {
+                  if (existing) {
+                    setSelectedMangaId(existing.id);
+                  } else {
+                    setPreviewCatalogManga(item);
+                  }
+                };
                 return (
                   <div
                     key={`${item.service}:${item.serviceId}`}
                     className="mineral-slab flex gap-3 p-3"
                   >
-                    <div className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014]">
+                    <button
+                      type="button"
+                      onClick={handleOpenResult}
+                      aria-label={`Preview ${item.title}`}
+                      className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014] transition-colors duration-150 hover:border-[#5CC2D6]/70"
+                    >
                       <ReliablePoster
                         coverUrl={item.coverUrl}
                         title={item.title}
                         className="h-full w-full"
                       />
-                    </div>
+                    </button>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <h3 className="font-display line-clamp-2 text-xs font-semibold text-[#EDF4F7]">
-                        {item.title}
+                        <button
+                          type="button"
+                          onClick={handleOpenResult}
+                          className="text-left transition-colors duration-150 hover:text-[#67D0E4]"
+                        >
+                          {item.title}
+                        </button>
                       </h3>
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[#758D9D]">
                         {mediaType && <span className="font-sans">{mediaType}</span>}
@@ -325,51 +514,108 @@ export function MangaListPage() {
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="mineral-well overflow-hidden p-px">
         <div
           role="tablist"
           aria-label="Manga status buckets"
-          className="mineral-well flex flex-wrap items-center gap-1 p-1"
+          className="flex items-center gap-1 overflow-x-auto p-1"
         >
-          {BUCKETS.map((bucket) => {
-            const active = activeBucket === bucket;
+          {LIST_BUCKETS.map((bucket) => {
+            const active = activeBucket === bucket.id;
             return (
               <button
-                key={bucket}
+                key={bucket.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveBucket(bucket)}
-                className={`h-8 gap-2 px-3 text-xs transition-colors duration-150 ${
+                onClick={() => {
+                  setActiveBucket(bucket.id);
+                  if (bucket.id !== "planToRead") {
+                    setPtrPublishingFilter("all");
+                    setPickedMangaId(null);
+                  }
+                  if (bucket.id !== activeBucket) {
+                    setYearFilter("all");
+                  }
+                }}
+                className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
                   active
                     ? "gem-btn gem-btn-beryl gem-btn-sm"
                     : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
                 }`}
               >
-                <span>{MANGA_STATUS_LABELS[bucket]}</span>
-                <span className={`font-mono text-xs tabular-nums ${active ? "text-[#B6F3FF]" : "text-[#758D9D]"}`}>
-                  {bucketCounts[bucket]}
+                <span>{bucket.label}</span>
+                <span
+                  className={`font-mono text-xs tabular-nums ${
+                    active ? "text-[#B6F3FF]" : "text-[#758D9D]"
+                  }`}
+                >
+                  {bucketCounts[bucket.id]}
                 </span>
               </button>
             );
           })}
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              strokeWidth={1.5}
-              className="pointer-events-none absolute top-1/2 left-2.5 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[#758D9D]"
-            />
-            <input
-              type="search"
-              aria-label="Filter manga list"
-              value={localFilter}
-              onChange={(e) => setLocalFilter(e.target.value)}
-              placeholder="Filter title or genre"
-              className="mineral-input h-9 w-48 pr-3 pl-8 text-xs"
-            />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex w-full max-w-sm items-center">
+          <Search
+            strokeWidth={1.5}
+            className="pointer-events-none absolute left-3 z-10 h-4 w-4 text-[#758D9D]"
+          />
+          <input
+            type="text"
+            aria-label="Filter manga list"
+            value={localFilter}
+            onChange={(e) => setLocalFilter(e.target.value)}
+            placeholder="Filter title, author, or genre"
+            className="mineral-input h-9 w-full pl-9 pr-8 text-sm"
+          />
+          {localFilter && (
+            <button
+              type="button"
+              onClick={() => setLocalFilter("")}
+              aria-label="Clear manga filter"
+              className="absolute right-2 rounded p-1 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
+            >
+              <X strokeWidth={1.5} className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {formatOptions.length > 0 && (
+            <select
+              aria-label="Filter manga by format"
+              value={formatFilter}
+              onChange={(e) => setFormatFilter(e.target.value)}
+              className="mineral-input h-9 px-3 text-xs font-medium"
+            >
+              <option value="all">All formats</option>
+              {formatOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {supportsYearFilter && (
+            <select
+              aria-label="Filter manga by year"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
+            >
+              <option value="all">All years</option>
+              {bucketYearOptions.map((y) => (
+                <option key={y} value={String(y)}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          )}
 
           <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
@@ -384,12 +630,156 @@ export function MangaListPage() {
               <option value="title">Title</option>
               <option value="progress">Progress</option>
               <option value="score">Score</option>
+              <option value="startDate">Start Date</option>
             </select>
           </label>
 
           <ViewModeToggle value={viewMode} onChange={setViewMode} />
         </div>
       </div>
+
+      {activeBucket === "planToRead" && visibleEntries.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Filter Plan to Read by publishing status"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "currentlyPublishing", label: "Publishing" },
+                { id: "finished", label: "Finished" },
+                { id: "onHiatus", label: "On Hiatus" },
+                { id: "notYetPublished", label: "Not Yet Published" },
+                ...(ptrSectionCounts.discontinued > 0
+                  ? [{ id: "discontinued" as const, label: "Discontinued" }]
+                  : []),
+                ...(ptrSectionCounts.unknown > 0
+                  ? [{ id: "unknown" as const, label: "Unknown" }]
+                  : []),
+              ] as Array<{ id: PlanToReadSectionId | "all"; label: string }>
+            ).map((opt) => {
+              const active = ptrPublishingFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPtrPublishingFilter(opt.id)}
+                  className={`gem-btn gem-btn-sm h-8 gap-2 px-3 text-xs ${
+                    active ? "gem-btn-beryl" : ""
+                  }`}
+                >
+                  {opt.id !== "all" && (
+                    <span
+                      className={`h-1.5 w-1.5 rotate-45 ${PUBLISHING_SECTION_DOT_CLASSES[opt.id]}`}
+                    />
+                  )}
+                  <span>{opt.label}</span>
+                  <span className="font-mono text-xs tabular-nums opacity-80">
+                    {ptrSectionCounts[opt.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {visiblePlanToReadPool.length > 0 && (
+            <button
+              type="button"
+              onClick={handlePickRandom}
+              aria-label="Pick for me"
+              title="Pick a random manga from the currently visible Plan to Read list"
+              className="gem-btn gem-btn-beryl gem-btn-sm h-8 shrink-0 gap-1.5 px-3 text-xs"
+            >
+              <Shuffle strokeWidth={1.6} className="h-3.5 w-3.5" />
+              <span>Pick for me</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {pickedManga && (
+        <div
+          data-testid="ptr-random-pick"
+          className="mineral-panel flex flex-wrap items-center justify-between gap-4 border border-[#67D0E4]/35 bg-[#12222C]/90 p-3.5"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSelectedMangaId(pickedManga.id)}
+              aria-label={`Open ${pickedManga.title} details`}
+              className="h-14 w-10 shrink-0 overflow-hidden rounded border border-[#76C6D8]/25 bg-[#0A1014]"
+            >
+              <ReliablePoster
+                coverUrl={pickedManga.coverUrl}
+                title={pickedManga.title}
+                className="h-full w-full"
+              />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-[#79E1F4] uppercase">
+                <Shuffle strokeWidth={1.6} className="h-3 w-3" />
+                <span>Picked for you</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMangaId(pickedManga.id)}
+                className="font-display mt-0.5 block truncate text-left text-sm font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+              >
+                {pickedManga.title}
+              </button>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-xs text-[#9BB0BE]">
+                {formatMediaType(pickedManga.mediaType) && (
+                  <span>{formatMediaType(pickedManga.mediaType)}</span>
+                )}
+                {pickedManga.chaptersTotal != null && (
+                  <span className="font-mono tabular-nums">{pickedManga.chaptersTotal} ch</span>
+                )}
+                {pickedManga.meanScore != null && pickedManga.meanScore > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 font-mono font-semibold tabular-nums ${getScoreColorClass(pickedManga.meanScore, 2)}`}
+                  >
+                    <ScoreIcon score={pickedManga.meanScore} decimals={2} className="h-3.5 w-3.5" />
+                    {pickedManga.meanScore.toFixed(2)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isStartingPick}
+              onClick={() => void handleStartPickedManga()}
+              className="gem-btn gem-btn-emerald gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Start Reading</span>
+            </button>
+            <button
+              type="button"
+              disabled={visiblePlanToReadPool.length <= 1}
+              onClick={handlePickRandom}
+              aria-label="Re-roll random pick"
+              className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <Shuffle strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Re-roll</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPickedMangaId(null)}
+              aria-label="Dismiss random pick"
+              className="rounded p-1.5 text-[#758D9D] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#EDF4F7]"
+            >
+              <X strokeWidth={1.5} className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {visibleEntries.length === 0 ? (
         <div className="mineral-panel flex flex-col items-start p-8">
@@ -406,6 +796,8 @@ export function MangaListPage() {
               type="button"
               onClick={() => {
                 setLocalFilter("");
+                setFormatFilter("all");
+                setYearFilter("all");
                 if (globalSearch) setGlobalSearch("");
               }}
               className="gem-btn mt-4 h-9 px-4 text-xs"
@@ -414,14 +806,76 @@ export function MangaListPage() {
             </button>
           )}
         </div>
+      ) : activeBucket === "planToRead" ? (
+        visiblePlanToReadSections.length === 0 ? (
+          <div className="mineral-panel flex flex-col items-start p-8">
+            <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+              No Plan to Read manga in this publishing status
+            </h2>
+            <button
+              type="button"
+              onClick={() => setPtrPublishingFilter("all")}
+              className="gem-btn mt-4 h-9 px-4 text-xs"
+            >
+              Show all Plan to Read
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-8">
+            {visiblePlanToReadSections.map((section) => (
+              <section
+                key={section.id}
+                aria-label={section.label}
+                data-testid={`ptr-section-${section.id}`}
+                className="flex flex-col gap-4"
+              >
+                <div className="flex items-center gap-2 border-b border-[#76C6D8]/[0.12] pb-2">
+                  <span
+                    className={`h-2 w-2 rotate-45 ${PUBLISHING_SECTION_DOT_CLASSES[section.id]}`}
+                  />
+                  <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
+                    {section.label}
+                  </h2>
+                  <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+                    {section.entries.length}
+                  </span>
+                </div>
+
+                {viewMode === "grid" ? (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                    {section.entries.map((entry) => (
+                      <MangaCard key={entry.id} entry={entry} variant="grid" />
+                    ))}
+                  </div>
+                ) : viewMode === "table" ? (
+                  <MangaCompactTable entries={section.entries} showStatusBadge={false} />
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {section.entries.map((entry) => (
+                      <MangaCard key={entry.id} entry={entry} variant="list" />
+                    ))}
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
+        )
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
           {visibleEntries.map((entry) => (
-            <MangaCard key={entry.id} entry={entry} variant="grid" />
+            <MangaCard
+              key={entry.id}
+              entry={entry}
+              variant="grid"
+              showStatusBadge={activeBucket === "all"}
+            />
           ))}
         </div>
       ) : viewMode === "table" ? (
-        <MangaCompactTable entries={visibleEntries} showStatusBadge={false} />
+        <MangaCompactTable
+          entries={visibleEntries}
+          showStatusBadge={activeBucket === "all"}
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {visibleEntries.map((entry) => (

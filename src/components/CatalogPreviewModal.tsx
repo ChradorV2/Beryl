@@ -13,6 +13,7 @@ import {
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
+import { CopyTitleButton } from "./CopyTitleButton";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
@@ -321,9 +322,12 @@ export function CatalogPreviewModal() {
                   )}
                 </div>
 
-                <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
-                  {activeItem.title}
-                </h2>
+                <div className="flex items-start gap-2 pr-8">
+                  <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
+                    {activeItem.title}
+                  </h2>
+                  <CopyTitleButton title={activeItem.title} className="mt-0.5" />
+                </div>
 
                 {activeItem.titleEnglish &&
                   activeItem.titleEnglish.toLowerCase() !== activeItem.title.toLowerCase() && (
@@ -446,19 +450,21 @@ export function CatalogPreviewModal() {
                   <PlayCircle strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
                   <span>Trailer / PV</span>
                 </button>
-                {previewAnime && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeModal();
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeModal();
+                    if (previewAnime) {
                       openTorrentsSearch(previewAnime.title);
-                    }}
-                    className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
-                  >
-                    <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
-                    <span>Find on Nyaa</span>
-                  </button>
-                )}
+                    } else if (previewManga) {
+                      openTorrentsSearch(previewManga.title, "3_1");
+                    }
+                  }}
+                  className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
+                >
+                  <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+                  <span>Find on Nyaa</span>
+                </button>
               </div>
             </div>
 

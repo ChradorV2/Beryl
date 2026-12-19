@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Download, ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   MANGA_STATUS_BADGE_CLASSES,
   PUBLISHING_BADGE_CLASSES,
@@ -10,11 +21,14 @@ import {
   MANGA_STATUS_LABELS,
   PUBLISHING_STATUS_LABELS,
   SERVICE_LABELS,
+  type CatalogManga,
   type MangaPatch,
   type MangaStatus,
+  type RecommendedManga,
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
+import { CopyTitleButton } from "./CopyTitleButton";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
@@ -53,6 +67,9 @@ export function MangaDetailModal() {
   const [isLoadingSynopsis, setIsLoadingSynopsis] = useState(false);
   const [relatedTitles, setRelatedTitles] = useState<RelatedMediaItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState(false);
+  const [similarManga, setSimilarManga] = useState<RecommendedManga[]>([]);
+  const [isLoadingSimilar, setIsLoadingSimilar] = useState(false);
+  const [addingSimilarKey, setAddingSimilarKey] = useState<string | null>(null);
   const notesDebounceRef = useRef<number | null>(null);
   const savedTimerRef = useRef<number | null>(null);
   const lastSavedNotesRef = useRef("");
@@ -83,6 +100,8 @@ export function MangaDetailModal() {
       setIsLoadingSynopsis(false);
       setRelatedTitles([]);
       setIsLoadingRelated(false);
+      setSimilarManga([]);
+      setIsLoadingSimilar(false);
       return;
     }
     setStatus(currentEntry.status);
@@ -102,6 +121,20 @@ export function MangaDetailModal() {
 
     let cancelled = false;
     const targetId = currentEntry.id;
+
+    setSimilarManga([]);
+    setIsLoadingSimilar(true);
+    void tauriApi
+      .getSimilarManga(targetId, 4)
+      .then((recs) => {
+        if (!cancelled) setSimilarManga(Array.isArray(recs) ? recs : []);
+      })
+      .catch(() => {
+        if (!cancelled) setSimilarManga([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingSimilar(false);
+      });
 
     if (currentEntry.malId) {
       setIsLoadingRelated(true);
@@ -337,6 +370,29 @@ export function MangaDetailModal() {
     setSelectedMangaId(null);
   };
 
+  const handleAddSimilar = async (catalogItem: CatalogManga) => {
+    const key = `${catalogItem.service}:${catalogItem.serviceId}`;
+    if (addingSimilarKey !== null) return;
+    setAddingSimilarKey(key);
+    try {
+      const saved = await tauriApi.addMangaToList(catalogItem, "planToRead");
+      upsertMangaEntry(saved);
+      addToast({
+        title: `Added ${saved.title}`,
+        description: "Saved to Plan to Read",
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: `Failed to add ${catalogItem.title}`,
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setAddingSimilarKey(null);
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -438,7 +494,7 @@ export function MangaDetailModal() {
               )}
 
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pr-10">
                   <span
                     className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${MANGA_STATUS_BADGE_CLASSES[entry.status]}`}
                   >
@@ -459,15 +515,16 @@ export function MangaDetailModal() {
                   )}
                 </div>
 
-                <div className="flex items-start justify-between gap-4 pr-6">
-                  <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
+                <div className="flex items-start gap-2 pr-6">
+                  <h2 className="font-display min-w-0 text-2xl font-semibold leading-tight text-[#EDF4F7]">
                     {entry.title}
                   </h2>
+                  <CopyTitleButton title={entry.title} className="mt-0.5" />
                   {entry.meanScore != null && entry.meanScore > 0 && (
                     <span
                       data-testid="detail-mean-score"
                       title={`MAL score: ${entry.meanScore.toFixed(2)}`}
-                      className={`mineral-clasp inline-flex shrink-0 items-center gap-1.5 bg-[#0A1014]/92 px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+                      className={`mineral-clasp ml-auto inline-flex shrink-0 items-center gap-1.5 bg-[#0A1014]/92 px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
                     >
                       <ScoreIcon score={entry.meanScore} decimals={2} className="h-4 w-4 shrink-0" />
                       <span>{entry.meanScore.toFixed(2)}</span>
@@ -508,7 +565,10 @@ export function MangaDetailModal() {
                 )}
 
                 {displaySynopsis ? (
-                  <p className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#9BB0BE]">
+                  <p
+                    data-testid="detail-synopsis"
+                    className="pt-2 whitespace-pre-line text-xs leading-relaxed text-[#9BB0BE]"
+                  >
                     {displaySynopsis
                       .replace(/<br\s*\/?>/gi, "\n")
                       .replace(/<[^>]+>/g, "")
@@ -766,7 +826,7 @@ export function MangaDetailModal() {
                 <label htmlFor="manga-read-url" className="block text-xs text-[#758D9D]">
                   Reader URL
                 </label>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pr-10">
                   <input
                     id="manga-read-url"
                     aria-label="Reader URL"
@@ -878,6 +938,102 @@ export function MangaDetailModal() {
                 onSelect={handleOpenRelated}
               />
             )}
+
+            <section
+              aria-label="Similar by theme and synopsis"
+              className="mineral-well space-y-3 p-5"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles strokeWidth={1.5} className="h-4 w-4 text-[#67D0E4]" />
+                <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
+                  Similar by theme &amp; synopsis
+                </h3>
+              </div>
+
+              {isLoadingSimilar ? (
+                <p className="text-xs text-[#758D9D]">Finding similar titles...</p>
+              ) : similarManga.length === 0 ? (
+                <p className="text-xs text-[#758D9D]">
+                  No close theme matches available right now.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {similarManga.map((rec) => {
+                    const key = `${rec.manga.service}:${rec.manga.serviceId}`;
+                    const existing = mangaList.find(
+                      (m) =>
+                        (m.service === rec.manga.service &&
+                          m.serviceId === rec.manga.serviceId) ||
+                        (rec.manga.malId !== null && m.malId === rec.manga.malId),
+                    );
+                    return (
+                      <div key={key} className="mineral-slab flex gap-3 p-2.5">
+                        <div className="h-20 w-14 shrink-0 overflow-hidden rounded border border-[#76C6D8]/18 bg-[#0A1014]">
+                          <ReliablePoster
+                            coverUrl={rec.manga.coverUrl}
+                            title={rec.manga.title}
+                            className="h-full w-full"
+                          />
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
+                              {rec.matchPercent}% match
+                            </span>
+                            {rec.manga.score !== null && rec.manga.score > 0 && (
+                              <span
+                                className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(rec.manga.score)}`}
+                              >
+                                <ScoreIcon score={rec.manga.score} className="h-3.5 w-3.5" />
+                                {rec.manga.score.toFixed(1)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-display line-clamp-1 text-xs font-semibold text-[#EDF4F7]">
+                            {rec.manga.title}
+                          </p>
+                          {rec.reasons.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {rec.reasons.slice(0, 3).map((reason) => (
+                                <span
+                                  key={reason}
+                                  className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
+                                >
+                                  {reason}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="mt-auto pt-1">
+                            {existing ? (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMangaId(existing.id)}
+                                className="gem-btn gem-btn-sapphire gem-btn-sm h-7 gap-1 px-2 text-xs"
+                              >
+                                <CheckCircle2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                                <span>In List</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleAddSimilar(rec.manga)}
+                                disabled={addingSimilarKey !== null}
+                                className="gem-btn gem-btn-beryl gem-btn-sm h-7 gap-1 px-2 text-xs"
+                              >
+                                <span>
+                                  {addingSimilarKey === key ? "Adding" : "+ Plan to Read"}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </div>
         </div>
       </div>

@@ -581,6 +581,7 @@ fn map_library_item_to_entry(item: JsonApiResource, index: &IncludedIndex<'_>) -
         num_times_rewatched: 0,
         user_start_date: None,
         user_finish_date: None,
+        media_type: catalog.media_type,
     })
 }
 
@@ -648,6 +649,7 @@ fn map_anime_to_catalog(anime: &JsonApiResource, index: &IncludedIndex<'_>) -> C
         end_date: non_empty(attrs.end_date),
         next_airing_episode: None,
         next_airing_at: None,
+        media_type: non_empty(attrs.subtype).map(|s| s.to_ascii_lowercase()),
     }
 }
 
@@ -745,6 +747,7 @@ struct KitsuAnimeAttrs {
     poster_image: Option<KitsuImageSet>,
     cover_image: Option<KitsuImageSet>,
     status: Option<String>,
+    subtype: Option<String>,
     start_date: Option<String>,
     end_date: Option<String>,
 }

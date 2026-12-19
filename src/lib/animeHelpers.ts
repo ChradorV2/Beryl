@@ -398,3 +398,49 @@ export function formatRemainingWatchTime(
   }
   return `~${hours.toFixed(1).replace(/\.0$/, "")}h left`;
 }
+
+export type AnimeFormatFilter = "all" | "tv" | "movie" | "ova" | "ona" | "special";
+
+export function normalizeAnimeFormat(
+  raw: string | null | undefined,
+): Exclude<AnimeFormatFilter, "all"> | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!cleaned) return null;
+  if (cleaned === "tv" || cleaned === "tv_short") return "tv";
+  if (cleaned === "movie") return "movie";
+  if (cleaned === "ova") return "ova";
+  if (cleaned === "ona") return "ona";
+  if (cleaned === "special" || cleaned === "tv_special") return "special";
+  return null;
+}
+
+const VIDEO_FILE_EXT_RE = /\.(?:mkv|mp4|avi|webm|mov|m4v|ts|flv|wmv)$/i;
+
+/**
+ * Normalizes a dropped OS folder (or episode file inside a folder) into a clean folder path.
+ */
+export function normalizeDroppedFolderPath(rawPath: string): string | null {
+  let cleaned = rawPath.trim().replace(/^["']+|["']+$/g, "");
+  if (!cleaned) return null;
+  if (cleaned.startsWith("file://")) {
+    try {
+      cleaned = decodeURIComponent(cleaned.replace(/^file:\/\/\/?/i, ""));
+      if (!/^[a-zA-Z]:/.test(cleaned) && !cleaned.startsWith("/")) {
+        cleaned = `/${cleaned}`;
+      }
+    } catch {
+      // Keep raw string if malformed URI
+    }
+  }
+  if (VIDEO_FILE_EXT_RE.test(cleaned)) {
+    const lastSep = Math.max(cleaned.lastIndexOf("\\"), cleaned.lastIndexOf("/"));
+    if (lastSep > 0) {
+      cleaned = cleaned.slice(0, lastSep);
+    }
+  }
+  if (cleaned.length > 3) {
+    cleaned = cleaned.replace(/[\\/]+$/, "");
+  }
+  return cleaned.trim() || null;
+}

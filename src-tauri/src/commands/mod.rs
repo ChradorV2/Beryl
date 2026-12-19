@@ -1045,6 +1045,7 @@ fn fallback_rich_profile(entry: &AnimeEntry) -> RichMediaProfile {
             end_date: entry.end_date.clone(),
             next_airing_episode: entry.next_airing_episode,
             next_airing_at: entry.next_airing_at,
+            media_type: entry.media_type.clone(),
         },
         tags: Vec::new(),
     }
@@ -3486,6 +3487,7 @@ pub fn add_anime_to_list_in_db(
             .then(|| Utc::now().format("%Y-%m-%d").to_string()),
         user_finish_date: (status == AnimeStatus::Completed)
             .then(|| Utc::now().format("%Y-%m-%d").to_string()),
+        media_type: catalog_item.media_type,
     };
 
     let inserted_id = db.upsert_anime(&new_entry)?;
@@ -4204,6 +4206,7 @@ mod tests {
             end_date: None,
             next_airing_episode: None,
             next_airing_at: None,
+            media_type: Some("tv".to_string()),
         }
     }
 
@@ -4407,6 +4410,7 @@ mod tests {
                 num_times_rewatched: 0,
                 user_start_date: None,
                 user_finish_date: None,
+                media_type: None,
             },
             AnimeEntry {
                 id: 2,
@@ -4441,6 +4445,7 @@ mod tests {
                 num_times_rewatched: 0,
                 user_start_date: None,
                 user_finish_date: None,
+                media_type: None,
             },
             AnimeEntry {
                 id: 3,
@@ -4475,6 +4480,7 @@ mod tests {
                 num_times_rewatched: 0,
                 user_start_date: None,
                 user_finish_date: None,
+                media_type: None,
             },
         ];
 
@@ -4693,6 +4699,7 @@ mod tests {
             num_times_rewatched: 0,
             user_start_date: None,
             user_finish_date: None,
+            media_type: None,
         };
 
         let first =
@@ -5086,6 +5093,7 @@ mod tests {
                 end_date: None,
                 next_airing_episode: None,
                 next_airing_at: None,
+                media_type: None,
             },
             AnimeStatus::Watching,
         )
@@ -5148,6 +5156,7 @@ mod tests {
                 end_date: None,
                 next_airing_episode: None,
                 next_airing_at: None,
+                media_type: None,
             },
             AnimeStatus::PlanToWatch,
         )
@@ -5240,6 +5249,7 @@ mod tests {
                 end_date: None,
                 next_airing_episode: None,
                 next_airing_at: None,
+                media_type: None,
             },
             AnimeStatus::Watching,
         )

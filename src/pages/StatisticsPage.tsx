@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
+import {
+  type StatisticsTimeframe,
+  computeTimeframeAnimeStats,
+  computeTimeframeMangaStats,
+} from "../lib/statsHelpers";
 import { tauriApi } from "../lib/tauri";
-import type { LibraryStats, MangaStats } from "../lib/types";
+import type { HistoryEvent, LibraryStats, MangaStats } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 
 interface AnimeStatusSegment {
@@ -76,19 +81,29 @@ export function StatisticsPage() {
   const cached = useMemo(
     () =>
       readTabState<{
+        timeframe?: StatisticsTimeframe;
         stats: LibraryStats | null;
         mangaStats: MangaStats | null;
       }>("statistics"),
     [],
   );
 
-  const [stats, setStats] = useState<LibraryStats | null>(cached?.stats ?? null);
-  const [mangaStats, setMangaStats] = useState<MangaStats | null>(cached?.mangaStats ?? null);
+  const [timeframe, setTimeframe] = useState<StatisticsTimeframe>(
+    cached?.timeframe ?? "allTime",
+  );
+  const [allTimeStats, setAllTimeStats] = useState<LibraryStats | null>(cached?.stats ?? null);
+  const [allTimeMangaStats, setAllTimeMangaStats] = useState<MangaStats | null>(
+    cached?.mangaStats ?? null,
+  );
+  const [historyEvents, setHistoryEvents] = useState<HistoryEvent[]>([]);
   const [isLoading, setIsLoading] = useState(!cached?.stats);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
 
-  const tabSnapshot = useMemo(() => ({ stats, mangaStats }), [stats, mangaStats]);
+  const tabSnapshot = useMemo(
+    () => ({ timeframe, stats: allTimeStats, mangaStats: allTimeMangaStats }),
+    [timeframe, allTimeStats, allTimeMangaStats],
+  );
   usePersistTabState("statistics", tabSnapshot);
 
   const loadStats = useCallback(async () => {
@@ -96,19 +111,22 @@ export function StatisticsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [animeNext, mangaRes] = await Promise.all([
+      const [animeNext, mangaRes, historyRes] = await Promise.all([
         tauriApi.getStatistics(),
         tauriApi.getMangaStatistics().catch(() => EMPTY_MANGA_STATS),
+        tauriApi.getHistory(1000, "media").catch(() => []),
       ]);
       if (seq !== requestSeqRef.current) return;
-      setStats(animeNext);
-      setMangaStats(mangaRes ?? EMPTY_MANGA_STATS);
+      setAllTimeStats(animeNext);
+      setAllTimeMangaStats(mangaRes ?? EMPTY_MANGA_STATS);
+      setHistoryEvents(Array.isArray(historyRes) ? historyRes : []);
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes("invoke")) {
-        setStats(EMPTY_ANIME_STATS);
-        setMangaStats(EMPTY_MANGA_STATS);
+        setAllTimeStats(EMPTY_ANIME_STATS);
+        setAllTimeMangaStats(EMPTY_MANGA_STATS);
+        setHistoryEvents([]);
       } else {
         setError(msg);
       }
@@ -122,6 +140,16 @@ export function StatisticsPage() {
   useEffect(() => {
     void loadStats();
   }, [loadStats, animeList, mangaList]);
+
+  const stats = useMemo<LibraryStats | null>(() => {
+    if (timeframe === "allTime") return allTimeStats;
+    return computeTimeframeAnimeStats(animeList, historyEvents, timeframe);
+  }, [timeframe, allTimeStats, animeList, historyEvents]);
+
+  const mangaStats = useMemo<MangaStats | null>(() => {
+    if (timeframe === "allTime") return allTimeMangaStats;
+    return computeTimeframeMangaStats(mangaList, historyEvents, timeframe);
+  }, [timeframe, allTimeMangaStats, mangaList, historyEvents]);
 
   const animeScores = useMemo(
     () => normalizeScores(stats?.scoreDistribution ?? []),
@@ -161,18 +189,51 @@ export function StatisticsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadStats()}
-          disabled={isLoading}
-          className="gem-btn h-9 gap-2 px-3.5 text-xs"
-        >
-          <RefreshCw
-            strokeWidth={1.5}
-            className={`h-4 w-4 text-[#9BB0BE] ${isLoading ? "animate-spin" : ""}`}
-          />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="group"
+            aria-label="Statistics timeframe"
+            className="mineral-well flex items-center gap-1 p-1"
+          >
+            {(
+              [
+                { id: "allTime", label: "All Time" },
+                { id: "thisYear", label: "This Year" },
+                { id: "thisMonth", label: "This Month" },
+              ] as Array<{ id: StatisticsTimeframe; label: string }>
+            ).map((opt) => {
+              const active = timeframe === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTimeframe(opt.id)}
+                  className={`h-8 px-3 text-xs transition-colors duration-150 ${
+                    active
+                      ? "gem-btn gem-btn-beryl gem-btn-sm"
+                      : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadStats()}
+            disabled={isLoading}
+            className="gem-btn h-9 gap-2 px-3.5 text-xs"
+          >
+            <RefreshCw
+              strokeWidth={1.5}
+              className={`h-4 w-4 text-[#9BB0BE] ${isLoading ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error ? (

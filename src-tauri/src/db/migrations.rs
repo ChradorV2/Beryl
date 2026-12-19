@@ -180,6 +180,10 @@ ALTER TABLE anime_entries ADD COLUMN user_start_date TEXT;
 ALTER TABLE manga_entries ADD COLUMN user_start_date TEXT;
 "#;
 
+const SCHEMA_V10: &str = r#"
+ALTER TABLE anime_entries ADD COLUMN media_type TEXT;
+"#;
+
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
     const MIGRATIONS: &[(u32, &str)] = &[
@@ -192,6 +196,7 @@ pub fn run(conn: &Connection) -> Result<()> {
         (7, SCHEMA_V7),
         (8, SCHEMA_V8),
         (9, SCHEMA_V9),
+        (10, SCHEMA_V10),
     ];
 
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;

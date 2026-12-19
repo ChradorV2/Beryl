@@ -53,6 +53,7 @@ impl RichMangaProfile {
                 end_date: self.catalog.end_date.clone(),
                 next_airing_episode: None,
                 next_airing_at: None,
+                media_type: None,
             },
             tags: self.tags.clone(),
         }
@@ -613,6 +614,7 @@ mod tests {
                 end_date: None,
                 next_airing_episode: None,
                 next_airing_at: None,
+                media_type: None,
             },
             tags: tags
                 .iter()

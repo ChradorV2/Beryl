@@ -6,11 +6,13 @@ import { ReliablePoster } from "../components/ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
+  type AnimeFormatFilter,
   type AnimeSortKey,
   type PlanToWatchSectionId,
   formatSeasonLabel,
   groupPlanToWatchByAiring,
   matchesAnimeSearch,
+  normalizeAnimeFormat,
   sortAnimeEntries,
 } from "../lib/animeHelpers";
 import { ANIME_STATUS_LABELS, type AnimeStatus } from "../lib/types";
@@ -50,6 +52,7 @@ export function AnimeListPage() {
       readTabState<{
         activeBucket: ListBucket;
         ptwAiringFilter: PlanToWatchSectionId | "all";
+        formatFilter?: AnimeFormatFilter;
         yearFilter?: string;
         seasonFilter?: string;
         localFilter: string;
@@ -63,6 +66,9 @@ export function AnimeListPage() {
   const [ptwAiringFilter, setPtwAiringFilter] = useState<PlanToWatchSectionId | "all">(
     cached?.ptwAiringFilter ?? "all",
   );
+  const [formatFilter, setFormatFilter] = useState<AnimeFormatFilter>(
+    cached?.formatFilter ?? "all",
+  );
   const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
   const [seasonFilter, setSeasonFilter] = useState<string>(cached?.seasonFilter ?? "all");
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
@@ -75,13 +81,23 @@ export function AnimeListPage() {
     () => ({
       activeBucket,
       ptwAiringFilter,
+      formatFilter,
       yearFilter,
       seasonFilter,
       localFilter,
       sortBy,
       viewMode,
     }),
-    [activeBucket, ptwAiringFilter, yearFilter, seasonFilter, localFilter, sortBy, viewMode],
+    [
+      activeBucket,
+      ptwAiringFilter,
+      formatFilter,
+      yearFilter,
+      seasonFilter,
+      localFilter,
+      sortBy,
+      viewMode,
+    ],
   );
   usePersistTabState("animeList", tabSnapshot);
 
@@ -123,6 +139,11 @@ export function AnimeListPage() {
       if (activeBucket !== "all" && entry.status !== activeBucket) {
         return false;
       }
+      if (formatFilter !== "all") {
+        if (normalizeAnimeFormat(entry.mediaType) !== formatFilter) {
+          return false;
+        }
+      }
       if (supportsYearSeasonFilter) {
         if (yearFilter !== "all") {
           const entryYear =
@@ -150,6 +171,7 @@ export function AnimeListPage() {
   }, [
     animeList,
     activeBucket,
+    formatFilter,
     supportsYearSeasonFilter,
     yearFilter,
     seasonFilter,
@@ -236,6 +258,7 @@ export function AnimeListPage() {
   const hasActiveFilter = Boolean(
     globalSearch.trim() ||
       localFilter.trim() ||
+      formatFilter !== "all" ||
       (supportsYearSeasonFilter && (yearFilter !== "all" || seasonFilter !== "all")),
   );
 
@@ -326,6 +349,20 @@ export function AnimeListPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Filter by format"
+            value={formatFilter}
+            onChange={(e) => setFormatFilter(e.target.value as AnimeFormatFilter)}
+            className="mineral-input h-9 px-3 text-xs font-medium"
+          >
+            <option value="all">All formats</option>
+            <option value="tv">TV</option>
+            <option value="movie">Movie</option>
+            <option value="ova">OVA</option>
+            <option value="ona">ONA</option>
+            <option value="special">Special</option>
+          </select>
+
           {supportsYearSeasonFilter && (
             <>
               <select
@@ -533,6 +570,7 @@ export function AnimeListPage() {
               type="button"
               onClick={() => {
                 setLocalFilter("");
+                setFormatFilter("all");
                 setYearFilter("all");
                 setSeasonFilter("all");
                 if (globalSearch) setGlobalSearch("");

@@ -440,3 +440,65 @@ export function formatQBitState(state: string): string {
       return state || "Unknown";
   }
 }
+
+export interface NyaaQueryFallback {
+  label: string;
+  query: string;
+}
+
+const SEASON_PART_RE =
+  /\b(?:(?:\d+(?:st|nd|rd|th)\s+season)|(?:season\s*\d+)|(?:part\s*\d+)|(?:cour\s*\d+)|(?:s\d{1,2}))\b/gi;
+const TRAILING_EPISODE_RE = /(?:\s+(?:ep(?:isode)?\.?\s*|e)?\d{1,4})$/i;
+
+/**
+ * Generates up to 4 broader fallback queries when a Nyaa search returns 0 results.
+ */
+export function buildNyaaQueryFallbacks(rawQuery: string): NyaaQueryFallback[] {
+  const trimmed = rawQuery.trim().replace(/\s+/g, " ");
+  if (!trimmed) return [];
+
+  const lowerOriginal = trimmed.toLowerCase();
+  const seen = new Set<string>([lowerOriginal]);
+  const fallbacks: NyaaQueryFallback[] = [];
+
+  const pushIfUnique = (label: string, candidate: string) => {
+    const cleaned = candidate.trim().replace(/\s+/g, " ");
+    if (!cleaned || cleaned.length < 2) return;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    fallbacks.push({ label, query: cleaned });
+  };
+
+  // 1. Drop Season / Part / Cour suffix
+  const withoutSeason = trimmed
+    .replace(SEASON_PART_RE, " ")
+    .replace(/[:\-–—]\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  pushIfUnique("Drop season", withoutSeason);
+
+  // 2. Drop trailing episode number (e.g. "Frieren 07" -> "Frieren")
+  const withoutEpisode = trimmed.replace(TRAILING_EPISODE_RE, "").trim();
+  pushIfUnique("Drop episode", withoutEpisode);
+
+  // 3. Strip punctuation (colons, dashes, quotes, exclamation marks, etc.)
+  const withoutPunct = trimmed
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  pushIfUnique("Strip punctuation", withoutPunct);
+
+  // 4. Shorter title (before colon/dash subtitle, or first 2-3 words)
+  const beforeSubtitle = trimmed.split(/\s*[:–—]\s*|\s+-\s+/)[0]?.trim() ?? "";
+  if (beforeSubtitle && beforeSubtitle.length >= 3 && beforeSubtitle.length < trimmed.length) {
+    pushIfUnique("Shorter title", beforeSubtitle);
+  } else {
+    const baseWords = (withoutSeason || withoutPunct || trimmed).split(/\s+/).filter(Boolean);
+    if (baseWords.length > 2) {
+      pushIfUnique("Shorter title", baseWords.slice(0, Math.min(3, baseWords.length - 1)).join(" "));
+    }
+  }
+
+  return fallbacks.slice(0, 4);
+}

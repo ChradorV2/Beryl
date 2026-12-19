@@ -1,6 +1,6 @@
 import type { MangaEntry, MangaStatus, PublishingStatus } from "./types";
 
-export type MangaSortKey = "updated" | "finishDate" | "title" | "progress" | "score";
+export type MangaSortKey = "updated" | "finishDate" | "title" | "progress" | "score" | "startDate";
 
 export const MANGA_STATUS_BADGE_CLASSES: Record<MangaStatus, string> = {
   reading: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
@@ -70,6 +70,16 @@ export function sortMangaEntries(
         }
         return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
       }
+      case "startDate": {
+        const aDate = a.startDate ?? "";
+        const bDate = b.startDate ?? "";
+        if (aDate !== bDate) {
+          if (!aDate) return 1;
+          if (!bDate) return -1;
+          return bDate.localeCompare(aDate);
+        }
+        return a.title.localeCompare(b.title);
+      }
       case "updated":
       default:
         return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
@@ -86,4 +96,44 @@ export function formatMediaType(raw: string | null): string | null {
     .split(/\s+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(" ");
+}
+
+export type PlanToReadSectionId = PublishingStatus | "unknown";
+
+export interface PlanToReadSection {
+  id: PlanToReadSectionId;
+  label: string;
+  entries: MangaEntry[];
+}
+
+export function groupPlanToReadByPublishing(entries: MangaEntry[]): PlanToReadSection[] {
+  const buckets: Record<PlanToReadSectionId, MangaEntry[]> = {
+    currentlyPublishing: [],
+    finished: [],
+    onHiatus: [],
+    notYetPublished: [],
+    discontinued: [],
+    unknown: [],
+  };
+
+  for (const entry of entries) {
+    const key: PlanToReadSectionId = entry.publishingStatus ?? "unknown";
+    buckets[key].push(entry);
+  }
+
+  const ordered: Array<{ id: PlanToReadSectionId; label: string }> = [
+    { id: "currentlyPublishing", label: "Publishing" },
+    { id: "finished", label: "Finished" },
+    { id: "onHiatus", label: "On Hiatus" },
+    { id: "notYetPublished", label: "Not Yet Published" },
+    { id: "discontinued", label: "Discontinued" },
+    { id: "unknown", label: "Unknown Status" },
+  ];
+
+  return ordered
+    .filter((section) => buckets[section.id].length > 0)
+    .map((section) => ({
+      ...section,
+      entries: buckets[section.id],
+    }));
 }

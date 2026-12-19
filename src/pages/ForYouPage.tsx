@@ -4,7 +4,7 @@ import { CatalogAnimeCard } from "../components/CatalogAnimeCard";
 import { CatalogMangaCard } from "../components/CatalogMangaCard";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { tauriApi } from "../lib/tauri";
-import type { RecommendedAnime, RecommendedManga } from "../lib/types";
+import type { AnimeEntry, MangaEntry, RecommendedAnime, RecommendedManga } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 
 type ForYouMediaTab = "anime" | "manga";
@@ -12,6 +12,56 @@ type ForYouMediaTab = "anime" | "manga";
 function isPreviewInvokeError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("invoke");
+}
+
+function buildWhyRecommendedLabel(
+  itemGenres: string[],
+  reasons: string[],
+  mode: "forYou" | "similar",
+  seeds: Array<Pick<AnimeEntry | MangaEntry, "id" | "title" | "score" | "genres">>,
+  selectedSeedId: number | null,
+): string | null {
+  if (mode === "similar") {
+    const seed = seeds.find((s) => s.id === selectedSeedId);
+    if (seed) {
+      return `Because of ${seed.title}`;
+    }
+  }
+
+  const targetGenres = new Set(itemGenres.map((g) => g.trim().toLowerCase()).filter(Boolean));
+  if (targetGenres.size > 0 && seeds.length > 0) {
+    let bestSeed: { title: string; score: number; overlap: number; sharedGenre: string | null } | null =
+      null;
+    for (const seed of seeds) {
+      let overlap = 0;
+      let sharedGenre: string | null = null;
+      for (const g of seed.genres) {
+        if (targetGenres.has(g.trim().toLowerCase())) {
+          overlap += 1;
+          if (!sharedGenre) sharedGenre = g;
+        }
+      }
+      if (overlap === 0) continue;
+      const rank = overlap * 2 + seed.score / 5;
+      const bestRank = bestSeed ? bestSeed.overlap * 2 + bestSeed.score / 5 : -1;
+      if (rank > bestRank) {
+        bestSeed = { title: seed.title, score: seed.score, overlap, sharedGenre };
+      }
+    }
+    if (bestSeed) {
+      return bestSeed.sharedGenre
+        ? `Because you liked ${bestSeed.title} · ${bestSeed.sharedGenre}`
+        : `Because you liked ${bestSeed.title}`;
+    }
+  }
+
+  if (reasons.length > 0) {
+    return `Matches ${reasons[0]}`;
+  }
+  if (itemGenres.length > 0) {
+    return `Matches ${itemGenres[0]}`;
+  }
+  return null;
 }
 
 function SkeletonGrid() {
@@ -363,6 +413,13 @@ export function ForYouPage() {
                   recommendation={{
                     matchPercent: rec.matchPercent,
                     reasons: rec.reasons,
+                    whyLabel: buildWhyRecommendedLabel(
+                      rec.anime.genres,
+                      rec.reasons,
+                      animeMode,
+                      sortedAnimeSeeds,
+                      effectiveAnimeSeedId,
+                    ),
                   }}
                 />
               ))}
@@ -486,6 +543,13 @@ export function ForYouPage() {
                   recommendation={{
                     matchPercent: rec.matchPercent,
                     reasons: rec.reasons,
+                    whyLabel: buildWhyRecommendedLabel(
+                      rec.manga.genres,
+                      rec.reasons,
+                      mangaMode,
+                      sortedMangaSeeds,
+                      effectiveMangaSeedId,
+                    ),
                   }}
                 />
               ))}

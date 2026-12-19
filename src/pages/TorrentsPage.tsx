@@ -26,6 +26,7 @@ import {
   type TorrentSortColumn,
   type TorrentSortOrder,
   type TorrentTagKind,
+  buildNyaaQueryFallbacks,
   collectFansubOptions,
   collectResolutionOptions,
   extractFansubGroup,
@@ -1382,9 +1383,9 @@ export function TorrentsPage() {
               <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
                 {results.length > 0
                   ? "No results match the active Fansub, Resolution, or Source filters"
-                  : "Loosen your category or filter settings, or adjust the release title"}
+                  : "Loosen your category or filter settings, or try a broader query below"}
               </p>
-              {results.length > 0 && (
+              {results.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -1410,6 +1411,53 @@ export function TorrentsPage() {
                 >
                   Clear result filters
                 </button>
+              ) : (
+                (() => {
+                  const fallbacks = buildNyaaQueryFallbacks(query);
+                  if (fallbacks.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="nyaa-query-fallbacks"
+                      className="mt-4 flex flex-wrap items-center gap-2"
+                    >
+                      <span className="text-xs text-[#758D9D]">Try instead:</span>
+                      {fallbacks.map((fb) => (
+                        <button
+                          key={fb.query}
+                          type="button"
+                          data-testid="nyaa-fallback-btn"
+                          onClick={() => {
+                            setQuery(fb.query);
+                            setFansubFilter("all");
+                            setResolutionFilter("all");
+                            setSourceFilter("all");
+                            setTagFilters([]);
+                            void executeSearch(
+                              {
+                                query: fb.query,
+                                category,
+                                filter,
+                                sortBy: sortBy === "leechers" ? "seeders" : sortBy,
+                                order,
+                              },
+                              1,
+                              sortBy,
+                              order,
+                              "all",
+                              "all",
+                              false,
+                              "all",
+                            );
+                          }}
+                          className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                        >
+                          <span className="text-[#8EA6B5]">{fb.label}:</span>
+                          <span className="font-mono text-[#EDF4F7]">{fb.query}</span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()
               )}
             </div>
           ) : (

@@ -41,6 +41,7 @@ import {
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
+import { CopyTitleButton } from "./CopyTitleButton";
 import { DualProgressBar } from "./DualProgressBar";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
@@ -57,8 +58,14 @@ export function AnimeDetailModal() {
   const upsertAnimeEntry = useAppStore((s) => s.upsertAnimeEntry);
   const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const addToast = useAppStore((s) => s.addToast);
+  const isDropHoveredGlobal = useAppStore(
+    (s) => selectedAnimeId !== null && s.hoveredDropAnimeId === selectedAnimeId,
+  );
+  const lastScanReport = useAppStore((s) => s.lastScanReport);
+  const assignAnimeFolderFromDrop = useAppStore((s) => s.assignAnimeFolderFromDrop);
 
   const [detail, setDetail] = useState<AnimeDetailPayload | null>(null);
+  const [isLocalDragOver, setIsLocalDragOver] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [bannerErrored, setBannerErrored] = useState(false);
@@ -307,6 +314,30 @@ export function AnimeDetailModal() {
     return [...detail.localFiles].sort((a, b) => a.episodeNumber - b.episodeNumber);
   }, [detail]);
 
+  // Refresh open modal override & local files after an external folder drop / scan completes.
+  useEffect(() => {
+    if (!lastScanReport || selectedAnimeId === null) return;
+    let cancelled = false;
+    const targetId = selectedAnimeId;
+    void tauriApi
+      .getAnimeDetail(targetId)
+      .then((refreshed) => {
+        if (cancelled || useAppStore.getState().selectedAnimeId !== targetId) return;
+        setDetail((prev) => ({
+          ...refreshed,
+          cachedBannerPath: refreshed.cachedBannerPath ?? prev?.cachedBannerPath ?? null,
+        }));
+        const nextFolder = refreshed.override?.assignedFolder ?? "";
+        setAssignedFolder(nextFolder);
+        lastSavedFolderRef.current = nextFolder.trim();
+        setCustomAliases(refreshed.override?.customAliases ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [lastScanReport, selectedAnimeId]);
+
   if (selectedAnimeId === null) {
     return null;
   }
@@ -543,6 +574,58 @@ export function AnimeDetailModal() {
       ? convertFileSrc(detail.cachedBannerPath)
       : null;
 
+  const isDropActive = isDropHoveredGlobal || isLocalDragOver;
+
+  const handleModalDragOver = (event: React.DragEvent) => {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "link";
+    }
+    if (!isLocalDragOver) setIsLocalDragOver(true);
+  };
+
+  const handleModalDragLeave = (event: React.DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsLocalDragOver(false);
+    }
+  };
+
+  const handleModalDrop = async (event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsLocalDragOver(false);
+    if (selectedAnimeId === null) return;
+    const file = event.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
+    const raw =
+      (file?.path && typeof file.path === "string" && file.path.trim() ? file.path : null) ??
+      (event.dataTransfer?.getData("text/uri-list") ||
+        event.dataTransfer?.getData("text/plain") ||
+        "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => line.length > 0 && !line.startsWith("#")) ??
+      null;
+    if (!raw) return;
+    const targetId = selectedAnimeId;
+    await assignAnimeFolderFromDrop(targetId, raw);
+    if (useAppStore.getState().selectedAnimeId !== targetId) return;
+    try {
+      const refreshed = await tauriApi.getAnimeDetail(targetId);
+      if (useAppStore.getState().selectedAnimeId === targetId) {
+        setDetail((prev) => ({
+          ...refreshed,
+          cachedBannerPath: refreshed.cachedBannerPath ?? prev?.cachedBannerPath ?? null,
+        }));
+        const nextFolder = refreshed.override?.assignedFolder ?? "";
+        setAssignedFolder(nextFolder);
+        lastSavedFolderRef.current = nextFolder.trim();
+        setCustomAliases(refreshed.override?.customAliases ?? []);
+      }
+    } catch {
+      // Ignore refresh error after drop
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -555,7 +638,25 @@ export function AnimeDetailModal() {
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
-      <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
+      <div
+        data-anime-drop-id={selectedAnimeId}
+        onDragOver={handleModalDragOver}
+        onDragLeave={handleModalDragLeave}
+        onDrop={(e) => void handleModalDrop(e)}
+        className={`mineral-panel relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)] ${
+          isDropActive ? "ring-2 ring-[#67D0E4]" : ""
+        }`}
+      >
+        {isDropActive && (
+          <div
+            data-testid="modal-drop-overlay"
+            className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#091922]/80 backdrop-blur-[2px]"
+          >
+            <span className="mineral-clasp border border-[#67D0E4]/70 bg-[#12323D] px-4 py-2 font-display text-sm font-semibold text-[#A5F0FF]">
+              Drop folder to assign &amp; rescan
+            </span>
+          </div>
+        )}
         <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
           {showEntryNav && (
             <>
@@ -718,15 +819,16 @@ export function AnimeDetailModal() {
                     );
                   })()}
 
-                  <div className="flex items-start justify-between gap-4 pr-6">
-                    <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">
+                  <div className="flex items-start gap-2 pr-6">
+                    <h2 className="font-display min-w-0 text-2xl font-semibold leading-tight text-[#EDF4F7]">
                       {entry.title}
                     </h2>
+                    <CopyTitleButton title={entry.title} className="mt-0.5" />
                     {entry.meanScore != null && entry.meanScore > 0 && (
                       <span
                         data-testid="detail-mean-score"
                         title={`MAL score: ${entry.meanScore.toFixed(2)}`}
-                        className={`mineral-clasp inline-flex shrink-0 items-center gap-1.5 bg-[#0A1014]/92 px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+                        className={`mineral-clasp ml-auto inline-flex shrink-0 items-center gap-1.5 bg-[#0A1014]/92 px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
                       >
                         <ScoreIcon score={entry.meanScore} decimals={2} className="h-4 w-4 shrink-0" />
                         <span>{entry.meanScore.toFixed(2)}</span>

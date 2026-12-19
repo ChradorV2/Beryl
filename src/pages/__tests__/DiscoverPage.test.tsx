@@ -482,7 +482,7 @@ describe("DiscoverPage", () => {
     expect(screen.getByText("#2")).toBeInTheDocument();
   });
 
-  it("supports hover quick-add buttons on Discover cards without opening preview modal", async () => {
+  it("omits poster hover quick-add bar on Discover cards and opens preview modal on poster click", async () => {
     const violet = makeCatalog({
       serviceId: "33352",
       malId: 33352,
@@ -492,49 +492,14 @@ describe("DiscoverPage", () => {
 
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === "discover_catalog") return Promise.resolve(makePage([violet]));
-      if (cmd === "add_anime_to_list") {
-        return Promise.resolve({
-          id: 99,
-          service: "myAnimeList",
-          serviceId: "33352",
-          malId: 33352,
-          title: "Violet Evergarden",
-          titleEnglish: "Violet Evergarden",
-          titleNative: null,
-          synonyms: [],
-          status: "planToWatch",
-          episodesWatched: 0,
-          episodesTotal: 13,
-          score: 0,
-          synopsis: null,
-          genres: [],
-          studio: null,
-          season: null,
-          seasonYear: null,
-          coverUrl: null,
-          bannerUrl: null,
-          localEpisodes: [],
-          notes: null,
-          updatedAt: 1700000001,
-        });
-      }
       return Promise.resolve(makePage([]));
     });
 
     render(<DiscoverPage />);
     await screen.findByRole("heading", { name: "Violet Evergarden" });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Quick add Violet Evergarden to Plan to Watch" }),
-    );
-
-    await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("add_anime_to_list", {
-        catalogItem: violet,
-        status: "planToWatch",
-      });
-    });
-    expect(useAppStore.getState().previewCatalogAnime).toBeNull();
-    expect(useAppStore.getState().animeList.some((a) => a.serviceId === "33352")).toBe(true);
+    expect(screen.queryByTestId("catalog-hover-quick-add")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Violet Evergarden details" }));
+    expect(useAppStore.getState().previewCatalogAnime?.serviceId).toBe("33352");
   });
 });

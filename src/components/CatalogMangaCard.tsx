@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Plus } from "lucide-react";
+import { CheckCircle2, Download, Sparkles } from "lucide-react";
 import { stripHtmlTags } from "../lib/animeHelpers";
 import { MANGA_STATUS_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
@@ -14,6 +14,7 @@ export interface CatalogMangaCardProps {
   recommendation?: {
     matchPercent: number;
     reasons: string[];
+    whyLabel?: string | null;
   };
 }
 
@@ -26,6 +27,7 @@ export function CatalogMangaCard({
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
   const setPreviewCatalogManga = useAppStore((s) => s.setPreviewCatalogManga);
+  const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const addToast = useAppStore((s) => s.addToast);
 
   const [addingStatus, setAddingStatus] = useState<MangaStatus | null>(null);
@@ -138,62 +140,34 @@ export function CatalogMangaCard({
             {item.score.toFixed(1)}
           </span>
         )}
-
-        {!existingEntry && (
-          <div
-            data-testid="catalog-hover-quick-add"
-            className={`absolute inset-x-2 bottom-2 z-20 flex items-center gap-1.5 transition-all duration-150 ${
-              addingStatus !== null
-                ? "translate-y-0 opacity-100"
-                : "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleAdd("reading");
-              }}
-              disabled={addingStatus !== null}
-              aria-label={`Quick add ${item.title} to Reading`}
-              title="Add to Currently Reading"
-              className="gem-btn gem-btn-beryl gem-btn-sm h-7 flex-1 gap-1 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
-            >
-              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
-              <span>{addingStatus === "reading" ? "Adding" : "Reading"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleAdd("planToRead");
-              }}
-              disabled={addingStatus !== null}
-              aria-label={`Quick add ${item.title} to Plan to Read`}
-              title="Add to Plan to Read"
-              className="gem-btn gem-btn-sm h-7 flex-1 gap-1 bg-[#0B1217]/90 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
-            >
-              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
-              <span>{addingStatus === "planToRead" ? "Adding" : "Plan"}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
         {recommendation && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#76C6D8]/[0.12] pb-2">
-            <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
-              {recommendation.matchPercent}% match
-            </span>
-            {recommendation.reasons.slice(0, 3).map((reason) => (
-              <span
-                key={reason}
-                className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
-              >
-                {reason}
+          <div className="flex flex-col gap-1.5 border-b border-[#76C6D8]/[0.12] pb-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
+                {recommendation.matchPercent}% match
               </span>
-            ))}
+              {recommendation.reasons.slice(0, 3).map((reason) => (
+                <span
+                  key={reason}
+                  className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
+                >
+                  {reason}
+                </span>
+              ))}
+            </div>
+            {recommendation.whyLabel && (
+              <span
+                data-testid="why-recommended-chip"
+                title={recommendation.whyLabel}
+                className="mineral-clasp inline-flex max-w-full items-center gap-1 border border-[#38A3B8]/35 bg-[#122C36] px-1.5 py-0.5 text-[11px] text-[#9CEBF9]"
+              >
+                <Sparkles strokeWidth={1.6} className="h-3 w-3 shrink-0 text-[#67D0E4]" />
+                <span className="truncate">{recommendation.whyLabel}</span>
+              </span>
+            )}
           </div>
         )}
 
@@ -279,6 +253,15 @@ export function CatalogMangaCard({
               </button>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => openTorrentsSearch(item.title, "3_1")}
+            className="gem-btn gem-btn-sm h-8 w-full gap-1.5 px-3 text-xs"
+          >
+            <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+            <span>Find on Nyaa</span>
+          </button>
         </div>
       </div>
     </article>

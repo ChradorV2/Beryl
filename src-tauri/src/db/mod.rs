@@ -72,9 +72,9 @@ impl Database {
                 synopsis, genres_json, studio, season, season_year,
                 cover_url, banner_url, notes, updated_at,
                 airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                is_rewatching, num_times_rewatched, user_finish_date, user_start_date
+                is_rewatching, num_times_rewatched, user_finish_date, user_start_date, media_type
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31)
             ON CONFLICT(service, service_id) DO UPDATE SET
                 mal_id = COALESCE(excluded.mal_id, anime_entries.mal_id),
                 title = excluded.title,
@@ -103,7 +103,8 @@ impl Database {
                 is_rewatching = excluded.is_rewatching,
                 num_times_rewatched = excluded.num_times_rewatched,
                 user_finish_date = COALESCE(excluded.user_finish_date, anime_entries.user_finish_date),
-                user_start_date = COALESCE(excluded.user_start_date, anime_entries.user_start_date)
+                user_start_date = COALESCE(excluded.user_start_date, anime_entries.user_start_date),
+                media_type = COALESCE(excluded.media_type, anime_entries.media_type)
             RETURNING id
             "#,
             params![
@@ -137,6 +138,7 @@ impl Database {
                 i64::from(entry.num_times_rewatched),
                 entry.user_finish_date,
                 entry.user_start_date,
+                entry.media_type,
             ],
             |row| row.get(0),
         )?;
@@ -159,7 +161,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date, media_type
                     FROM anime_entries
                     WHERE service = ?1 AND status = ?2
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -176,7 +178,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date, media_type
                     FROM anime_entries
                     WHERE service = ?1
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -233,7 +235,7 @@ impl Database {
                        synopsis, genres_json, studio, season, season_year,
                        cover_url, banner_url, notes, updated_at,
                        airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                       is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
+                       is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date, media_type
                 FROM anime_entries
                 WHERE id = ?1
                 "#,
@@ -1120,6 +1122,7 @@ fn row_to_anime_entry(row: &Row<'_>) -> rusqlite::Result<AnimeEntry> {
         })?,
         user_start_date: row.get(30)?,
         user_finish_date: row.get(28)?,
+        media_type: row.get(31)?,
     })
 }
 
@@ -1189,6 +1192,7 @@ mod tests {
             num_times_rewatched: 0,
             user_start_date: None,
             user_finish_date: None,
+            media_type: Some("tv".to_string()),
         }
     }
 
@@ -1234,6 +1238,7 @@ mod tests {
             end_date: None,
             next_airing_episode: Some(5),
             next_airing_at: Some(1_776_000_000),
+            media_type: Some("tv".into()),
         };
         let json = serde_json::to_value(&catalog).unwrap();
         assert_eq!(json["service"], "myAnimeList");

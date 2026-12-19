@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Minus, RefreshCw, Search, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Minus, RefreshCw, Search, Square, WifiOff, X } from "lucide-react";
 import { SERVICE_LABELS, type NavTab } from "../lib/types";
 import { windowControls } from "../lib/windowControls";
-import { useAppStore } from "../store/appStore";
+import { isTransientOutageError, useAppStore } from "../store/appStore";
 
 const FILTERABLE_TABS = new Set<NavTab>(["currentlyWatching", "currentlyReading"]);
 const GLOBAL_SEARCH_CONSUMER_TABS = new Set<NavTab>([
@@ -21,6 +21,7 @@ export function TopBar() {
   const authStatus = useAppStore((s) => s.authStatus);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const pendingSyncCount = useAppStore((s) => s.pendingSyncCount);
+  const isBrowserOffline = useAppStore((s) => s.isBrowserOffline);
   const triggerSync = useAppStore((s) => s.triggerSync);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const canGoBack = useAppStore((s) => s.navBackStack.length > 0);
@@ -76,6 +77,10 @@ export function TopBar() {
           : "Local";
   const isSyncing = syncStatus.state === "syncing";
   const hasError = syncStatus.state === "error";
+  const isOfflineOrOutage =
+    activeService !== "localOnly" &&
+    (isBrowserOffline || (hasError && isTransientOutageError(syncStatus.message, false)));
+  const hasRealError = hasError && !isOfflineOrOutage;
   const showPendingBadge = pendingSyncCount > 0 && activeService !== "localOnly";
   const showLibraryFilter =
     FILTERABLE_TABS.has(activeTab) ||
@@ -137,7 +142,11 @@ export function TopBar() {
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               placeholder="Filter library"
-              aria-label="Filter anime library"
+              aria-label={
+                activeTab === "currentlyReading" || activeTab === "mangaList"
+                  ? "Filter manga library"
+                  : "Filter anime library"
+              }
               className={`mineral-input h-9 w-full pl-8 text-sm sm:pl-9 ${
                 globalSearch ? "pr-8" : "pr-2.5 sm:pr-3"
               }`}
@@ -160,29 +169,49 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setActiveTab("settings")}
-          aria-label={`${serviceLabel}: ${authDetail}`}
+          aria-label={
+            isOfflineOrOutage
+              ? `${serviceLabel}: Offline`
+              : `${serviceLabel}: ${authDetail}`
+          }
           title={
-            hasError && syncStatus.message
-              ? `Sync error: ${syncStatus.message}`
-              : `${serviceLabel} (${authDetail}) — Open Service Settings`
+            isOfflineOrOutage
+              ? `${serviceLabel} temporarily unreachable${syncStatus.message ? ` (${syncStatus.message})` : " (offline)"} — will retry quietly when connectivity returns`
+              : hasRealError && syncStatus.message
+                ? `Sync error: ${syncStatus.message}`
+                : `${serviceLabel} (${authDetail}) — Open Service Settings`
           }
           className="gem-btn h-9 gap-1.5 px-2.5 text-xs sm:gap-2 sm:px-3.5"
         >
           <span
             aria-hidden="true"
             className={`h-2 w-2 shrink-0 rotate-45 ${
-              hasError
+              hasRealError
                 ? "bg-[#E5484D]"
-                : activeService === "localOnly"
-                  ? "bg-[#758D9D]"
-                  : serviceAuth?.authenticated
-                    ? "bg-[#4CC38A]"
-                    : "bg-[#D9A14A]"
+                : isOfflineOrOutage
+                  ? "bg-[#8EA6B5]"
+                  : activeService === "localOnly"
+                    ? "bg-[#758D9D]"
+                    : serviceAuth?.authenticated
+                      ? "bg-[#4CC38A]"
+                      : "bg-[#D9A14A]"
             }`}
           />
           <span className="font-semibold text-[#EDF4F7] sm:hidden">{serviceShort}</span>
           <span className="hidden font-semibold text-[#EDF4F7] sm:inline">{serviceLabel}</span>
-          <span className="hidden font-sans font-normal text-[#8EA6B5] md:inline">{authDetail}</span>
+          {isOfflineOrOutage ? (
+            <span
+              data-testid="service-offline-badge"
+              className="inline-flex items-center gap-1 rounded border border-[#76C6D8]/20 bg-[#142029] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#9BB0BE]"
+            >
+              <WifiOff strokeWidth={1.6} className="h-3 w-3 shrink-0" />
+              <span>Offline</span>
+            </span>
+          ) : (
+            <span className="hidden font-sans font-normal text-[#8EA6B5] md:inline">
+              {authDetail}
+            </span>
+          )}
         </button>
 
         <button

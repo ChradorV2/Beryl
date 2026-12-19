@@ -135,6 +135,8 @@ pub struct AnimeEntry {
     pub user_start_date: Option<String>,
     #[serde(default)]
     pub user_finish_date: Option<String>,
+    #[serde(default)]
+    pub media_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -164,6 +166,8 @@ pub struct CatalogAnime {
     pub next_airing_episode: Option<u32>,
     #[serde(default)]
     pub next_airing_at: Option<i64>,
+    #[serde(default)]
+    pub media_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

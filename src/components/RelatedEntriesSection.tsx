@@ -22,6 +22,7 @@ import type {
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 import { AnimeContextMenu } from "./AnimeContextMenu";
+import { MangaContextMenu } from "./MangaContextMenu";
 import { ReliablePoster } from "./ReliablePoster";
 
 export interface RelatedEntriesSectionProps {
@@ -302,7 +303,7 @@ function RelatedItemContextMenu({
         </>
       )}
 
-      {item.mediaType === "anime" && (
+      {(item.mediaType === "anime" || item.mediaType === "manga") && (
         <>
           <div className="my-1 border-t border-[#76C6D8]/12" />
           <button
@@ -315,7 +316,11 @@ function RelatedItemContextMenu({
               store.setSelectedMangaId(null);
               store.setPreviewCatalogAnime(null);
               store.setPreviewCatalogManga(null);
-              openTorrentsSearch(item.title);
+              if (item.mediaType === "manga") {
+                openTorrentsSearch(item.title, "3_1");
+              } else {
+                openTorrentsSearch(item.title);
+              }
             }}
             className={itemClass}
           >
@@ -373,11 +378,12 @@ export function RelatedEntriesSection({
     contextMenu && contextMenu.item.mediaType === "anime"
       ? animeList.find((a) => a.malId === contextMenu.item.malId) ?? null
       : null;
+  const contextTrackedManga =
+    contextMenu && contextMenu.item.mediaType === "manga"
+      ? mangaList.find((m) => m.malId === contextMenu.item.malId) ?? null
+      : null;
   const contextIsTracked =
-    contextMenu !== null &&
-    ((contextMenu.item.mediaType === "anime" && contextTrackedAnime !== null) ||
-      (contextMenu.item.mediaType === "manga" &&
-        mangaList.some((m) => m.malId === contextMenu.item.malId)));
+    contextMenu !== null && (contextTrackedAnime !== null || contextTrackedManga !== null);
 
   return (
     <>
@@ -418,9 +424,75 @@ export function RelatedEntriesSection({
           <>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {visibleItems.map((rel) => {
-                const isTracked =
-                  (rel.mediaType === "anime" && animeList.some((a) => a.malId === rel.malId)) ||
-                  (rel.mediaType === "manga" && mangaList.some((m) => m.malId === rel.malId));
+                const trackedAnime =
+                  rel.mediaType === "anime"
+                    ? animeList.find((a) => a.malId === rel.malId) ?? null
+                    : null;
+                const trackedManga =
+                  rel.mediaType === "manga"
+                    ? mangaList.find((m) => m.malId === rel.malId) ?? null
+                    : null;
+                const statusBadge = trackedAnime
+                  ? ({
+                      watching: {
+                        label: "Watching",
+                        dot: "bg-[#38A3B8]",
+                        pill: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
+                      },
+                      completed: {
+                        label: "Completed",
+                        dot: "bg-[#7289DA]",
+                        pill: "border-[#7289DA]/40 bg-[#1F2849] text-[#B7C7FA]",
+                      },
+                      onHold: {
+                        label: "On Hold",
+                        dot: "bg-[#D9A14A]",
+                        pill: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+                      },
+                      dropped: {
+                        label: "Dropped",
+                        dot: "bg-[#E5484D]",
+                        pill: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
+                      },
+                      planToWatch: {
+                        label: "PTW",
+                        dot: "bg-[#9BB0BE]",
+                        pill: "border-[#76C6D8]/25 bg-[#142029] text-[#B8CCD8]",
+                      },
+                    }[trackedAnime.status])
+                  : trackedManga
+                    ? ({
+                        reading: {
+                          label: "Reading",
+                          dot: "bg-[#38A3B8]",
+                          pill: "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]",
+                        },
+                        completed: {
+                          label: "Completed",
+                          dot: "bg-[#4CC38A]",
+                          pill: "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]",
+                        },
+                        onHold: {
+                          label: "On Hold",
+                          dot: "bg-[#D9A14A]",
+                          pill: "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]",
+                        },
+                        dropped: {
+                          label: "Dropped",
+                          dot: "bg-[#E5484D]",
+                          pill: "border-[#E5484D]/40 bg-[#3C191D] text-[#FCA5A9]",
+                        },
+                        planToRead: {
+                          label: "PTR",
+                          dot: "bg-[#9BB0BE]",
+                          pill: "border-[#76C6D8]/25 bg-[#142029] text-[#B8CCD8]",
+                        },
+                      }[trackedManga.status])
+                    : {
+                        label: "Untracked",
+                        dot: "bg-[#4D6270]",
+                        pill: "border-[#76C6D8]/12 bg-[#0D161D]/80 text-[#758D9D]",
+                      };
                 const formatLabel =
                   rel.format ?? (rel.mediaType === "manga" ? "Manga" : "Anime");
                 return (
@@ -443,8 +515,8 @@ export function RelatedEntriesSection({
                     }}
                     title={
                       rel.url
-                        ? "Click for details · Middle-click to open on MyAnimeList · Right-click for actions"
-                        : `Open ${rel.title} details`
+                        ? `${statusBadge.label} · Click for details · Middle-click to open on MyAnimeList · Right-click for actions`
+                        : `${statusBadge.label} · Open ${rel.title} details`
                     }
                     className="mineral-slab mineral-slab-interactive group flex items-start gap-3 p-2.5 text-left"
                   >
@@ -461,11 +533,16 @@ export function RelatedEntriesSection({
                           {rel.relation}
                         </span>
                         <span className="text-[11px] text-[#758D9D]">({formatLabel})</span>
-                        {isTracked && (
-                          <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[10px] text-[#B7C7FA]">
-                            In List
-                          </span>
-                        )}
+                        <span
+                          data-testid="related-status-badge"
+                          className={`mineral-clasp inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-medium ${statusBadge.pill}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusBadge.dot}`}
+                          />
+                          <span>{statusBadge.label}</span>
+                        </span>
                       </div>
                       <p className="font-display line-clamp-2 text-xs font-semibold leading-snug text-[#EDF4F7] transition-colors duration-150 group-hover:text-[#67D0E4]">
                         {rel.title}
@@ -505,6 +582,13 @@ export function RelatedEntriesSection({
         (contextTrackedAnime ? (
           <AnimeContextMenu
             entry={contextTrackedAnime}
+            x={contextMenu.x}
+            y={contextMenu.y}
+            onClose={() => setContextMenu(null)}
+          />
+        ) : contextTrackedManga ? (
+          <MangaContextMenu
+            entry={contextTrackedManga}
             x={contextMenu.x}
             y={contextMenu.y}
             onClose={() => setContextMenu(null)}

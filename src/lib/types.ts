@@ -161,6 +161,7 @@ export interface AnimeEntry {
   numTimesRewatched?: number;
   userStartDate?: string | null;
   userFinishDate?: string | null;
+  mediaType?: string | null;
 }
 
 export interface CatalogAnime {
@@ -183,6 +184,7 @@ export interface CatalogAnime {
   endDate?: string | null;
   nextAiringEpisode?: number | null;
   nextAiringAt?: number | null;
+  mediaType?: string | null;
 }
 
 export interface LocalEpisode {
@@ -214,6 +216,7 @@ export interface AnimePatch {
   numTimesRewatched?: number | null;
   userStartDate?: string | null;
   userFinishDate?: string | null;
+  mediaType?: string | null;
 }
 
 export interface RelatedMediaItem {

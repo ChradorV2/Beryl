@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { normalizeDroppedFolderPath } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import type {
   AnimeEntry,
@@ -137,6 +138,26 @@ function formatError(err: unknown): string {
   return "Unexpected error";
 }
 
+const AUTH_OR_CLIENT_ERROR_RE =
+  /\b(?:400|401|403|404|unauthorized|forbidden|token expired|invalid_grant|invalid token|not signed in|not authenticated|client id)\b/i;
+
+const TRANSIENT_OUTAGE_RE =
+  /\b(?:500|502|503|504|5xx|bad gateway|service unavailable|gateway timeout|temporarily unavailable|offline|no internet|network|dns|failed to lookup|name or service not known|connection refused|connection reset|connection aborted|timed out|timeout|error sending request|unreachable|econnrefused|enotfound|etimedout)\b/i;
+
+/**
+ * Returns true when a sync error represents a transient connectivity loss or upstream 5xx outage
+ * rather than an authentication or client configuration failure.
+ */
+export function isTransientOutageError(
+  message: string | null | undefined,
+  browserOffline = false,
+): boolean {
+  if (browserOffline) return true;
+  if (!message || !message.trim()) return false;
+  if (AUTH_OR_CLIENT_ERROR_RE.test(message)) return false;
+  return TRANSIENT_OUTAGE_RE.test(message);
+}
+
 export interface AppStoreState {
   activeTab: NavTab;
   discoverSubTab: DiscoverSubTab;
@@ -150,6 +171,7 @@ export interface AppStoreState {
   playbackState: PlaybackState | null;
   syncStatus: SyncStatusPayload;
   pendingSyncCount: number;
+  isBrowserOffline: boolean;
   syncErrorNotified: boolean;
   lastNotifiedSyncAt: number | null;
   settings: AppSettings | null;
@@ -170,6 +192,7 @@ export interface AppStoreState {
   updateInfo: UpdateCheckResult | null;
   updateBannerVisible: boolean;
   lastScanReport: ScanReport | null;
+  hoveredDropAnimeId: number | null;
   toasts: ToastItem[];
 
   setActiveTab: (tab: NavTab) => void;
@@ -184,7 +207,8 @@ export interface AppStoreState {
   setPlaybackState: (state: PlaybackState | null) => void;
   setSyncStatus: (status: SyncStatusPayload) => void;
   setPendingSyncCount: (count: number) => void;
-  notifySyncError: (message: string) => void;
+  setBrowserOffline: (offline: boolean) => void;
+  notifySyncError: (message: string, options?: { quietOutage?: boolean }) => void;
   notifySyncComplete: (summary: SyncSummary, onlyIfNotable?: boolean) => void;
   setSettings: (settings: AppSettings | null) => void;
   setAuthStatus: (authStatus: AuthStatusMap | null) => void;
@@ -206,6 +230,8 @@ export interface AppStoreState {
   openTorrentsSearch: (query: string, category?: string | null) => void;
   openTorrentsDownloads: () => void;
   setLastScanReport: (report: ScanReport | null) => void;
+  setHoveredDropAnimeId: (animeId: number | null) => void;
+  assignAnimeFolderFromDrop: (animeId: number, rawPath: string) => Promise<void>;
   addToast: (toast: Omit<ToastItem, "id"> & { id?: string }) => string;
   dismissToast: (id: string) => void;
   clearToasts: () => void;
@@ -215,10 +241,11 @@ export interface AppStoreState {
   refreshMangaList: () => Promise<void>;
   refreshAuthStatus: () => Promise<void>;
   refreshPendingSyncCount: () => Promise<void>;
-  triggerSync: () => Promise<void>;
+  triggerSync: (options?: { quiet?: boolean }) => Promise<void>;
   updateAnimeProgress: (animeId: number, patch: AnimePatch) => Promise<AnimeEntry>;
   updateMangaProgress: (mangaId: number, patch: MangaPatch) => Promise<MangaEntry>;
   checkSequelNudge: (completedEntry: AnimeEntry) => Promise<void>;
+  checkMangaSequelNudge: (completedEntry: MangaEntry) => Promise<void>;
 }
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
@@ -240,6 +267,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     summary: null,
   },
   pendingSyncCount: 0,
+  isBrowserOffline:
+    typeof navigator !== "undefined" && navigator.onLine === false,
   syncErrorNotified: false,
   lastNotifiedSyncAt: null,
   settings: null,
@@ -260,6 +289,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   updateInfo: null,
   updateBannerVisible: false,
   lastScanReport: null,
+  hoveredDropAnimeId: null,
   toasts: [],
 
   setActiveTab: (activeTab) =>
@@ -344,9 +374,13 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ? Math.max(0, Math.floor(count))
           : 0,
     }),
-  notifySyncError: (message) => {
+  setBrowserOffline: (isBrowserOffline) => set({ isBrowserOffline }),
+  notifySyncError: (message, options) => {
     if (get().syncErrorNotified) return;
     set({ syncErrorNotified: true });
+    if (options?.quietOutage && isTransientOutageError(message, get().isBrowserOffline)) {
+      return;
+    }
     get().addToast({
       title: "Sync error",
       description: message,
@@ -564,6 +598,45 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       };
     }),
   setLastScanReport: (lastScanReport) => set({ lastScanReport }),
+  setHoveredDropAnimeId: (hoveredDropAnimeId) =>
+    set((state) =>
+      state.hoveredDropAnimeId === hoveredDropAnimeId ? state : { hoveredDropAnimeId },
+    ),
+
+  assignAnimeFolderFromDrop: async (animeId, rawPath) => {
+    const folderPath = normalizeDroppedFolderPath(rawPath);
+    if (!folderPath) return;
+
+    const entryTitle =
+      get().animeList.find((a) => a.id === animeId)?.title ?? `Anime #${animeId}`;
+    try {
+      let existingAliases: string[] = [];
+      try {
+        const detail = await tauriApi.getAnimeDetail(animeId);
+        existingAliases = detail?.override?.customAliases ?? [];
+      } catch {
+        // Proceed with empty aliases if detail fetch fails
+      }
+
+      await tauriApi.setAnimeOverride({
+        animeId,
+        assignedFolder: folderPath,
+        customAliases: existingAliases,
+      });
+      await get().refreshAnimeList();
+      get().addToast({
+        title: `Assigned folder to ${entryTitle}`,
+        description: `${folderPath} — library rescanned`,
+        variant: "success",
+      });
+    } catch (err) {
+      get().addToast({
+        title: `Failed to assign folder to ${entryTitle}`,
+        description: formatError(err),
+        variant: "error",
+      });
+    }
+  },
 
   addToast: (toast) => {
     const id = toast.id ?? `toast-${++toastSeq}`;
@@ -680,7 +753,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }
   },
 
-  triggerSync: async () => {
+  triggerSync: async (options) => {
+    const quiet = Boolean(options?.quiet);
     const { syncStatus, settings } = get();
     if (syncStatus.state === "syncing") {
       return;
@@ -710,18 +784,20 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         syncErrorNotified: false,
       });
       if (summary.skipped) {
-        get().addToast({
-          title: "Local Only mode active",
-          description: "Remote sync is skipped when using Local Only.",
-          variant: "info",
-        });
+        if (!quiet) {
+          get().addToast({
+            title: "Local Only mode active",
+            description: "Remote sync is skipped when using Local Only.",
+            variant: "info",
+          });
+        }
       } else {
         await Promise.all([
           get().refreshAnimeList(),
           get().refreshMangaList(),
           get().refreshPendingSyncCount(),
         ]);
-        get().notifySyncComplete(summary, false);
+        get().notifySyncComplete(summary, quiet);
       }
     } catch (err) {
       const message = formatError(err);
@@ -733,7 +809,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         },
       }));
       void get().refreshPendingSyncCount();
-      get().notifySyncError(message);
+      if (!quiet) {
+        get().notifySyncError(message);
+      } else {
+        set({ syncErrorNotified: true });
+      }
     }
   },
 
@@ -748,8 +828,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   updateMangaProgress: async (mangaId, patch) => {
+    const prevStatus = get().mangaList.find((m) => m.id === mangaId)?.status ?? null;
     const updated = await tauriApi.updateMangaEntry(mangaId, patch);
     get().upsertMangaEntry(updated);
+    if (prevStatus !== null && prevStatus !== "completed" && updated.status === "completed") {
+      void get().checkMangaSequelNudge(updated);
+    }
     return updated;
   },
 
@@ -865,6 +949,124 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         secondaryAction: {
           label: "Plan to Watch",
           onClick: () => addSequelAs("planToWatch"),
+        },
+      });
+    } catch {
+      // Silently ignore related-title fetch errors when offline or rate-limited
+    }
+  },
+
+  checkMangaSequelNudge: async (completedEntry) => {
+    if (!completedEntry.malId) return;
+    try {
+      const related = await tauriApi.getRelatedTitles("manga", completedEntry.malId);
+      if (!Array.isArray(related) || related.length === 0) return;
+
+      const sequel = related.find(
+        (item) =>
+          item.mediaType.toLowerCase() === "manga" &&
+          item.relation.trim().toLowerCase() === "sequel",
+      );
+      if (!sequel) return;
+
+      const state = get();
+      const existing = state.mangaList.find(
+        (entry) =>
+          entry.malId === sequel.malId || entry.serviceId === String(sequel.malId),
+      );
+      if (existing && (existing.status === "reading" || existing.status === "completed")) {
+        return;
+      }
+
+      const toastId = `manga-sequel-nudge-${completedEntry.id}-${sequel.malId}`;
+      if (state.toasts.some((t) => t.id === toastId)) {
+        return;
+      }
+
+      if (existing) {
+        state.addToast({
+          id: toastId,
+          title: `Sequel available: ${sequel.title}`,
+          description: `You finished ${completedEntry.title}. Move its sequel to Currently Reading?`,
+          variant: "info",
+          durationMs: 10000,
+          action: {
+            label: "Start Reading",
+            onClick: async () => {
+              try {
+                await get().updateMangaProgress(existing.id, { status: "reading" });
+                get().addToast({
+                  title: `Started ${existing.title}`,
+                  description: "Moved to Currently Reading",
+                  variant: "success",
+                });
+              } catch (err) {
+                get().addToast({
+                  title: `Failed to update ${existing.title}`,
+                  description: formatError(err),
+                  variant: "error",
+                });
+              }
+            },
+          },
+        });
+        return;
+      }
+
+      const activeService = state.settings?.activeService ?? state.syncStatus.service;
+      const catalogSequel: CatalogManga = {
+        service: activeService,
+        serviceId: String(sequel.malId),
+        malId: sequel.malId,
+        title: sequel.title,
+        titleEnglish: null,
+        synopsis: null,
+        chaptersTotal: null,
+        volumesTotal: null,
+        score: null,
+        genres: [],
+        authors: [],
+        mediaType: sequel.format ?? null,
+        publishingStatus: null,
+        startDate: null,
+        endDate: null,
+        coverUrl: sequel.coverUrl ?? null,
+      };
+
+      const addSequelAs = async (targetStatus: "reading" | "planToRead") => {
+        try {
+          const saved = await tauriApi.addMangaToList(catalogSequel, targetStatus);
+          get().upsertMangaEntry(saved);
+          get().addToast({
+            title: `Added ${saved.title}`,
+            description:
+              targetStatus === "reading"
+                ? "Added to Currently Reading"
+                : "Added to Plan to Read",
+            variant: "success",
+          });
+        } catch (err) {
+          get().addToast({
+            title: `Failed to add ${sequel.title}`,
+            description: formatError(err),
+            variant: "error",
+          });
+        }
+      };
+
+      state.addToast({
+        id: toastId,
+        title: `Sequel available: ${sequel.title}`,
+        description: `Finished ${completedEntry.title}. Add its sequel to your list?`,
+        variant: "info",
+        durationMs: 10000,
+        action: {
+          label: "Add to Reading",
+          onClick: () => addSequelAs("reading"),
+        },
+        secondaryAction: {
+          label: "Plan to Read",
+          onClick: () => addSequelAs("planToRead"),
         },
       });
     } catch {

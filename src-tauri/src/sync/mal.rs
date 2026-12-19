@@ -32,9 +32,9 @@ pub const DEFAULT_MAL_CLIENT_ID: Option<&str> = option_env!("DEFAULT_MAL_CLIENT_
 const MAL_LOOPBACK_ADDR: &str = "127.0.0.1:47392";
 const OAUTH_TIMEOUT_SECS: u64 = 180;
 const TOKEN_REFRESH_SKEW_SECS: i64 = 60;
-const LIST_FIELDS: &str = "list_status{status,score,num_episodes_watched,is_rewatching,num_times_rewatched,finish_date,comments,updated_at},alternative_titles,num_episodes,status,start_date,end_date,synopsis,genres,studios,start_season,mean,main_picture";
+const LIST_FIELDS: &str = "list_status{status,score,num_episodes_watched,is_rewatching,num_times_rewatched,finish_date,comments,updated_at},alternative_titles,num_episodes,media_type,status,start_date,end_date,synopsis,genres,studios,start_season,mean,main_picture";
 const CATALOG_FIELDS: &str =
-    "id,title,main_picture,alternative_titles,synopsis,num_episodes,status,start_date,end_date,genres,studios,start_season,mean";
+    "id,title,main_picture,alternative_titles,synopsis,num_episodes,media_type,status,start_date,end_date,genres,studios,start_season,mean";
 const MANGA_LIST_FIELDS: &str = "list_status{status,score,num_chapters_read,num_volumes_read,is_rereading,num_times_reread,finish_date,comments,updated_at},alternative_titles,num_chapters,num_volumes,status,start_date,end_date,synopsis,genres,authors{first_name,last_name},media_type,mean,main_picture";
 const MANGA_CATALOG_FIELDS: &str = "id,title,main_picture,alternative_titles,synopsis,num_chapters,num_volumes,status,start_date,end_date,genres,authors{first_name,last_name},media_type,mean";
 
@@ -990,6 +990,7 @@ fn map_node_to_catalog(node: MalNode) -> CatalogAnime {
         end_date: non_empty(node.end_date),
         next_airing_episode: None,
         next_airing_at: None,
+        media_type: non_empty(node.media_type),
     }
 }
 
@@ -1041,6 +1042,7 @@ fn map_list_item_to_entry(item: MalListItem) -> AnimeEntry {
         num_times_rewatched: list_status.num_times_rewatched,
         user_start_date: None,
         user_finish_date: non_empty(list_status.finish_date),
+        media_type: non_empty(node.media_type),
     }
 }
 
@@ -1466,6 +1468,7 @@ fn map_public_item_to_entry(
         num_times_rewatched: 0,
         user_start_date: None,
         user_finish_date,
+        media_type: non_empty(item.anime_media_type_string),
     })
 }
 
@@ -1743,6 +1746,7 @@ struct MalNode {
     alternative_titles: Option<MalAltTitles>,
     synopsis: Option<String>,
     num_episodes: Option<u32>,
+    media_type: Option<String>,
     status: Option<String>,
     start_date: Option<String>,
     end_date: Option<String>,
@@ -1765,6 +1769,7 @@ struct PublicMalListItem {
     anime_title: Option<serde_json::Value>,
     anime_title_eng: Option<serde_json::Value>,
     anime_num_episodes: Option<u32>,
+    anime_media_type_string: Option<String>,
     #[serde(default)]
     anime_score_val: Option<f32>,
     anime_airing_status: Option<i64>,

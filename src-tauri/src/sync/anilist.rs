@@ -47,6 +47,7 @@ query ($userId: Int) {
         media {
           id
           idMal
+          format
           status
           episodes
           averageScore
@@ -121,6 +122,7 @@ query ($search: String!) {
     media(search: $search, type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
       id
       idMal
+      format
       status
       episodes
       averageScore
@@ -308,6 +310,7 @@ query ($season: MediaSeason!, $seasonYear: Int!, $page: Int) {
     media(season: $season, seasonYear: $seasonYear, type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
       id
       idMal
+      format
       status
       episodes
       averageScore
@@ -937,6 +940,7 @@ query (
     ) {
       id
       idMal
+      format
       status
       episodes
       averageScore
@@ -962,6 +966,7 @@ query ($idMalIn: [Int]) {
     media(type: ANIME, idMal_in: $idMalIn, isAdult: false) {
       id
       idMal
+      format
       status
       episodes
       averageScore
@@ -988,6 +993,7 @@ query ($page: Int, $genres: [String]) {
     media(type: ANIME, isAdult: false, genre_in: $genres, sort: [SCORE_DESC, POPULARITY_DESC]) {
       id
       idMal
+      format
       status
       episodes
       averageScore
@@ -1701,6 +1707,7 @@ fn map_media_to_catalog(media: AniListMedia, target_service: ServiceKind) -> Opt
         end_date,
         next_airing_episode,
         next_airing_at,
+        media_type: non_empty(media.format).map(|s| s.to_ascii_lowercase()),
     })
 }
 
@@ -1754,6 +1761,7 @@ fn map_list_item_to_entry(item: MediaListItem) -> AnimeEntry {
         num_times_rewatched: 0,
         user_start_date: None,
         user_finish_date: None,
+        media_type: non_empty(media.format).map(|s| s.to_ascii_lowercase()),
     }
 }
 
@@ -1860,6 +1868,7 @@ struct AniListTag {
 struct AniListMedia {
     id: i64,
     id_mal: Option<i64>,
+    format: Option<String>,
     status: Option<String>,
     episodes: Option<u32>,
     average_score: Option<i32>,

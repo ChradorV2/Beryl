@@ -33,9 +33,12 @@ export function AnimeCard({
   const updateAnimeProgress = useAppStore((s) => s.updateAnimeProgress);
   const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const addToast = useAppStore((s) => s.addToast);
+  const isDropHoveredGlobal = useAppStore((s) => s.hoveredDropAnimeId === entry.id);
+  const assignAnimeFolderFromDrop = useAppStore((s) => s.assignAnimeFolderFromDrop);
 
   const [isUpdating, setIsUpdating] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
+  const [isLocalDragOver, setIsLocalDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isEditingEp, setIsEditingEp] = useState(false);
   const [epDraft, setEpDraft] = useState("");
@@ -241,6 +244,48 @@ export function AnimeCard({
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
 
+  const isDropActive = isDropHoveredGlobal || isLocalDragOver;
+
+  const extractDroppedPath = (event: React.DragEvent): string | null => {
+    const file = event.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
+    if (file?.path && typeof file.path === "string" && file.path.trim()) {
+      return file.path;
+    }
+    const text =
+      event.dataTransfer?.getData("text/uri-list") ||
+      event.dataTransfer?.getData("text/plain") ||
+      "";
+    const firstLine = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !line.startsWith("#"));
+    return firstLine ?? null;
+  };
+
+  const handleDragOver = (event: React.DragEvent) => {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "link";
+    }
+    if (!isLocalDragOver) setIsLocalDragOver(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsLocalDragOver(false);
+    }
+  };
+
+  const handleDrop = (event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsLocalDragOver(false);
+    const droppedPath = extractDroppedPath(event);
+    if (droppedPath) {
+      void assignAnimeFolderFromDrop(entry.id, droppedPath);
+    }
+  };
+
   const listActionControls = (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       <button
@@ -379,8 +424,14 @@ export function AnimeCard({
     return (
       <>
         <article
+          data-anime-drop-id={entry.id}
           onContextMenu={handleContextMenu}
-          className="mineral-slab mineral-slab-interactive group flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4"
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`mineral-slab mineral-slab-interactive group relative flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 ${
+            isDropActive ? "ring-2 ring-[#67D0E4] bg-[#143641]/40" : ""
+          }`}
         >
         <button
           type="button"
@@ -473,9 +524,25 @@ export function AnimeCard({
   return (
     <>
       <article
+        data-anime-drop-id={entry.id}
         onContextMenu={handleContextMenu}
-        className="mineral-slab mineral-slab-interactive group flex flex-col overflow-hidden"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`mineral-slab mineral-slab-interactive group relative flex flex-col overflow-hidden ${
+          isDropActive ? "ring-2 ring-[#67D0E4]" : ""
+        }`}
       >
+      {isDropActive && (
+        <div
+          data-testid="anime-drop-overlay"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#091922]/80 p-3 text-center backdrop-blur-[1px]"
+        >
+          <span className="mineral-clasp border border-[#67D0E4]/65 bg-[#12323D] px-3 py-1.5 font-display text-xs font-semibold text-[#A5F0FF]">
+            Drop folder to assign
+          </span>
+        </div>
+      )}
       <div className="relative aspect-[2/3] w-full overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
         <ReliablePoster
           coverUrl={entry.coverUrl}

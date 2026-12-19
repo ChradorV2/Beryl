@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimeDetailModal } from "./components/AnimeDetailModal";
 import { CatalogPreviewModal } from "./components/CatalogPreviewModal";
 import { MangaDetailModal } from "./components/MangaDetailModal";
@@ -17,7 +18,12 @@ import { MangaListPage } from "./pages/MangaListPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StatisticsPage } from "./pages/StatisticsPage";
 import { TorrentsPage } from "./pages/TorrentsPage";
-import { TORRENT_CACHE_TTL_MS, UPDATE_BANNER_TTL_MS, useAppStore } from "./store/appStore";
+import {
+  TORRENT_CACHE_TTL_MS,
+  UPDATE_BANNER_TTL_MS,
+  isTransientOutageError,
+  useAppStore,
+} from "./store/appStore";
 
 interface PreCommitSnapshot {
   animeId: number;
@@ -175,6 +181,124 @@ export function App() {
       window.removeEventListener("blur", handleBlur);
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  // Track connectivity and quietly retry sync when back online or after a transient MAL/5xx outage.
+  useEffect(() => {
+    const syncOfflineState = () => {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      useAppStore.getState().setBrowserOffline(offline);
+    };
+
+    const attemptQuietRecovery = () => {
+      const store = useAppStore.getState();
+      const activeService = store.settings?.activeService ?? store.syncStatus.service;
+      if (activeService === "localOnly" || store.syncStatus.state === "syncing") {
+        return;
+      }
+      const inOutage =
+        store.syncStatus.state === "error" &&
+        isTransientOutageError(store.syncStatus.message, false);
+      if (inOutage || store.pendingSyncCount > 0) {
+        void store.triggerSync({ quiet: true });
+      }
+    };
+
+    const handleOffline = () => {
+      useAppStore.getState().setBrowserOffline(true);
+    };
+    const handleOnline = () => {
+      useAppStore.getState().setBrowserOffline(false);
+      attemptQuietRecovery();
+    };
+
+    syncOfflineState();
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    const retryTimer = window.setInterval(() => {
+      const store = useAppStore.getState();
+      if (store.isBrowserOffline) return;
+      if (
+        store.syncStatus.state === "error" &&
+        isTransientOutageError(store.syncStatus.message, false)
+      ) {
+        attemptQuietRecovery();
+      }
+    }, 60_000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.clearInterval(retryTimer);
+    };
+  }, []);
+
+  // Wire native Tauri v2 OS folder drag-and-drop onto AnimeCard / AnimeDetailModal drop targets.
+  useEffect(() => {
+    let disposed = false;
+    let unlistenDrop: (() => void) | null = null;
+
+    const resolveDropTargetAnimeId = (pos?: { x: number; y: number }): number | null => {
+      if (!pos || typeof document.elementsFromPoint !== "function") return null;
+      const dpr = window.devicePixelRatio || 1;
+      const candidates: Array<[number, number]> =
+        dpr !== 1 ? [[pos.x / dpr, pos.y / dpr], [pos.x, pos.y]] : [[pos.x, pos.y]];
+      for (const [cx, cy] of candidates) {
+        const elements = document.elementsFromPoint(cx, cy);
+        for (const el of elements) {
+          const dropEl = (el as HTMLElement).closest?.("[data-anime-drop-id]") as HTMLElement | null;
+          if (dropEl) {
+            const parsed = Number.parseInt(dropEl.dataset.animeDropId ?? "", 10);
+            if (Number.isFinite(parsed)) {
+              return parsed;
+            }
+          }
+        }
+      }
+      return null;
+    };
+
+    const registerDropListener = async () => {
+      try {
+        const webview = getCurrentWebview();
+        if (!webview || typeof webview.onDragDropEvent !== "function") return;
+        const unlisten = await webview.onDragDropEvent((event) => {
+          const store = useAppStore.getState();
+          const payload = event.payload;
+          if (payload.type === "enter" || payload.type === "over") {
+            const targetId = resolveDropTargetAnimeId(payload.position);
+            store.setHoveredDropAnimeId(targetId);
+          } else if (payload.type === "drop") {
+            const targetId =
+              resolveDropTargetAnimeId(payload.position) ??
+              store.hoveredDropAnimeId ??
+              store.selectedAnimeId;
+            store.setHoveredDropAnimeId(null);
+            const firstPath = payload.paths?.[0];
+            if (targetId !== null && firstPath) {
+              void store.assignAnimeFolderFromDrop(targetId, firstPath);
+            }
+          } else {
+            store.setHoveredDropAnimeId(null);
+          }
+        });
+        if (disposed) {
+          unlisten();
+        } else {
+          unlistenDrop = unlisten;
+        }
+      } catch {
+        // Ignore in browser preview or test environments without Tauri webview IPC
+      }
+    };
+
+    void registerDropListener();
+    return () => {
+      disposed = true;
+      if (unlistenDrop) unlistenDrop();
+      useAppStore.getState().setHoveredDropAnimeId(null);
     };
   }, []);
 
@@ -341,7 +465,7 @@ export function App() {
           const store = useAppStore.getState();
           store.setSyncStatus(payload);
           if (payload.state === "error" && payload.message) {
-            store.notifySyncError(payload.message);
+            store.notifySyncError(payload.message, { quietOutage: true });
           } else if (payload.state === "idle" && payload.summary && !payload.summary.skipped) {
             store.notifySyncComplete(payload.summary, true);
           }

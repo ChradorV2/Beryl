@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookMarked, Settings } from "lucide-react";
+import { BookMarked, Compass, Settings, Trophy } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
 import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
@@ -18,6 +18,7 @@ export function CurrentlyReadingPage() {
   const isLoadingMangaList = useAppStore((s) => s.isLoadingMangaList);
   const initialLoadDone = useAppStore((s) => s.initialLoadDone);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const openDiscover = useAppStore((s) => s.openDiscover);
   const setVisibleMangaIds = useAppStore((s) => s.setVisibleMangaIds);
 
   const cached = useMemo(
@@ -137,6 +138,22 @@ export function CurrentlyReadingPage() {
                 >
                   <BookMarked strokeWidth={1.5} className="h-4 w-4" />
                   Open Manga List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDiscover("topManga")}
+                  className="gem-btn h-9 gap-2 px-4 text-xs"
+                >
+                  <Trophy strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
+                  Browse Top Manga
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDiscover("mangaSearch")}
+                  className="inline-flex h-9 items-center gap-1.5 px-2 font-display text-xs font-semibold text-[#9BB0BE] transition-colors duration-150 hover:text-[#EDF4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/75"
+                >
+                  <Compass strokeWidth={1.5} className="h-4 w-4" />
+                  Search Manga Catalog
                 </button>
                 <button
                   type="button"

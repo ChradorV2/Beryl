@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Download, Plus } from "lucide-react";
+import { CheckCircle2, Download, Sparkles } from "lucide-react";
 import { STATUS_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeStatus, type CatalogAnime } from "../lib/types";
@@ -13,6 +13,7 @@ export interface CatalogAnimeCardProps {
   recommendation?: {
     matchPercent: number;
     reasons: string[];
+    whyLabel?: string | null;
   };
 }
 
@@ -138,62 +139,34 @@ export function CatalogAnimeCard({
             {item.score.toFixed(1)}
           </span>
         )}
-
-        {!existingEntry && (
-          <div
-            data-testid="catalog-hover-quick-add"
-            className={`absolute inset-x-2 bottom-2 z-20 flex items-center gap-1.5 transition-all duration-150 ${
-              addingStatus !== null
-                ? "translate-y-0 opacity-100"
-                : "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleAdd("watching");
-              }}
-              disabled={addingStatus !== null}
-              aria-label={`Quick add ${item.title} to Watching`}
-              title="Add to Currently Watching"
-              className="gem-btn gem-btn-beryl gem-btn-sm h-7 flex-1 gap-1 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
-            >
-              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
-              <span>{addingStatus === "watching" ? "Adding" : "Watching"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleAdd("planToWatch");
-              }}
-              disabled={addingStatus !== null}
-              aria-label={`Quick add ${item.title} to Plan to Watch`}
-              title="Add to Plan to Watch"
-              className="gem-btn gem-btn-sm h-7 flex-1 gap-1 bg-[#0B1217]/90 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
-            >
-              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
-              <span>{addingStatus === "planToWatch" ? "Adding" : "Plan"}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
         {recommendation && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#76C6D8]/[0.12] pb-2">
-            <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
-              {recommendation.matchPercent}% match
-            </span>
-            {recommendation.reasons.slice(0, 3).map((reason) => (
-              <span
-                key={reason}
-                className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
-              >
-                {reason}
+          <div className="flex flex-col gap-1.5 border-b border-[#76C6D8]/[0.12] pb-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-medium tabular-nums text-[#67D0E4]">
+                {recommendation.matchPercent}% match
               </span>
-            ))}
+              {recommendation.reasons.slice(0, 3).map((reason) => (
+                <span
+                  key={reason}
+                  className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-1.5 py-0.5 text-[11px] text-[#B7C7FA]"
+                >
+                  {reason}
+                </span>
+              ))}
+            </div>
+            {recommendation.whyLabel && (
+              <span
+                data-testid="why-recommended-chip"
+                title={recommendation.whyLabel}
+                className="mineral-clasp inline-flex max-w-full items-center gap-1 border border-[#38A3B8]/35 bg-[#122C36] px-1.5 py-0.5 text-[11px] text-[#9CEBF9]"
+              >
+                <Sparkles strokeWidth={1.6} className="h-3 w-3 shrink-0 text-[#67D0E4]" />
+                <span className="truncate">{recommendation.whyLabel}</span>
+              </span>
+            )}
           </div>
         )}
 

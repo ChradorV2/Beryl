@@ -68,6 +68,7 @@ export function HistoryPage() {
   const mangaList = useAppStore((s) => s.mangaList);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
+  const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
 
   const cached = useMemo(() => readTabState<HistoryTabState>("history"), []);
 
@@ -316,19 +317,42 @@ export function HistoryPage() {
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-baseline gap-2">
-                    {event.animeId !== null ? (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAnimeId(event.animeId)}
-                        className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
-                      >
-                        {event.animeTitle}
-                      </button>
-                    ) : (
-                      <span className="font-display truncate text-[15px] font-semibold text-[#EDF4F7]">
-                        {event.animeTitle}
-                      </span>
-                    )}
+                    {(() => {
+                      const matchedManga =
+                        event.animeId === null && event.kind.startsWith("manga_")
+                          ? mangaList.find(
+                              (m) =>
+                                m.title.toLowerCase() === event.animeTitle.toLowerCase(),
+                            ) ?? null
+                          : null;
+                      if (event.animeId !== null) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAnimeId(event.animeId)}
+                            className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+                          >
+                            {event.animeTitle}
+                          </button>
+                        );
+                      }
+                      if (matchedManga !== null) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMangaId(matchedManga.id)}
+                            className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+                          >
+                            {event.animeTitle}
+                          </button>
+                        );
+                      }
+                      return (
+                        <span className="font-display truncate text-[15px] font-semibold text-[#EDF4F7]">
+                          {event.animeTitle}
+                        </span>
+                      );
+                    })()}
 
                     <span className="font-mono text-xs text-[#758D9D]">
                       {actionLabel} · {sourceLabel}
