@@ -432,4 +432,129 @@ describe("TODO features", () => {
     expect(toasts).toHaveLength(1);
     expect(toasts[0].description).toContain("Frieren finished airing");
   });
+
+  it("supports Prev/Next entry navigation with buttons and arrow keys in AnimeDetailModal and MangaDetailModal", async () => {
+    const animeA = makeAnime({ id: 1, title: "Alpha Anime", serviceId: "101", malId: 101 });
+    const animeB = makeAnime({ id: 2, title: "Beta Anime", serviceId: "102", malId: 102 });
+    const animeC = makeAnime({ id: 3, title: "Gamma Anime", serviceId: "103", malId: 103 });
+    const byId = new Map<number, AnimeEntry>([
+      [1, animeA],
+      [2, animeB],
+      [3, animeC],
+    ]);
+
+    invokeMock.mockImplementation((cmd: string, args?: { animeId?: number }) => {
+      if (cmd === "get_anime_detail") {
+        const entry = byId.get(args?.animeId ?? 1) ?? animeA;
+        return Promise.resolve({ entry, override: null, localFiles: [], cachedBannerPath: null });
+      }
+      if (cmd === "get_related_titles" || cmd === "get_similar_anime") return Promise.resolve([]);
+      return Promise.resolve(null);
+    });
+
+    useAppStore.setState({
+      animeList: [animeA, animeB, animeC],
+      visibleAnimeIds: [1, 2, 3],
+      selectedAnimeId: 1,
+    });
+
+    const { unmount } = render(<AnimeDetailModal />);
+    await screen.findByRole("heading", { name: "Alpha Anime" });
+    expect(screen.getByTestId("anime-modal-nav-position")).toHaveTextContent("1 / 3");
+    expect(screen.getByRole("button", { name: "Previous anime" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next anime" })).toBeEnabled();
+
+    // Button navigation
+    fireEvent.click(screen.getByRole("button", { name: "Next anime" }));
+    await screen.findByRole("heading", { name: "Beta Anime" });
+    expect(screen.getByTestId("anime-modal-nav-position")).toHaveTextContent("2 / 3");
+
+    // Keyboard ArrowRight advances to Gamma
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await screen.findByRole("heading", { name: "Gamma Anime" });
+    expect(screen.getByTestId("anime-modal-nav-position")).toHaveTextContent("3 / 3");
+    expect(screen.getByRole("button", { name: "Next anime" })).toBeDisabled();
+
+    // ArrowLeft while focused inside notes textarea does NOT switch entry
+    const notesBox = screen.getByLabelText(/Notes/i);
+    fireEvent.keyDown(notesBox, { key: "ArrowLeft" });
+    expect(useAppStore.getState().selectedAnimeId).toBe(3);
+
+    // ArrowLeft on window steps back to Beta
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await screen.findByRole("heading", { name: "Beta Anime" });
+    unmount();
+
+    // MangaDetailModal prev/next navigation
+    const mangaA = makeManga({ id: 10, title: "Berserk" });
+    const mangaB = makeManga({ id: 11, title: "Vagabond", serviceId: "656", malId: 656 });
+    useAppStore.setState({
+      selectedAnimeId: null,
+      mangaList: [mangaA, mangaB],
+      visibleMangaIds: [10, 11],
+      selectedMangaId: 10,
+    });
+
+    render(<MangaDetailModal />);
+    expect(screen.getByRole("heading", { name: "Berserk" })).toBeInTheDocument();
+    expect(screen.getByTestId("manga-modal-nav-position")).toHaveTextContent("1 / 2");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await screen.findByRole("heading", { name: "Vagabond" });
+    expect(screen.getByTestId("manga-modal-nav-position")).toHaveTextContent("2 / 2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous manga" }));
+    await screen.findByRole("heading", { name: "Berserk" });
+  });
+
+  it("displays a pending-sync count badge on TopBar Sync Now when unsent local edits are queued", () => {
+    useAppStore.setState({
+      pendingSyncCount: 3,
+      syncStatus: {
+        state: "idle",
+        service: "myAnimeList",
+        message: null,
+        lastSyncAt: null,
+        summary: null,
+      },
+      settings: null,
+    });
+
+    const { rerender } = render(<TopBar />);
+    const badge = screen.getByTestId("pending-sync-badge");
+    expect(badge).toHaveTextContent("3");
+    expect(screen.getByRole("button", { name: "Sync Now (3 pending edits)" })).toBeInTheDocument();
+
+    // Hidden while syncing
+    act(() => {
+      useAppStore.setState({
+        syncStatus: {
+          state: "syncing",
+          service: "myAnimeList",
+          message: null,
+          lastSyncAt: null,
+          summary: null,
+        },
+      });
+    });
+    rerender(<TopBar />);
+    expect(screen.queryByTestId("pending-sync-badge")).not.toBeInTheDocument();
+
+    // Hidden when pendingSyncCount returns to 0
+    act(() => {
+      useAppStore.setState({
+        pendingSyncCount: 0,
+        syncStatus: {
+          state: "idle",
+          service: "myAnimeList",
+          message: null,
+          lastSyncAt: null,
+          summary: null,
+        },
+      });
+    });
+    rerender(<TopBar />);
+    expect(screen.queryByTestId("pending-sync-badge")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sync Now" })).toBeInTheDocument();
+  });
 });

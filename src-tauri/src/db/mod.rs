@@ -72,9 +72,9 @@ impl Database {
                 synopsis, genres_json, studio, season, season_year,
                 cover_url, banner_url, notes, updated_at,
                 airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                is_rewatching, num_times_rewatched, user_finish_date
+                is_rewatching, num_times_rewatched, user_finish_date, user_start_date
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30)
             ON CONFLICT(service, service_id) DO UPDATE SET
                 mal_id = COALESCE(excluded.mal_id, anime_entries.mal_id),
                 title = excluded.title,
@@ -102,7 +102,8 @@ impl Database {
                 next_airing_at = CASE WHEN excluded.airing_status = 'finished_airing' THEN NULL ELSE COALESCE(excluded.next_airing_at, anime_entries.next_airing_at) END,
                 is_rewatching = excluded.is_rewatching,
                 num_times_rewatched = excluded.num_times_rewatched,
-                user_finish_date = COALESCE(excluded.user_finish_date, anime_entries.user_finish_date)
+                user_finish_date = COALESCE(excluded.user_finish_date, anime_entries.user_finish_date),
+                user_start_date = COALESCE(excluded.user_start_date, anime_entries.user_start_date)
             RETURNING id
             "#,
             params![
@@ -135,6 +136,7 @@ impl Database {
                 i64::from(entry.is_rewatching),
                 i64::from(entry.num_times_rewatched),
                 entry.user_finish_date,
+                entry.user_start_date,
             ],
             |row| row.get(0),
         )?;
@@ -157,7 +159,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date, mean_score
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
                     FROM anime_entries
                     WHERE service = ?1 AND status = ?2
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -174,7 +176,7 @@ impl Database {
                            synopsis, genres_json, studio, season, season_year,
                            cover_url, banner_url, notes, updated_at,
                            airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                           is_rewatching, num_times_rewatched, user_finish_date, mean_score
+                           is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
                     FROM anime_entries
                     WHERE service = ?1
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -231,7 +233,7 @@ impl Database {
                        synopsis, genres_json, studio, season, season_year,
                        cover_url, banner_url, notes, updated_at,
                        airing_status, start_date, end_date, next_airing_episode, next_airing_at,
-                       is_rewatching, num_times_rewatched, user_finish_date, mean_score
+                       is_rewatching, num_times_rewatched, user_finish_date, mean_score, user_start_date
                 FROM anime_entries
                 WHERE id = ?1
                 "#,
@@ -254,6 +256,20 @@ impl Database {
         }
 
         Ok(entry)
+    }
+
+    pub fn set_anime_user_dates(
+        &self,
+        id: i64,
+        user_start_date: Option<&str>,
+        user_finish_date: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "UPDATE anime_entries SET user_start_date = ?2, user_finish_date = ?3 WHERE id = ?1",
+            params![id, user_start_date, user_finish_date],
+        )?;
+        Ok(())
     }
 
     pub fn delete_anime(&self, id: i64) -> Result<()> {
@@ -671,9 +687,9 @@ impl Database {
                 synonyms_json, status, chapters_read, chapters_total,
                 volumes_read, volumes_total, score, synopsis, genres_json,
                 authors_json, media_type, publishing_status, start_date, end_date,
-                cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url
+                cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url, user_start_date
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
             ON CONFLICT(service, service_id) DO UPDATE SET
                 mal_id = COALESCE(excluded.mal_id, manga_entries.mal_id),
                 title = excluded.title,
@@ -700,7 +716,8 @@ impl Database {
                 num_times_reread = excluded.num_times_reread,
                 user_finish_date = COALESCE(excluded.user_finish_date, manga_entries.user_finish_date),
                 mean_score = COALESCE(excluded.mean_score, manga_entries.mean_score),
-                read_url = COALESCE(excluded.read_url, manga_entries.read_url)
+                read_url = COALESCE(excluded.read_url, manga_entries.read_url),
+                user_start_date = COALESCE(excluded.user_start_date, manga_entries.user_start_date)
             RETURNING id
             "#,
             params![
@@ -732,6 +749,7 @@ impl Database {
                 entry.user_finish_date,
                 entry.mean_score.map(f64::from),
                 entry.read_url,
+                entry.user_start_date,
             ],
             |row| row.get(0),
         )?;
@@ -753,7 +771,7 @@ impl Database {
                            synonyms_json, status, chapters_read, chapters_total,
                            volumes_read, volumes_total, score, synopsis, genres_json,
                            authors_json, media_type, publishing_status, start_date, end_date,
-                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url
+                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url, user_start_date
                     FROM manga_entries
                     WHERE service = ?1 AND status = ?2
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -770,7 +788,7 @@ impl Database {
                            synonyms_json, status, chapters_read, chapters_total,
                            volumes_read, volumes_total, score, synopsis, genres_json,
                            authors_json, media_type, publishing_status, start_date, end_date,
-                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url
+                           cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url, user_start_date
                     FROM manga_entries
                     WHERE service = ?1
                     ORDER BY updated_at DESC, title ASC, id ASC
@@ -792,7 +810,7 @@ impl Database {
                        synonyms_json, status, chapters_read, chapters_total,
                        volumes_read, volumes_total, score, synopsis, genres_json,
                        authors_json, media_type, publishing_status, start_date, end_date,
-                       cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url
+                       cover_url, notes, updated_at, is_rereading, num_times_reread, user_finish_date, mean_score, read_url, user_start_date
                 FROM manga_entries
                 WHERE id = ?1
                 "#,
@@ -808,6 +826,20 @@ impl Database {
         conn.execute(
             "UPDATE manga_entries SET read_url = ?2 WHERE id = ?1",
             params![id, read_url],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_manga_user_dates(
+        &self,
+        id: i64,
+        user_start_date: Option<&str>,
+        user_finish_date: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "UPDATE manga_entries SET user_start_date = ?2, user_finish_date = ?3 WHERE id = ?1",
+            params![id, user_start_date, user_finish_date],
         )?;
         Ok(())
     }
@@ -1000,6 +1032,7 @@ fn row_to_manga_entry(row: &Row<'_>) -> rusqlite::Result<MangaEntry> {
         num_times_reread: u32::try_from(row.get::<_, i64>(25)?).map_err(|e| {
             rusqlite::Error::FromSqlConversionFailure(25, Type::Integer, Box::new(e))
         })?,
+        user_start_date: row.get(29)?,
         user_finish_date: row.get(26)?,
         read_url: row.get(28)?,
     })
@@ -1085,6 +1118,7 @@ fn row_to_anime_entry(row: &Row<'_>) -> rusqlite::Result<AnimeEntry> {
         num_times_rewatched: u32::try_from(row.get::<_, i64>(27)?).map_err(|e| {
             rusqlite::Error::FromSqlConversionFailure(27, Type::Integer, Box::new(e))
         })?,
+        user_start_date: row.get(30)?,
         user_finish_date: row.get(28)?,
     })
 }
@@ -1153,6 +1187,7 @@ mod tests {
             next_airing_at: None,
             is_rewatching: false,
             num_times_rewatched: 0,
+            user_start_date: None,
             user_finish_date: None,
         }
     }

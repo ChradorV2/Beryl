@@ -5,6 +5,7 @@ import {
   ExternalLink,
   FileDown,
   FileText,
+  HardDrive,
   Magnet,
   Pause,
   Play,
@@ -20,18 +21,24 @@ import { formatFileSize } from "../lib/animeHelpers";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { tauriApi } from "../lib/tauri";
 import {
+  TORRENT_TAG_LABELS,
+  TORRENT_TAG_ORDER,
   type TorrentSortColumn,
   type TorrentSortOrder,
+  type TorrentTagKind,
   collectFansubOptions,
   collectResolutionOptions,
   extractFansubGroup,
   extractResolution,
   extractTorrentSource,
+  extractTorrentTags,
   formatEta,
   formatQBitState,
   formatSpeed,
   isTorrentCompleted,
   isTorrentPaused,
+  matchTorrentLocalStatus,
+  matchesTorrentTags,
   sortTorrentItems,
 } from "../lib/torrentHelpers";
 import type {
@@ -126,6 +133,7 @@ export function TorrentsPage() {
   const setPendingTorrentsView = useAppStore((s) => s.setPendingTorrentsView);
   const storeQbitDownloads = useAppStore((s) => s.qbitDownloads);
   const setQbitDownloads = useAppStore((s) => s.setQbitDownloads);
+  const animeList = useAppStore((s) => s.animeList);
   const torrentCache = useAppStore((s) => s.torrentCache);
   const setTorrentCache = useAppStore((s) => s.setTorrentCache);
   const settings = useAppStore((s) => s.settings);
@@ -160,6 +168,7 @@ export function TorrentsPage() {
     validCache?.resolutionFilter ?? "all",
   );
   const [sourceFilter, setSourceFilter] = useState(validCache?.sourceFilter ?? "all");
+  const [tagFilters, setTagFilters] = useState<TorrentTagKind[]>(validCache?.tagFilters ?? []);
   const [page, setPage] = useState(validCache?.page ?? 1);
   const [totalPages, setTotalPages] = useState(validCache?.totalPages ?? 1);
   const [hasNextPage, setHasNextPage] = useState(validCache?.hasNextPage ?? false);
@@ -505,10 +514,33 @@ export function TorrentsPage() {
       if (sourceFilter !== "all" && extractTorrentSource(item.title) !== sourceFilter) {
         return false;
       }
+      if (!matchesTorrentTags(item.title, tagFilters)) {
+        return false;
+      }
       return true;
     });
     return sortTorrentItems(filtered, sortBy, order);
-  }, [baseFilteredResults, fansubFilter, order, resolutionFilter, sortBy, sourceFilter]);
+  }, [baseFilteredResults, fansubFilter, order, resolutionFilter, sortBy, sourceFilter, tagFilters]);
+
+  const tagCounts = useMemo(() => {
+    const counts: Record<TorrentTagKind, number> = { hevc: 0, dualAudio: 0, batch: 0 };
+    for (const item of baseFilteredResults) {
+      for (const tag of extractTorrentTags(item.title)) {
+        counts[tag] += 1;
+      }
+    }
+    return counts;
+  }, [baseFilteredResults]);
+
+  const toggleTagFilter = (tag: TorrentTagKind) => {
+    const next = tagFilters.includes(tag)
+      ? tagFilters.filter((t) => t !== tag)
+      : [...tagFilters, tag];
+    setTagFilters(next);
+    if (torrentCache) {
+      setTorrentCache({ ...torrentCache, tagFilters: next });
+    }
+  };
 
   const selectedItems = useMemo(
     () => visibleResults.filter((item) => selectedKeys.has(torrentSelectionKey(item))),
@@ -1282,6 +1314,35 @@ export function TorrentsPage() {
                   <option value="WEBRip">WEBRip</option>
                 </select>
               </label>
+
+              <div
+                role="group"
+                aria-label="Torrent release tags"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {TORRENT_TAG_ORDER.map((tag) => {
+                  const active = tagFilters.includes(tag);
+                  const count = tagCounts[tag];
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleTagFilter(tag)}
+                      className={`gem-btn gem-btn-sm h-8 gap-1.5 px-2.5 text-xs ${
+                        active ? "gem-btn-beryl" : ""
+                      }`}
+                    >
+                      <span>{TORRENT_TAG_LABELS[tag]}</span>
+                      {count > 0 && (
+                        <span className="font-mono text-[11px] tabular-nums opacity-75">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </form>
 
@@ -1327,6 +1388,7 @@ export function TorrentsPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    setTagFilters([]);
                     void executeSearch(
                       {
                         query: query.trim(),
@@ -1497,12 +1559,22 @@ export function TorrentsPage() {
                   const torrentBusy = busyHandoffKey === `${idx}:torrent`;
                   const group = extractFansubGroup(item.title);
                   const resolution = extractResolution(item.title);
+                  const itemTags = extractTorrentTags(item.title);
+                  const localMatch = matchTorrentLocalStatus(item.title, animeList);
                   const isSelected = selectedKeys.has(torrentSelectionKey(item));
                   return (
                     <div
                       key={`${item.magnetUrl || item.torrentUrl || item.title}-${idx}`}
                       data-testid="torrent-row"
-                      className={`grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors duration-150 lg:grid-cols-[28px_minmax(0,1fr)_88px_88px_84px_84px_92px_136px_176px] ${
+                      onDoubleClick={(e) => {
+                        const target = e.target as HTMLElement | null;
+                        if (target?.closest("button, a, input, select, label")) {
+                          return;
+                        }
+                        handleOpenTorrentDetail(item);
+                      }}
+                      title="Double-click row to view torrent details"
+                      className={`grid cursor-pointer grid-cols-1 items-center gap-3 px-4 py-3 transition-colors duration-150 lg:grid-cols-[28px_minmax(0,1fr)_88px_88px_84px_84px_92px_136px_176px] ${
                         isSelected ? "bg-[#153540]/55" : "hover:bg-[#192832]/70"
                       }`}
                     >
@@ -1527,6 +1599,24 @@ export function TorrentsPage() {
                           {item.title}
                         </button>
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {localMatch?.onDisk ? (
+                            <span
+                              data-testid="torrent-on-disk-badge"
+                              title={`Already on disk for ${localMatch.animeTitle} (Ep ${localMatch.episode})`}
+                              className="mineral-clasp inline-flex items-center gap-1 border border-[#4CC38A]/40 bg-[#14392C] px-2 py-0.5 font-mono text-xs font-medium text-[#7BE8B4]"
+                            >
+                              <HardDrive strokeWidth={1.5} className="h-3 w-3 shrink-0" />
+                              <span>On disk · Ep {localMatch.episode}</span>
+                            </span>
+                          ) : localMatch?.watched ? (
+                            <span
+                              data-testid="torrent-watched-badge"
+                              title={`Already watched ${localMatch.animeTitle} Ep ${localMatch.episode}`}
+                              className="mineral-clasp inline-flex items-center gap-1 border border-[#67D0E4]/35 bg-[#12323D] px-2 py-0.5 font-mono text-xs font-medium text-[#9CEBF9]"
+                            >
+                              <span>Watched · Ep {localMatch.episode}</span>
+                            </span>
+                          ) : null}
                           {item.category && (
                             <span className="mineral-clasp border border-[#76C6D8]/16 bg-[#0B1217] px-2 py-0.5 text-xs text-[#9BB0BE]">
                               {item.category}
@@ -1542,6 +1632,14 @@ export function TorrentsPage() {
                               {resolution}
                             </span>
                           )}
+                          {itemTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="mineral-clasp border border-[#76C6D8]/22 bg-[#13222B] px-2 py-0.5 font-mono text-[11px] text-[#9BB0BE]"
+                            >
+                              {TORRENT_TAG_LABELS[tag]}
+                            </span>
+                          ))}
                         </div>
                       </div>
 

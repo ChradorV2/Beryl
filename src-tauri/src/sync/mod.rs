@@ -927,6 +927,7 @@ mod tests {
             next_airing_at: None,
             is_rewatching: false,
             num_times_rewatched: 0,
+            user_start_date: None,
             user_finish_date: None,
         }
     }

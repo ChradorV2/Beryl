@@ -413,4 +413,128 @@ describe("DiscoverPage", () => {
     expect(buttons).toEqual(["Previous", "1", "2", "3", "4", "5", "10", "Next"]);
     expect(nav.textContent).toContain("…");
   });
+
+  it("toggles 'Hide on list' across Discover sections and preserves global ranks", async () => {
+    const frieren = makeCatalog({
+      serviceId: "52991",
+      malId: 52991,
+      title: "Sousou no Frieren",
+    });
+    const violet = makeCatalog({
+      serviceId: "33352",
+      malId: 33352,
+      title: "Violet Evergarden",
+      titleEnglish: "Violet Evergarden",
+    });
+
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "fetch_top_anime") {
+        return Promise.resolve(makePage([frieren, violet]));
+      }
+      return Promise.resolve(makePage([]));
+    });
+
+    resetStore({
+      discoverSubTab: "top",
+      animeList: [
+        {
+          id: 1,
+          service: "myAnimeList",
+          serviceId: "52991",
+          malId: 52991,
+          title: "Sousou no Frieren",
+          titleEnglish: "Frieren: Beyond Journey's End",
+          titleNative: null,
+          synonyms: [],
+          status: "watching",
+          episodesWatched: 10,
+          episodesTotal: 28,
+          score: 9,
+          synopsis: null,
+          genres: ["Fantasy"],
+          studio: "Madhouse",
+          season: "fall",
+          seasonYear: 2023,
+          coverUrl: null,
+          bannerUrl: null,
+          localEpisodes: [],
+          notes: null,
+          updatedAt: 1700000000,
+        },
+      ],
+    });
+
+    render(<DiscoverPage />);
+    await screen.findByRole("heading", { name: "Sousou no Frieren" });
+    expect(screen.getByRole("heading", { name: "Violet Evergarden" })).toBeInTheDocument();
+    expect(screen.getByText("#1")).toBeInTheDocument();
+    expect(screen.getByText("#2")).toBeInTheDocument();
+
+    const toggle = screen.getByRole("button", { name: /Hide on list/i });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("heading", { name: "Sousou no Frieren" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Violet Evergarden" })).toBeInTheDocument();
+    // Preserves true global rank (#2) instead of renumbering to #1
+    expect(screen.queryByText("#1")).not.toBeInTheDocument();
+    expect(screen.getByText("#2")).toBeInTheDocument();
+  });
+
+  it("supports hover quick-add buttons on Discover cards without opening preview modal", async () => {
+    const violet = makeCatalog({
+      serviceId: "33352",
+      malId: 33352,
+      title: "Violet Evergarden",
+      titleEnglish: "Violet Evergarden",
+    });
+
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "discover_catalog") return Promise.resolve(makePage([violet]));
+      if (cmd === "add_anime_to_list") {
+        return Promise.resolve({
+          id: 99,
+          service: "myAnimeList",
+          serviceId: "33352",
+          malId: 33352,
+          title: "Violet Evergarden",
+          titleEnglish: "Violet Evergarden",
+          titleNative: null,
+          synonyms: [],
+          status: "planToWatch",
+          episodesWatched: 0,
+          episodesTotal: 13,
+          score: 0,
+          synopsis: null,
+          genres: [],
+          studio: null,
+          season: null,
+          seasonYear: null,
+          coverUrl: null,
+          bannerUrl: null,
+          localEpisodes: [],
+          notes: null,
+          updatedAt: 1700000001,
+        });
+      }
+      return Promise.resolve(makePage([]));
+    });
+
+    render(<DiscoverPage />);
+    await screen.findByRole("heading", { name: "Violet Evergarden" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Quick add Violet Evergarden to Plan to Watch" }),
+    );
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("add_anime_to_list", {
+        catalogItem: violet,
+        status: "planToWatch",
+      });
+    });
+    expect(useAppStore.getState().previewCatalogAnime).toBeNull();
+    expect(useAppStore.getState().animeList.some((a) => a.serviceId === "33352")).toBe(true);
+  });
 });

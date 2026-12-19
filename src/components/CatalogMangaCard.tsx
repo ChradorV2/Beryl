@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Plus } from "lucide-react";
 import { stripHtmlTags } from "../lib/animeHelpers";
 import { MANGA_STATUS_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
@@ -137,6 +137,46 @@ export function CatalogMangaCard({
             <ScoreIcon score={item.score} className="h-4 w-4" />
             {item.score.toFixed(1)}
           </span>
+        )}
+
+        {!existingEntry && (
+          <div
+            data-testid="catalog-hover-quick-add"
+            className={`absolute inset-x-2 bottom-2 z-20 flex items-center gap-1.5 transition-all duration-150 ${
+              addingStatus !== null
+                ? "translate-y-0 opacity-100"
+                : "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleAdd("reading");
+              }}
+              disabled={addingStatus !== null}
+              aria-label={`Quick add ${item.title} to Reading`}
+              title="Add to Currently Reading"
+              className="gem-btn gem-btn-beryl gem-btn-sm h-7 flex-1 gap-1 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
+            >
+              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
+              <span>{addingStatus === "reading" ? "Adding" : "Reading"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleAdd("planToRead");
+              }}
+              disabled={addingStatus !== null}
+              aria-label={`Quick add ${item.title} to Plan to Read`}
+              title="Add to Plan to Read"
+              className="gem-btn gem-btn-sm h-7 flex-1 gap-1 bg-[#0B1217]/90 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
+            >
+              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
+              <span>{addingStatus === "planToRead" ? "Adding" : "Plan"}</span>
+            </button>
+          </div>
         )}
       </div>
 

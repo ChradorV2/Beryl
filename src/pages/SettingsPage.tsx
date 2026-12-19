@@ -1,5 +1,5 @@
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AppWindow,
@@ -90,8 +90,22 @@ const DEFAULT_SETTINGS: AppSettings = {
   minimizeToTray: true,
   launchOnStartup: false,
   startMinimized: false,
+  startupTab: "currentlyWatching",
   githubRepo: null,
 };
+
+const STARTUP_TAB_OPTIONS: Array<{ value: NonNullable<AppSettings["startupTab"]>; label: string }> = [
+  { value: "last", label: "Remember last active tab" },
+  { value: "currentlyWatching", label: "Currently Watching" },
+  { value: "animeList", label: "Anime List" },
+  { value: "currentlyReading", label: "Currently Reading" },
+  { value: "mangaList", label: "Manga List" },
+  { value: "discover", label: "Discover" },
+  { value: "forYou", label: "For You" },
+  { value: "torrents", label: "Torrents" },
+  { value: "history", label: "History" },
+  { value: "statistics", label: "Statistics" },
+];
 
 interface RecognitionSourcePreset {
   id: string;
@@ -272,6 +286,7 @@ export function SettingsPage() {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [isLoadingCache, setIsLoadingCache] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<"json" | "malXml" | null>(null);
   const [appVersion, setAppVersion] = useState("1.1.6");
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -677,6 +692,43 @@ export function SettingsPage() {
       });
     } finally {
       setIsRescanning(false);
+    }
+  };
+
+  const handleExportBackup = async (format: "json" | "malXml") => {
+    if (exportingFormat !== null) return;
+    setExportingFormat(format);
+    try {
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const isJson = format === "json";
+      const chosenPath = await saveDialog({
+        title: isJson ? "Export Beryl JSON Backup" : "Export MyAnimeList XML",
+        defaultPath: isJson
+          ? `beryl-backup-${dateStamp}.json`
+          : `beryl-mal-export-${dateStamp}.xml`,
+        filters: isJson
+          ? [{ name: "JSON Backup", extensions: ["json"] }]
+          : [{ name: "MAL XML Export", extensions: ["xml"] }],
+      });
+      if (!chosenPath || typeof chosenPath !== "string") {
+        return;
+      }
+      const summary = await tauriApi.exportLocalBackup(format, chosenPath);
+      addToast({
+        title: isJson ? "JSON backup exported" : "MAL XML exported",
+        description: isJson
+          ? `Saved ${summary.animeCount} anime, ${summary.mangaCount} manga, and ${summary.overrideCount} overrides`
+          : `Saved ${summary.animeCount} anime entries to XML`,
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Backup export failed",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -1866,6 +1918,68 @@ export function SettingsPage() {
           />
           <span>Start minimized to system tray</span>
         </label>
+
+        <label className="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm text-[#EDF4F7]">
+          <div>
+            <span>Startup tab</span>
+            <p className="text-xs text-[#758D9D]">
+              Choose which view opens on launch or restore your last active tab
+            </p>
+          </div>
+          <select
+            aria-label="Startup tab"
+            value={draft.startupTab ?? "currentlyWatching"}
+            onChange={(e) =>
+              void persistSettings(
+                buildCurrentSettings({
+                  startupTab: e.target.value as AppSettings["startupTab"],
+                }),
+              )
+            }
+            className="mineral-input h-9 min-w-[210px] px-3 text-xs font-medium"
+          >
+            {STARTUP_TAB_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mineral-panel space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
+              Local Backup &amp; Export
+            </h2>
+            <p className="mt-1 text-xs text-[#758D9D]">
+              Export your local anime &amp; manga lists, notes, custom manga read URLs, and folder
+              overrides
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportBackup("json")}
+              className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>{exportingFormat === "json" ? "Exporting" : "Export JSON"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportBackup("malXml")}
+              className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+            >
+              <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>{exportingFormat === "malXml" ? "Exporting" : "Export MAL XML"}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="mineral-panel space-y-4 p-5">

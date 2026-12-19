@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   RefreshCw,
   RotateCcw,
   Search,
@@ -289,6 +291,8 @@ export function DiscoverPage() {
   const subTab = useAppStore((s) => s.discoverSubTab);
   const setSubTab = useAppStore((s) => s.setDiscoverSubTab);
   const activeService = useAppStore((s) => s.settings?.activeService ?? "myAnimeList");
+  const animeList = useAppStore((s) => s.animeList);
+  const mangaList = useAppStore((s) => s.mangaList);
 
   const yearOptions = useMemo(() => {
     const maxYear = new Date().getFullYear() + 1;
@@ -325,8 +329,47 @@ export function DiscoverPage() {
         season: SeasonName;
         seasonYear: number;
         seasonPage?: number;
+        hideAlreadyOnList?: boolean;
       }>("discover"),
     [],
+  );
+
+  const [hideAlreadyOnList, setHideAlreadyOnList] = useState<boolean>(
+    cached?.hideAlreadyOnList ?? false,
+  );
+
+  const trackedAnimeLookup = useMemo(() => {
+    const keys = new Set<string>();
+    const malIds = new Set<number>();
+    for (const entry of animeList) {
+      keys.add(`${entry.service}:${entry.serviceId}`);
+      if (entry.malId !== null) malIds.add(entry.malId);
+    }
+    return { keys, malIds };
+  }, [animeList]);
+
+  const trackedMangaLookup = useMemo(() => {
+    const keys = new Set<string>();
+    const malIds = new Set<number>();
+    for (const entry of mangaList) {
+      keys.add(`${entry.service}:${entry.serviceId}`);
+      if (entry.malId !== null) malIds.add(entry.malId);
+    }
+    return { keys, malIds };
+  }, [mangaList]);
+
+  const isAnimeTracked = useCallback(
+    (item: CatalogAnime) =>
+      trackedAnimeLookup.keys.has(`${item.service}:${item.serviceId}`) ||
+      (item.malId !== null && trackedAnimeLookup.malIds.has(item.malId)),
+    [trackedAnimeLookup],
+  );
+
+  const isMangaTracked = useCallback(
+    (item: CatalogManga) =>
+      trackedMangaLookup.keys.has(`${item.service}:${item.serviceId}`) ||
+      (item.malId !== null && trackedMangaLookup.malIds.has(item.malId)),
+    [trackedMangaLookup],
   );
 
   // --- Anime Search & Filters state ---
@@ -669,6 +712,7 @@ export function DiscoverPage() {
       season,
       seasonYear,
       seasonPage,
+      hideAlreadyOnList,
     }),
     [
       keywordDraft,
@@ -694,6 +738,7 @@ export function DiscoverPage() {
       season,
       seasonYear,
       seasonPage,
+      hideAlreadyOnList,
     ],
   );
   usePersistTabState("discover", tabSnapshot);
@@ -740,6 +785,75 @@ export function DiscoverPage() {
     void loadSeason();
   }, [subTab, loadSeason, activeService]);
 
+  const visibleSearchResults = useMemo(
+    () => (hideAlreadyOnList ? searchResults.filter((item) => !isAnimeTracked(item)) : searchResults),
+    [hideAlreadyOnList, searchResults, isAnimeTracked],
+  );
+
+  const rankedTopItems = useMemo(
+    () =>
+      topItems
+        .map((item, idx) => ({
+          item,
+          rank: (topPage - 1) * topPageMeta.perPage + idx + 1,
+        }))
+        .filter(({ item }) => !hideAlreadyOnList || !isAnimeTracked(item)),
+    [topItems, topPage, topPageMeta.perPage, hideAlreadyOnList, isAnimeTracked],
+  );
+
+  const visibleMangaSearchResults = useMemo(
+    () =>
+      hideAlreadyOnList
+        ? mangaSearchResults.filter((item) => !isMangaTracked(item))
+        : mangaSearchResults,
+    [hideAlreadyOnList, mangaSearchResults, isMangaTracked],
+  );
+
+  const rankedTopMangaItems = useMemo(
+    () =>
+      topMangaItems
+        .map((item, idx) => ({
+          item,
+          rank: (topMangaPage - 1) * topMangaPageMeta.perPage + idx + 1,
+        }))
+        .filter(({ item }) => !hideAlreadyOnList || !isMangaTracked(item)),
+    [topMangaItems, topMangaPage, topMangaPageMeta.perPage, hideAlreadyOnList, isMangaTracked],
+  );
+
+  const visibleSeasonItems = useMemo(
+    () => (hideAlreadyOnList ? seasonItems.filter((item) => !isAnimeTracked(item)) : seasonItems),
+    [hideAlreadyOnList, seasonItems, isAnimeTracked],
+  );
+
+  const hiddenCountForActiveTab = useMemo(() => {
+    if (!hideAlreadyOnList) return 0;
+    switch (subTab) {
+      case "search":
+        return searchResults.length - visibleSearchResults.length;
+      case "top":
+        return topItems.length - rankedTopItems.length;
+      case "mangaSearch":
+        return mangaSearchResults.length - visibleMangaSearchResults.length;
+      case "topManga":
+        return topMangaItems.length - rankedTopMangaItems.length;
+      case "seasons":
+        return seasonItems.length - visibleSeasonItems.length;
+    }
+  }, [
+    hideAlreadyOnList,
+    subTab,
+    searchResults.length,
+    visibleSearchResults.length,
+    topItems.length,
+    rankedTopItems.length,
+    mangaSearchResults.length,
+    visibleMangaSearchResults.length,
+    topMangaItems.length,
+    rankedTopMangaItems.length,
+    seasonItems.length,
+    visibleSeasonItems.length,
+  ]);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#76C6D8]/[0.12] pb-4">
@@ -750,44 +864,68 @@ export function DiscoverPage() {
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Discover sections"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {SUB_TAB_GROUPS.map((group) => (
-            <div
-              key={group.label}
-              role="group"
-              aria-label={group.label}
-              className="mineral-well flex flex-wrap items-center gap-1 p-1"
-            >
-              {group.tabs.map((tab) => {
-                const Icon = tab.icon;
-                const active = subTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSubTab(tab.id)}
-                    className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
-                      active
-                        ? "gem-btn gem-btn-beryl gem-btn-sm"
-                        : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
-                    }`}
-                  >
-                    <Icon
-                      strokeWidth={1.5}
-                      className={`h-3.5 w-3.5 ${active ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
-                    />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Discover sections"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {SUB_TAB_GROUPS.map((group) => (
+              <div
+                key={group.label}
+                role="group"
+                aria-label={group.label}
+                className="mineral-well flex flex-wrap items-center gap-1 p-1"
+              >
+                {group.tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = subTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSubTab(tab.id)}
+                      className={`h-8 gap-1.5 px-3 text-xs transition-colors duration-150 ${
+                        active
+                          ? "gem-btn gem-btn-beryl gem-btn-sm"
+                          : "inline-flex items-center rounded font-display font-medium text-[#9BB0BE] hover:bg-[#142029] hover:text-[#EDF4F7]"
+                      }`}
+                    >
+                      <Icon
+                        strokeWidth={1.5}
+                        className={`h-3.5 w-3.5 ${active ? "text-[#9CEBF9]" : "text-[#758D9D]"}`}
+                      />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={hideAlreadyOnList}
+            onClick={() => setHideAlreadyOnList((v) => !v)}
+            title="Hide anime and manga already in your list"
+            className={`gem-btn gem-btn-sm h-10 gap-1.5 px-3 text-xs whitespace-nowrap ${
+              hideAlreadyOnList ? "gem-btn-beryl" : ""
+            }`}
+          >
+            {hideAlreadyOnList ? (
+              <EyeOff strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9CEBF9]" />
+            ) : (
+              <Eye strokeWidth={1.5} className="h-3.5 w-3.5 text-[#758D9D]" />
+            )}
+            <span>Hide on list</span>
+            {hideAlreadyOnList && hiddenCountForActiveTab > 0 && (
+              <span className="rounded bg-[#0A1014]/70 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#9CEBF9]">
+                {hiddenCountForActiveTab}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -956,14 +1094,32 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
-                {searchResults.map((item) => (
-                  <CatalogAnimeCard
-                    key={`${item.service}:${item.serviceId}`}
-                    item={item}
-                  />
-                ))}
-              </div>
+              {visibleSearchResults.length === 0 ? (
+                <div className="mineral-panel flex flex-col items-start p-8">
+                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                    All titles on this page are already in your list
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setHideAlreadyOnList(false)}
+                    className="gem-btn mt-4 h-8 px-3 text-xs"
+                  >
+                    Show tracked titles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {visibleSearchResults.map((item) => (
+                    <CatalogAnimeCard
+                      key={`${item.service}:${item.serviceId}`}
+                      item={item}
+                    />
+                  ))}
+                </div>
+              )}
               <PaginationBar
                 page={searchPage}
                 meta={searchPageMeta}
@@ -1043,15 +1199,33 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
-                {topItems.map((item, idx) => (
-                  <CatalogAnimeCard
-                    key={`${item.service}:${item.serviceId}`}
-                    item={item}
-                    rank={(topPage - 1) * topPageMeta.perPage + idx + 1}
-                  />
-                ))}
-              </div>
+              {rankedTopItems.length === 0 ? (
+                <div className="mineral-panel flex flex-col items-start p-8">
+                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                    All titles on this page are already in your list
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setHideAlreadyOnList(false)}
+                    className="gem-btn mt-4 h-8 px-3 text-xs"
+                  >
+                    Show tracked titles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {rankedTopItems.map(({ item, rank }) => (
+                    <CatalogAnimeCard
+                      key={`${item.service}:${item.serviceId}`}
+                      item={item}
+                      rank={rank}
+                    />
+                  ))}
+                </div>
+              )}
               <PaginationBar
                 page={topPage}
                 meta={topPageMeta}
@@ -1195,14 +1369,32 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
-                {mangaSearchResults.map((item) => (
-                  <CatalogMangaCard
-                    key={`${item.service}:${item.serviceId}`}
-                    item={item}
-                  />
-                ))}
-              </div>
+              {visibleMangaSearchResults.length === 0 ? (
+                <div className="mineral-panel flex flex-col items-start p-8">
+                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                    All titles on this page are already in your list
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setHideAlreadyOnList(false)}
+                    className="gem-btn mt-4 h-8 px-3 text-xs"
+                  >
+                    Show tracked titles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {visibleMangaSearchResults.map((item) => (
+                    <CatalogMangaCard
+                      key={`${item.service}:${item.serviceId}`}
+                      item={item}
+                    />
+                  ))}
+                </div>
+              )}
               <PaginationBar
                 page={mangaSearchPage}
                 meta={mangaSearchPageMeta}
@@ -1282,15 +1474,33 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
-                {topMangaItems.map((item, idx) => (
-                  <CatalogMangaCard
-                    key={`${item.service}:${item.serviceId}`}
-                    item={item}
-                    rank={(topMangaPage - 1) * topMangaPageMeta.perPage + idx + 1}
-                  />
-                ))}
-              </div>
+              {rankedTopMangaItems.length === 0 ? (
+                <div className="mineral-panel flex flex-col items-start p-8">
+                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                    All titles on this page are already in your list
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setHideAlreadyOnList(false)}
+                    className="gem-btn mt-4 h-8 px-3 text-xs"
+                  >
+                    Show tracked titles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {rankedTopMangaItems.map(({ item, rank }) => (
+                    <CatalogMangaCard
+                      key={`${item.service}:${item.serviceId}`}
+                      item={item}
+                      rank={rank}
+                    />
+                  ))}
+                </div>
+              )}
               <PaginationBar
                 page={topMangaPage}
                 meta={topMangaPageMeta}
@@ -1421,14 +1631,32 @@ export function DiscoverPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
-                {seasonItems.map((item) => (
-                  <CatalogAnimeCard
-                    key={`${item.service}:${item.serviceId}`}
-                    item={item}
-                  />
-                ))}
-              </div>
+              {visibleSeasonItems.length === 0 ? (
+                <div className="mineral-panel flex flex-col items-start p-8">
+                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                    All titles on this page are already in your list
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setHideAlreadyOnList(false)}
+                    className="gem-btn mt-4 h-8 px-3 text-xs"
+                  >
+                    Show tracked titles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {visibleSeasonItems.map((item) => (
+                    <CatalogAnimeCard
+                      key={`${item.service}:${item.serviceId}`}
+                      item={item}
+                    />
+                  ))}
+                </div>
+              )}
               <PaginationBar
                 page={seasonPage}
                 meta={seasonPageMeta}

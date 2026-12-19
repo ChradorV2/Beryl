@@ -175,6 +175,11 @@ const SCHEMA_V8: &str = r#"
 ALTER TABLE manga_entries ADD COLUMN read_url TEXT;
 "#;
 
+const SCHEMA_V9: &str = r#"
+ALTER TABLE anime_entries ADD COLUMN user_start_date TEXT;
+ALTER TABLE manga_entries ADD COLUMN user_start_date TEXT;
+"#;
+
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
     const MIGRATIONS: &[(u32, &str)] = &[
@@ -186,6 +191,7 @@ pub fn run(conn: &Connection) -> Result<()> {
         (6, SCHEMA_V6),
         (7, SCHEMA_V7),
         (8, SCHEMA_V8),
+        (9, SCHEMA_V9),
     ];
 
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;

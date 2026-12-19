@@ -91,6 +91,7 @@ export interface MangaEntry {
   updatedAt: number;
   isRereading?: boolean;
   numTimesReread?: number;
+  userStartDate?: string | null;
   userFinishDate?: string | null;
   readUrl?: string | null;
 }
@@ -123,6 +124,8 @@ export interface MangaPatch {
   isRereading?: boolean | null;
   numTimesReread?: number | null;
   readUrl?: string | null;
+  userStartDate?: string | null;
+  userFinishDate?: string | null;
 }
 
 export interface AnimeEntry {
@@ -156,6 +159,7 @@ export interface AnimeEntry {
   nextAiringAt?: number | null;
   isRewatching?: boolean;
   numTimesRewatched?: number;
+  userStartDate?: string | null;
   userFinishDate?: string | null;
 }
 
@@ -208,6 +212,8 @@ export interface AnimePatch {
   notes?: string | null;
   isRewatching?: boolean | null;
   numTimesRewatched?: number | null;
+  userStartDate?: string | null;
+  userFinishDate?: string | null;
 }
 
 export interface RelatedMediaItem {
@@ -255,8 +261,11 @@ export interface AppSettings {
   minimizeToTray: boolean;
   launchOnStartup: boolean;
   startMinimized?: boolean;
+  startupTab?: StartupTabOption;
   githubRepo?: string | null;
 }
+
+export type StartupTabOption = "last" | NavTab;
 
 export interface UpdateCheckResult {
   currentVersion: string;
@@ -510,6 +519,15 @@ export interface CacheStats {
   fileCount: number;
   totalBytes: number;
   cacheDir: string;
+}
+
+export interface BackupExportSummary {
+  path: string;
+  format: string;
+  animeCount: number;
+  mangaCount: number;
+  overrideCount: number;
+  bytesWritten: number;
 }
 
 export type SyncPhase = "idle" | "syncing" | "error";

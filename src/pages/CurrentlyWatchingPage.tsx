@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Compass, Settings } from "lucide-react";
 import { AnimeCard } from "../components/AnimeCard";
+import { AnimeCompactTable } from "../components/AnimeCompactTable";
 import { NowPlayingBanner } from "../components/NowPlayingBanner";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
@@ -19,6 +20,7 @@ export function CurrentlyWatchingPage() {
   const initialLoadDone = useAppStore((s) => s.initialLoadDone);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const openDiscover = useAppStore((s) => s.openDiscover);
+  const setVisibleAnimeIds = useAppStore((s) => s.setVisibleAnimeIds);
 
   const cached = useMemo(
     () => readTabState<{ sortBy: AnimeSortKey; viewMode: ViewMode }>("currentlyWatching"),
@@ -36,6 +38,11 @@ export function CurrentlyWatchingPage() {
     );
     return sortAnimeEntries(filtered, sortBy);
   }, [animeList, globalSearch, sortBy]);
+
+  useEffect(() => {
+    setVisibleAnimeIds(watchingEntries.map((entry) => entry.id));
+    return () => setVisibleAnimeIds(null);
+  }, [watchingEntries, setVisibleAnimeIds]);
 
   const totalWatching = useMemo(
     () => animeList.filter((entry) => entry.status === "watching").length,
@@ -180,6 +187,8 @@ export function CurrentlyWatchingPage() {
             <AnimeCard key={entry.id} entry={entry} variant="grid" />
           ))}
         </div>
+      ) : viewMode === "table" ? (
+        <AnimeCompactTable entries={watchingEntries} showStatusBadge={false} />
       ) : (
         <div className="flex flex-col gap-3">
           {watchingEntries.map((entry) => (

@@ -1039,6 +1039,7 @@ fn map_list_item_to_entry(item: MalListItem) -> AnimeEntry {
         next_airing_at: None,
         is_rewatching: list_status.is_rewatching,
         num_times_rewatched: list_status.num_times_rewatched,
+        user_start_date: None,
         user_finish_date: non_empty(list_status.finish_date),
     }
 }
@@ -1143,6 +1144,7 @@ fn map_manga_list_item_to_entry(item: MalMangaListItem) -> MangaEntry {
         updated_at,
         is_rereading: ls.is_rereading,
         num_times_reread: ls.num_times_reread,
+        user_start_date: None,
         user_finish_date: non_empty(ls.finish_date),
         read_url: None,
     }
@@ -1301,6 +1303,7 @@ fn map_public_manga_item_to_entry(
         updated_at,
         is_rereading: json_value_to_bool(item.is_rereading.as_ref()),
         num_times_reread: 0,
+        user_start_date: None,
         user_finish_date,
         read_url: None,
     })
@@ -1461,6 +1464,7 @@ fn map_public_item_to_entry(
         next_airing_at: None,
         is_rewatching: json_value_to_bool(item.is_rewatching.as_ref()),
         num_times_rewatched: 0,
+        user_start_date: None,
         user_finish_date,
     })
 }

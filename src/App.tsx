@@ -347,6 +347,10 @@ export function App() {
           }
         });
 
+        const unlistenPendingSync = await tauriEvents.onPendingSyncChanged((count) => {
+          useAppStore.getState().setPendingSyncCount(count);
+        });
+
         const unlistenScan = await tauriEvents.onLibraryScanComplete((report) => {
           useAppStore.getState().setLastScanReport(report);
         });
@@ -360,6 +364,7 @@ export function App() {
           unlistenList();
           unlistenMangaList();
           unlistenSync();
+          unlistenPendingSync();
           unlistenScan();
           unlistenSettings();
         } else {
@@ -368,6 +373,7 @@ export function App() {
             unlistenList,
             unlistenMangaList,
             unlistenSync,
+            unlistenPendingSync,
             unlistenScan,
             unlistenSettings,
           );

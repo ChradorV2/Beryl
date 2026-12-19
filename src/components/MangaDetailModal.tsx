@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Download, ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Download, ExternalLink, RotateCcw, Trash2, X } from "lucide-react";
 import {
   MANGA_STATUS_BADGE_CLASSES,
   PUBLISHING_BADGE_CLASSES,
@@ -23,6 +23,7 @@ import { ScoreSelect } from "./ScoreSelect";
 export function MangaDetailModal() {
   const selectedMangaId = useAppStore((s) => s.selectedMangaId);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const visibleMangaIds = useAppStore((s) => s.visibleMangaIds);
   const animeList = useAppStore((s) => s.animeList);
   const mangaList = useAppStore((s) => s.mangaList);
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
@@ -44,6 +45,8 @@ export function MangaDetailModal() {
   const [readUrl, setReadUrl] = useState("");
   const [isRereading, setIsRereading] = useState(false);
   const [numTimesReread, setNumTimesReread] = useState(0);
+  const [userStartDate, setUserStartDate] = useState("");
+  const [userFinishDate, setUserFinishDate] = useState("");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [isDeleting, setIsDeleting] = useState(false);
   const [resolvedSynopsis, setResolvedSynopsis] = useState<string | null>(null);
@@ -94,6 +97,8 @@ export function MangaDetailModal() {
     lastSavedReadUrlRef.current = initialReadUrl.trim();
     setIsRereading(Boolean(currentEntry.isRereading));
     setNumTimesReread(currentEntry.numTimesReread ?? 0);
+    setUserStartDate(currentEntry.userStartDate ?? "");
+    setUserFinishDate(currentEntry.userFinishDate ?? "");
 
     let cancelled = false;
     const targetId = currentEntry.id;
@@ -155,16 +160,50 @@ export function MangaDetailModal() {
     };
   }, [selectedMangaId, upsertMangaEntry]);
 
+  const navMangaIds = useMemo(
+    () => visibleMangaIds ?? mangaList.map((m) => m.id),
+    [visibleMangaIds, mangaList],
+  );
+  const currentNavIndex =
+    selectedMangaId !== null ? navMangaIds.indexOf(selectedMangaId) : -1;
+  const prevMangaId = currentNavIndex > 0 ? navMangaIds[currentNavIndex - 1] : null;
+  const nextMangaId =
+    currentNavIndex >= 0 && currentNavIndex < navMangaIds.length - 1
+      ? navMangaIds[currentNavIndex + 1]
+      : null;
+  const showEntryNav = currentNavIndex >= 0 && navMangaIds.length > 1;
+
   useEffect(() => {
     if (selectedMangaId === null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSelectedMangaId(null);
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "ArrowLeft" && prevMangaId !== null) {
+        event.preventDefault();
+        setSelectedMangaId(prevMangaId);
+      } else if (event.key === "ArrowRight" && nextMangaId !== null) {
+        event.preventDefault();
+        setSelectedMangaId(nextMangaId);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedMangaId, setSelectedMangaId]);
+  }, [selectedMangaId, setSelectedMangaId, prevMangaId, nextMangaId]);
 
   if (selectedMangaId === null || !entry) {
     return null;
@@ -202,6 +241,14 @@ export function MangaDetailModal() {
         setVolumesRead(updated.volumesRead);
         setIsRereading(Boolean(updated.isRereading));
         setNumTimesReread(updated.numTimesReread ?? 0);
+        setUserStartDate(updated.userStartDate ?? "");
+        setUserFinishDate(updated.userFinishDate ?? "");
+      }
+      if (patch.userStartDate !== undefined) {
+        setUserStartDate(updated.userStartDate ?? "");
+      }
+      if (patch.userFinishDate !== undefined) {
+        setUserFinishDate(updated.userFinishDate ?? "");
       }
       if (patch.score !== undefined) {
         setScore(updated.score > 0 ? Math.round(updated.score) : 0);
@@ -303,14 +350,50 @@ export function MangaDetailModal() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
       <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
-        <button
-          type="button"
-          onClick={() => setSelectedMangaId(null)}
-          aria-label="Close manga modal"
-          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
-        >
-          <X strokeWidth={1.5} className="h-4 w-4" />
-        </button>
+        <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
+          {showEntryNav && (
+            <>
+              <span
+                data-testid="manga-modal-nav-position"
+                className="mineral-clasp border border-[#76C6D8]/20 bg-[#0A1014]/88 px-2 py-1 font-mono text-[11px] tabular-nums text-[#9BB0BE]"
+              >
+                {currentNavIndex + 1} / {navMangaIds.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (prevMangaId !== null) setSelectedMangaId(prevMangaId);
+                }}
+                disabled={prevMangaId === null}
+                aria-label="Previous manga"
+                title="Previous entry (←)"
+                className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronLeft strokeWidth={1.75} className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (nextMangaId !== null) setSelectedMangaId(nextMangaId);
+                }}
+                disabled={nextMangaId === null}
+                aria-label="Next manga"
+                title="Next entry (→)"
+                className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronRight strokeWidth={1.75} className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setSelectedMangaId(null)}
+            aria-label="Close manga modal"
+            className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
+          >
+            <X strokeWidth={1.5} className="h-4 w-4" />
+          </button>
+        </div>
 
         <div className="flex-1 overflow-y-auto">
           <div className="relative min-h-[176px] overflow-hidden border-b border-[#76C6D8]/[0.14] bg-[#0A1014]">
@@ -492,6 +575,36 @@ export function MangaDetailModal() {
                     ariaLabel="Manga Score"
                   />
                 </div>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs text-[#758D9D]">Start Date</span>
+                  <input
+                    type="date"
+                    aria-label="Manga Start Date"
+                    value={userStartDate}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setUserStartDate(next);
+                      void persistMangaPatch({ userStartDate: next });
+                    }}
+                    className="mineral-input h-9 w-full px-3 font-mono text-xs text-[#EDF4F7]"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs text-[#758D9D]">Finish Date</span>
+                  <input
+                    type="date"
+                    aria-label="Manga Finish Date"
+                    value={userFinishDate}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setUserFinishDate(next);
+                      void persistMangaPatch({ userFinishDate: next });
+                    }}
+                    className="mineral-input h-9 w-full px-3 font-mono text-xs text-[#EDF4F7]"
+                  />
+                </label>
 
                 <div className="space-y-2">
                   <label

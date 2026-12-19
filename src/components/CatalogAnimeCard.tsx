@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Download } from "lucide-react";
+import { CheckCircle2, Download, Plus } from "lucide-react";
 import { STATUS_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeStatus, type CatalogAnime } from "../lib/types";
@@ -137,6 +137,46 @@ export function CatalogAnimeCard({
             <ScoreIcon score={item.score} className="h-4 w-4" />
             {item.score.toFixed(1)}
           </span>
+        )}
+
+        {!existingEntry && (
+          <div
+            data-testid="catalog-hover-quick-add"
+            className={`absolute inset-x-2 bottom-2 z-20 flex items-center gap-1.5 transition-all duration-150 ${
+              addingStatus !== null
+                ? "translate-y-0 opacity-100"
+                : "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleAdd("watching");
+              }}
+              disabled={addingStatus !== null}
+              aria-label={`Quick add ${item.title} to Watching`}
+              title="Add to Currently Watching"
+              className="gem-btn gem-btn-beryl gem-btn-sm h-7 flex-1 gap-1 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
+            >
+              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
+              <span>{addingStatus === "watching" ? "Adding" : "Watching"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleAdd("planToWatch");
+              }}
+              disabled={addingStatus !== null}
+              aria-label={`Quick add ${item.title} to Plan to Watch`}
+              title="Add to Plan to Watch"
+              className="gem-btn gem-btn-sm h-7 flex-1 gap-1 bg-[#0B1217]/90 px-2 text-[11px] whitespace-nowrap shadow-[0_6px_16px_rgba(4,9,13,0.75)] backdrop-blur-md"
+            >
+              <Plus strokeWidth={2} className="h-3 w-3 shrink-0" />
+              <span>{addingStatus === "planToWatch" ? "Adding" : "Plan"}</span>
+            </button>
+          </div>
         )}
       </div>
 

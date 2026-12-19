@@ -375,3 +375,26 @@ export function groupPlanToWatchByAiring(
       entries: buckets[section.id],
     }));
 }
+
+/**
+ * Estimates remaining watch time assuming ~24 minutes per episode.
+ * Returns `null` when total episodes are unknown or no episodes remain.
+ */
+export function formatRemainingWatchTime(
+  watched: number,
+  total: number | null | undefined,
+  minutesPerEpisode = 24,
+): string | null {
+  if (total === null || total === undefined || total <= 0) return null;
+  const remaining = Math.max(0, total - Math.max(0, watched));
+  if (remaining === 0) return null;
+  const totalMinutes = remaining * minutesPerEpisode;
+  if (totalMinutes < 60) {
+    return `~${totalMinutes}m left`;
+  }
+  const hours = totalMinutes / 60;
+  if (hours >= 10) {
+    return `~${Math.round(hours)}h left`;
+  }
+  return `~${hours.toFixed(1).replace(/\.0$/, "")}h left`;
+}

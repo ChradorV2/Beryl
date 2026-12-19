@@ -132,6 +132,8 @@ pub struct AnimeEntry {
     #[serde(default)]
     pub num_times_rewatched: u32,
     #[serde(default)]
+    pub user_start_date: Option<String>,
+    #[serde(default)]
     pub user_finish_date: Option<String>,
 }
 
@@ -237,6 +239,7 @@ pub struct AppSettings {
     pub minimize_to_tray: bool,
     pub launch_on_startup: bool,
     pub start_minimized: bool,
+    pub startup_tab: String,
     pub github_repo: Option<String>,
 }
 
@@ -272,6 +275,7 @@ impl Default for AppSettings {
             minimize_to_tray: true,
             launch_on_startup: false,
             start_minimized: false,
+            startup_tab: "currentlyWatching".into(),
             github_repo: None,
         }
     }
@@ -552,6 +556,8 @@ pub struct MangaEntry {
     #[serde(default)]
     pub num_times_reread: u32,
     #[serde(default)]
+    pub user_start_date: Option<String>,
+    #[serde(default)]
     pub user_finish_date: Option<String>,
     #[serde(default)]
     pub read_url: Option<String>,
@@ -589,6 +595,8 @@ pub struct MangaPatch {
     pub is_rereading: Option<bool>,
     pub num_times_reread: Option<u32>,
     pub read_url: Option<String>,
+    pub user_start_date: Option<String>,
+    pub user_finish_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

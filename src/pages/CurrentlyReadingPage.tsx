@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookMarked, Settings } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
+import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
   type MangaSortKey,
@@ -17,6 +18,7 @@ export function CurrentlyReadingPage() {
   const isLoadingMangaList = useAppStore((s) => s.isLoadingMangaList);
   const initialLoadDone = useAppStore((s) => s.initialLoadDone);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const setVisibleMangaIds = useAppStore((s) => s.setVisibleMangaIds);
 
   const cached = useMemo(
     () => readTabState<{ sortBy: MangaSortKey; viewMode: ViewMode }>("currentlyReading"),
@@ -34,6 +36,11 @@ export function CurrentlyReadingPage() {
     );
     return sortMangaEntries(filtered, sortBy);
   }, [mangaList, globalSearch, sortBy]);
+
+  useEffect(() => {
+    setVisibleMangaIds(readingEntries.map((entry) => entry.id));
+    return () => setVisibleMangaIds(null);
+  }, [readingEntries, setVisibleMangaIds]);
 
   const totalReading = useMemo(
     () => mangaList.filter((entry) => entry.status === "reading").length,
@@ -149,6 +156,8 @@ export function CurrentlyReadingPage() {
             <MangaCard key={entry.id} entry={entry} variant="grid" />
           ))}
         </div>
+      ) : viewMode === "table" ? (
+        <MangaCompactTable entries={readingEntries} showStatusBadge={false} />
       ) : (
         <div className="flex flex-col gap-3">
           {readingEntries.map((entry) => (

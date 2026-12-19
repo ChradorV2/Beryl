@@ -9,6 +9,7 @@ import type {
   AnimeStatus,
   AppSettings,
   AuthStatusMap,
+  BackupExportSummary,
   CacheStats,
   CatalogAnime,
   CatalogManga,
@@ -49,6 +50,7 @@ export const TAURI_EVENTS = {
   ANIME_LIST_UPDATED: "anime-list-updated",
   MANGA_LIST_UPDATED: "manga-list-updated",
   SYNC_STATUS_CHANGED: "sync-status-changed",
+  PENDING_SYNC_CHANGED: "pending-sync-changed",
   LIBRARY_SCAN_COMPLETE: "library-scan-complete",
   SETTINGS_UPDATED: "settings-updated",
 } as const;
@@ -124,6 +126,10 @@ export const tauriApi = {
 
   syncNow(): Promise<SyncSummary> {
     return invoke<SyncSummary>("sync_now");
+  },
+
+  getPendingSyncCount(): Promise<number> {
+    return invoke<number>("get_pending_sync_count");
   },
 
   startMalAuth(clientId: string): Promise<ServiceAuthStatus> {
@@ -246,6 +252,13 @@ export const tauriApi = {
     return invoke<void>("clear_image_cache");
   },
 
+  exportLocalBackup(
+    format: "json" | "malXml",
+    targetPath: string,
+  ): Promise<BackupExportSummary> {
+    return invoke<BackupExportSummary>("export_local_backup", { format, targetPath });
+  },
+
   getMangaList(status?: MangaStatus | null): Promise<MangaEntry[]> {
     return invoke<MangaEntry[]>("get_manga_list", { status: status ?? null });
   },
@@ -361,6 +374,12 @@ export const tauriEvents = {
 
   onSyncStatusChanged(handler: (payload: SyncStatusPayload) => void): Promise<UnlistenFn> {
     return listen<SyncStatusPayload>(TAURI_EVENTS.SYNC_STATUS_CHANGED, (event) => {
+      handler(event.payload);
+    });
+  },
+
+  onPendingSyncChanged(handler: (count: number) => void): Promise<UnlistenFn> {
+    return listen<number>(TAURI_EVENTS.PENDING_SYNC_CHANGED, (event) => {
       handler(event.payload);
     });
   },

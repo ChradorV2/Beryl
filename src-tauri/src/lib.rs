@@ -8,12 +8,14 @@ pub mod recommendations;
 pub mod sync;
 pub mod torrents;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
 
 use crate::commands::{
     AnimeListUpdatedPayload, AppState, EVENT_ANIME_LIST_UPDATED, EVENT_PLAYBACK_STATE_CHANGED,
@@ -27,6 +29,199 @@ const PLAYBACK_POLL_INTERVAL: Duration = Duration::from_secs(3);
 const PENDING_SYNC_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 const PENDING_UPDATE_FOCUS_FILE: &str = "pending-update-focus";
 const PENDING_UPDATE_FOCUS_MAX_AGE_SECS: i64 = 600;
+const WINDOW_STATE_FILE: &str = "window-state.json";
+const MIN_WINDOW_WIDTH: u32 = 960;
+const MIN_WINDOW_HEIGHT: u32 = 640;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonitorRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+struct WindowGeometryTracker {
+    path: PathBuf,
+    inner: Mutex<WindowGeometryTrackerInner>,
+}
+
+struct WindowGeometryTrackerInner {
+    last_geometry: Option<WindowGeometry>,
+    last_saved: Option<Instant>,
+}
+
+impl WindowGeometryTracker {
+    fn new(data_root: &Path, initial: Option<WindowGeometry>) -> Self {
+        Self {
+            path: data_root.join(WINDOW_STATE_FILE),
+            inner: Mutex::new(WindowGeometryTrackerInner {
+                last_geometry: initial,
+                last_saved: None,
+            }),
+        }
+    }
+
+    fn record(&self, window: &tauri::Window, force_flush: bool) {
+        if window.is_minimized().unwrap_or(false) {
+            return;
+        }
+        let maximized = window.is_maximized().unwrap_or(false);
+        let Ok(mut guard) = self.inner.lock() else {
+            return;
+        };
+
+        if maximized {
+            if let Some(prev) = guard.last_geometry.as_mut() {
+                prev.maximized = true;
+            } else if let (Ok(pos), Ok(size)) = (window.outer_position(), window.inner_size()) {
+                if size.width >= 400 && size.height >= 300 {
+                    guard.last_geometry = Some(WindowGeometry {
+                        x: pos.x,
+                        y: pos.y,
+                        width: size.width,
+                        height: size.height,
+                        maximized: true,
+                    });
+                }
+            }
+        } else if let (Ok(pos), Ok(size)) = (window.outer_position(), window.inner_size()) {
+            if size.width >= 400 && size.height >= 300 {
+                guard.last_geometry = Some(WindowGeometry {
+                    x: pos.x,
+                    y: pos.y,
+                    width: size.width,
+                    height: size.height,
+                    maximized: false,
+                });
+            }
+        }
+
+        let should_flush = force_flush
+            || guard
+                .last_saved
+                .map(|t| t.elapsed() >= Duration::from_millis(500))
+                .unwrap_or(true);
+        if should_flush {
+            if let Some(ref geo) = guard.last_geometry {
+                if save_window_geometry(&self.path, geo).is_ok() {
+                    guard.last_saved = Some(Instant::now());
+                }
+            }
+        }
+    }
+}
+
+pub fn load_window_geometry(path: &Path) -> Option<WindowGeometry> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<WindowGeometry>(&raw).ok()
+}
+
+pub fn save_window_geometry(path: &Path, geo: &WindowGeometry) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let json = serde_json::to_string_pretty(geo).unwrap_or_default();
+    std::fs::write(path, json)
+}
+
+pub fn clamp_window_geometry(
+    saved: &WindowGeometry,
+    monitors: &[MonitorRect],
+) -> WindowGeometry {
+    if monitors.is_empty() {
+        return WindowGeometry {
+            x: saved.x,
+            y: saved.y,
+            width: saved.width.max(MIN_WINDOW_WIDTH),
+            height: saved.height.max(MIN_WINDOW_HEIGHT),
+            maximized: saved.maximized,
+        };
+    }
+
+    let saved_x1 = saved.x as i64;
+    let saved_y1 = saved.y as i64;
+    let saved_x2 = saved_x1 + (saved.width.max(1) as i64);
+    let saved_y2 = saved_y1 + (saved.height.max(1) as i64);
+
+    let mut best_monitor = monitors[0];
+    let mut best_overlap: i64 = 0;
+
+    for &mon in monitors {
+        let mx1 = mon.x as i64;
+        let my1 = mon.y as i64;
+        let mx2 = mx1 + (mon.width as i64);
+        let my2 = my1 + (mon.height as i64);
+
+        let ox = (saved_x2.min(mx2) - saved_x1.max(mx1)).max(0);
+        let oy = (saved_y2.min(my2) - saved_y1.max(my1)).max(0);
+        let area = ox * oy;
+        if area > best_overlap {
+            best_overlap = area;
+            best_monitor = mon;
+        }
+    }
+
+    let min_w = MIN_WINDOW_WIDTH.min(best_monitor.width.max(1));
+    let min_h = MIN_WINDOW_HEIGHT.min(best_monitor.height.max(1));
+    let width = saved.width.clamp(min_w, best_monitor.width.max(1));
+    let height = saved.height.clamp(min_h, best_monitor.height.max(1));
+
+    let max_x = best_monitor
+        .x
+        .saturating_add(best_monitor.width.saturating_sub(width) as i32);
+    let max_y = best_monitor
+        .y
+        .saturating_add(best_monitor.height.saturating_sub(height) as i32);
+
+    let x = saved.x.clamp(best_monitor.x, max_x.max(best_monitor.x));
+    let y = saved.y.clamp(best_monitor.y, max_y.max(best_monitor.y));
+
+    WindowGeometry {
+        x,
+        y,
+        width,
+        height,
+        maximized: saved.maximized,
+    }
+}
+
+fn restore_main_window_geometry(app: &AppHandle, saved: Option<&WindowGeometry>) {
+    let Some(saved) = saved else {
+        return;
+    };
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let monitors: Vec<MonitorRect> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| MonitorRect {
+            x: m.position().x,
+            y: m.position().y,
+            width: m.size().width,
+            height: m.size().height,
+        })
+        .collect();
+
+    let clamped = clamp_window_geometry(saved, &monitors);
+    let _ = window.set_size(PhysicalSize::new(clamped.width, clamped.height));
+    let _ = window.set_position(PhysicalPosition::new(clamped.x, clamped.y));
+    if clamped.maximized {
+        let _ = window.maximize();
+    }
+}
 #[cfg(target_os = "windows")]
 const SINGLE_INSTANCE_PIPE_NAME: &str = r"\\.\pipe\com.beryl.desktop.single_instance";
 
@@ -59,6 +254,10 @@ pub fn run() {
 
             app.manage(state.clone());
 
+            let saved_geometry = load_window_geometry(&data_root.join(WINDOW_STATE_FILE));
+            restore_main_window_geometry(app_handle, saved_geometry.as_ref());
+            app.manage(WindowGeometryTracker::new(&data_root, saved_geometry));
+
             if let Err(err) = commands::configure_library_watcher(app_handle, &state) {
                 eprintln!("failed to start initial library watcher: {err}");
             }
@@ -79,24 +278,40 @@ pub fn run() {
             }
 
             spawn_playback_poller(app_handle.clone(), state.clone());
-            spawn_pending_sync_retry_loop(state.clone());
+            spawn_pending_sync_retry_loop(app_handle.clone(), state.clone());
             spawn_startup_tasks(app_handle.clone(), state);
 
             Ok(())
         })
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    let minimize_to_tray = window
-                        .state::<AppState>()
-                        .db
-                        .load_settings()
-                        .map(|s| s.minimize_to_tray)
-                        .unwrap_or(true);
-                    if minimize_to_tray {
-                        api.prevent_close();
-                        let _ = window.hide();
+                match event {
+                    WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                        if let Some(tracker) = window.try_state::<WindowGeometryTracker>() {
+                            tracker.record(window, false);
+                        }
                     }
+                    WindowEvent::CloseRequested { api, .. } => {
+                        if let Some(tracker) = window.try_state::<WindowGeometryTracker>() {
+                            tracker.record(window, true);
+                        }
+                        let minimize_to_tray = window
+                            .state::<AppState>()
+                            .db
+                            .load_settings()
+                            .map(|s| s.minimize_to_tray)
+                            .unwrap_or(true);
+                        if minimize_to_tray {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        }
+                    }
+                    WindowEvent::Destroyed => {
+                        if let Some(tracker) = window.try_state::<WindowGeometryTracker>() {
+                            tracker.record(window, true);
+                        }
+                    }
+                    _ => {}
                 }
             }
         })
@@ -117,6 +332,7 @@ pub fn run() {
             commands::dismiss_playback,
             commands::rescan_library,
             commands::sync_now,
+            commands::get_pending_sync_count,
             commands::start_mal_auth,
             commands::import_public_mal_profile,
             commands::get_anilist_auth_url,
@@ -143,6 +359,7 @@ pub fn run() {
             commands::get_cached_image,
             commands::get_cache_stats,
             commands::clear_image_cache,
+            commands::export_local_backup,
             commands::get_manga_list,
             commands::update_manga_entry,
             commands::add_manga_to_list,
@@ -577,7 +794,7 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
                             },
                         );
                         refresh_tray_menu(&app, &state);
-                        commands::spawn_background_push_sync(&state, settings.active_service);
+                        commands::spawn_background_push_sync(&app, &state, settings.active_service);
                     }
                 }
                 TrackerAction::Cleared => {
@@ -588,7 +805,7 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
     });
 }
 
-fn spawn_pending_sync_retry_loop(state: AppState) {
+fn spawn_pending_sync_retry_loop(app: AppHandle, state: AppState) {
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(PENDING_SYNC_RETRY_INTERVAL);
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -601,7 +818,7 @@ fn spawn_pending_sync_retry_loop(state: AppState) {
                 continue;
             };
             if commands::has_pending_sync_ops(&state.db, settings.active_service) {
-                commands::spawn_background_push_sync(&state, settings.active_service);
+                commands::spawn_background_push_sync(&app, &state, settings.active_service);
             }
         }
     });
@@ -618,7 +835,7 @@ fn spawn_startup_tasks(app: AppHandle, state: AppState) {
         {
             let _ = commands::run_sync_with_events(&app, &state).await;
         } else if commands::has_pending_sync_ops(&state.db, settings.active_service) {
-            commands::spawn_background_push_sync(&state, settings.active_service);
+            commands::spawn_background_push_sync(&app, &state, settings.active_service);
         }
 
         if settings.live_watch_enabled || !settings.library_folders.is_empty() {
@@ -753,6 +970,7 @@ mod tests {
             next_airing_at: None,
             is_rewatching: false,
             num_times_rewatched: 0,
+            user_start_date: None,
             user_finish_date: None,
         };
 
@@ -782,5 +1000,36 @@ mod tests {
             truncate_tray_title(&target.title, 20),
             "Frieren: Beyond Jou…"
         );
+    }
+
+    #[test]
+    fn clamp_window_geometry_handles_disconnected_monitor_and_round_trips() {
+        let primary = MonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        // Saved on a disconnected secondary monitor to the right (x=2100) with oversized width
+        let saved = WindowGeometry {
+            x: 2100,
+            y: 120,
+            width: 2400,
+            height: 500,
+            maximized: false,
+        };
+        let clamped = clamp_window_geometry(&saved, &[primary]);
+        assert_eq!(clamped.x, 0);
+        assert_eq!(clamped.y, 120);
+        assert_eq!(clamped.width, 1920);
+        assert_eq!(clamped.height, 640);
+        assert!(!clamped.maximized);
+
+        // Persists and reloads cleanly from disk
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("window-state.json");
+        save_window_geometry(&path, &clamped).unwrap();
+        let loaded = load_window_geometry(&path).unwrap();
+        assert_eq!(loaded, clamped);
     }
 }

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Download,
   ExternalLink,
@@ -23,6 +24,7 @@ import {
   findLocalEpisodeGaps,
   formatEpisodeNyaaQuery,
   formatFileSize,
+  formatRemainingWatchTime,
   formatSeasonLabel,
   formatWeeksRemaining,
 } from "../lib/animeHelpers";
@@ -48,6 +50,7 @@ import { ScoreSelect } from "./ScoreSelect";
 export function AnimeDetailModal() {
   const selectedAnimeId = useAppStore((s) => s.selectedAnimeId);
   const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
+  const visibleAnimeIds = useAppStore((s) => s.visibleAnimeIds);
   const animeList = useAppStore((s) => s.animeList);
   const mangaList = useAppStore((s) => s.mangaList);
   const updateAnimeProgress = useAppStore((s) => s.updateAnimeProgress);
@@ -66,6 +69,8 @@ export function AnimeDetailModal() {
   const [notes, setNotes] = useState("");
   const [isRewatching, setIsRewatching] = useState(false);
   const [numTimesRewatched, setNumTimesRewatched] = useState(0);
+  const [userStartDate, setUserStartDate] = useState("");
+  const [userFinishDate, setUserFinishDate] = useState("");
   const [trackingSaveStatus, setTrackingSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   const [assignedFolder, setAssignedFolder] = useState("");
@@ -153,6 +158,8 @@ export function AnimeDetailModal() {
         lastSavedNotesRef.current = initialNotes.trim();
         setIsRewatching(Boolean(payload.entry.isRewatching));
         setNumTimesRewatched(payload.entry.numTimesRewatched ?? 0);
+        setUserStartDate(payload.entry.userStartDate ?? "");
+        setUserFinishDate(payload.entry.userFinishDate ?? "");
         const initialFolder = payload.override?.assignedFolder ?? "";
         setAssignedFolder(initialFolder);
         lastSavedFolderRef.current = initialFolder.trim();
@@ -250,16 +257,50 @@ export function AnimeDetailModal() {
     };
   }, [selectedAnimeId]);
 
+  const navAnimeIds = useMemo(
+    () => visibleAnimeIds ?? animeList.map((a) => a.id),
+    [visibleAnimeIds, animeList],
+  );
+  const currentNavIndex =
+    selectedAnimeId !== null ? navAnimeIds.indexOf(selectedAnimeId) : -1;
+  const prevAnimeId = currentNavIndex > 0 ? navAnimeIds[currentNavIndex - 1] : null;
+  const nextAnimeId =
+    currentNavIndex >= 0 && currentNavIndex < navAnimeIds.length - 1
+      ? navAnimeIds[currentNavIndex + 1]
+      : null;
+  const showEntryNav = currentNavIndex >= 0 && navAnimeIds.length > 1;
+
   useEffect(() => {
     if (selectedAnimeId === null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSelectedAnimeId(null);
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "ArrowLeft" && prevAnimeId !== null) {
+        event.preventDefault();
+        setSelectedAnimeId(prevAnimeId);
+      } else if (event.key === "ArrowRight" && nextAnimeId !== null) {
+        event.preventDefault();
+        setSelectedAnimeId(nextAnimeId);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedAnimeId, setSelectedAnimeId]);
+  }, [selectedAnimeId, setSelectedAnimeId, prevAnimeId, nextAnimeId]);
 
   const sortedLocalFiles = useMemo(() => {
     if (!detail) return [];
@@ -294,6 +335,14 @@ export function AnimeDetailModal() {
         setEpisodesWatched(updated.episodesWatched);
         setIsRewatching(Boolean(updated.isRewatching));
         setNumTimesRewatched(updated.numTimesRewatched ?? 0);
+        setUserStartDate(updated.userStartDate ?? "");
+        setUserFinishDate(updated.userFinishDate ?? "");
+      }
+      if (patch.userStartDate !== undefined) {
+        setUserStartDate(updated.userStartDate ?? "");
+      }
+      if (patch.userFinishDate !== undefined) {
+        setUserFinishDate(updated.userFinishDate ?? "");
       }
       if (patch.score !== undefined) {
         setScore(updated.score > 0 ? Math.round(updated.score) : 0);
@@ -507,14 +556,50 @@ export function AnimeDetailModal() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#04090D]/80 p-4 backdrop-blur-[2px]"
     >
       <div className="mineral-panel relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden shadow-[0_22px_58px_rgba(2,7,11,0.82)]">
-        <button
-          type="button"
-          onClick={() => setSelectedAnimeId(null)}
-          aria-label="Close modal"
-          className="gem-btn gem-btn-sm absolute top-4 right-4 z-30 h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
-        >
-          <X strokeWidth={1.5} className="h-4 w-4" />
-        </button>
+        <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
+          {showEntryNav && (
+            <>
+              <span
+                data-testid="anime-modal-nav-position"
+                className="mineral-clasp border border-[#76C6D8]/20 bg-[#0A1014]/88 px-2 py-1 font-mono text-[11px] tabular-nums text-[#9BB0BE]"
+              >
+                {currentNavIndex + 1} / {navAnimeIds.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (prevAnimeId !== null) setSelectedAnimeId(prevAnimeId);
+                }}
+                disabled={prevAnimeId === null}
+                aria-label="Previous anime"
+                title="Previous entry (←)"
+                className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronLeft strokeWidth={1.75} className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (nextAnimeId !== null) setSelectedAnimeId(nextAnimeId);
+                }}
+                disabled={nextAnimeId === null}
+                aria-label="Next anime"
+                title="Next entry (→)"
+                className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronRight strokeWidth={1.75} className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setSelectedAnimeId(null)}
+            aria-label="Close modal"
+            className="gem-btn gem-btn-sm h-8 w-8 text-[#9BB0BE] hover:text-[#EDF4F7]"
+          >
+            <X strokeWidth={1.5} className="h-4 w-4" />
+          </button>
+        </div>
 
         {isLoading && !entry ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-8 text-sm text-[#9BB0BE]">
@@ -724,6 +809,21 @@ export function AnimeDetailModal() {
                     <span className="font-mono text-xs tabular-nums text-[#9BB0BE]">
                       {episodesWatched} / {entry.episodesTotal ?? "?"} episodes
                     </span>
+                    {(() => {
+                      const remaining = formatRemainingWatchTime(
+                        episodesWatched,
+                        entry.episodesTotal,
+                      );
+                      return remaining ? (
+                        <span
+                          data-testid="detail-remaining-watch-time"
+                          title="Estimated remaining watch time (~24 min/ep)"
+                          className="mineral-clasp border border-[#76C6D8]/20 bg-[#0B1217]/85 px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#8EA6B5]"
+                        >
+                          {remaining}
+                        </span>
+                      ) : null;
+                    })()}
                   </div>
                 </div>
 
@@ -852,6 +952,37 @@ export function AnimeDetailModal() {
                       ariaLabel="Score"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block space-y-1.5">
+                    <span className="text-xs text-[#758D9D]">Start Date</span>
+                    <input
+                      type="date"
+                      aria-label="Start Date"
+                      value={userStartDate}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setUserStartDate(next);
+                        void persistTrackingPatch({ userStartDate: next });
+                      }}
+                      className="mineral-input h-9 w-full px-3 font-mono text-xs text-[#EDF4F7]"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="text-xs text-[#758D9D]">Finish Date</span>
+                    <input
+                      type="date"
+                      aria-label="Finish Date"
+                      value={userFinishDate}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setUserFinishDate(next);
+                        void persistTrackingPatch({ userFinishDate: next });
+                      }}
+                      className="mineral-input h-9 w-full px-3 font-mono text-xs text-[#EDF4F7]"
+                    />
+                  </label>
                 </div>
 
                 <div className="mineral-panel flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">

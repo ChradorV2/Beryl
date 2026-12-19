@@ -38,6 +38,7 @@ pub const EVENT_PLAYBACK_STATE_CHANGED: &str = "playback-state-changed";
 pub const EVENT_ANIME_LIST_UPDATED: &str = "anime-list-updated";
 pub const EVENT_MANGA_LIST_UPDATED: &str = "manga-list-updated";
 pub const EVENT_SYNC_STATUS_CHANGED: &str = "sync-status-changed";
+pub const EVENT_PENDING_SYNC_CHANGED: &str = "pending-sync-changed";
 pub const EVENT_LIBRARY_SCAN_COMPLETE: &str = "library-scan-complete";
 pub const EVENT_SETTINGS_UPDATED: &str = "settings-updated";
 
@@ -116,6 +117,20 @@ pub struct AnimePatch {
     pub notes: Option<String>,
     pub is_rewatching: Option<bool>,
     pub num_times_rewatched: Option<u32>,
+    pub user_start_date: Option<String>,
+    pub user_finish_date: Option<String>,
+}
+
+/// Summary returned after exporting a local backup (JSON or MAL XML).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupExportSummary {
+    pub path: String,
+    pub format: String,
+    pub anime_count: usize,
+    pub manga_count: usize,
+    pub override_count: usize,
+    pub bytes_written: usize,
 }
 
 /// Authentication state for a single tracking service.
@@ -340,7 +355,7 @@ pub async fn update_anime_entry(
 ) -> Result<AnimeEntry, String> {
     let updated = update_anime_entry_in_db(&state.db, anime_id, patch).map_err(err_str)?;
     emit_anime_list_updated(&app, updated.service, "manual_update");
-    spawn_background_push_sync(&state, updated.service);
+    spawn_background_push_sync(&app, &state, updated.service);
     Ok(updated)
 }
 
@@ -355,7 +370,7 @@ pub async fn add_anime_to_list(
     let entry = add_anime_to_list_in_db(&state.db, settings.active_service, catalog_item, status)
         .map_err(err_str)?;
     emit_anime_list_updated(&app, entry.service, "added");
-    spawn_background_push_sync(&state, entry.service);
+    spawn_background_push_sync(&app, &state, entry.service);
     Ok(entry)
 }
 
@@ -571,7 +586,7 @@ pub async fn commit_playback_now(
         if !pb.is_rewatch {
             if let Ok(settings) = state.db.load_settings() {
                 emit_anime_list_updated(&app, settings.active_service, "playback_committed");
-                spawn_background_push_sync(&state, settings.active_service);
+                spawn_background_push_sync(&app, &state, settings.active_service);
             }
         }
     }
@@ -1805,6 +1820,7 @@ pub async fn save_settings(
     if prev.active_service != normalized.active_service {
         emit_anime_list_updated(&app, normalized.active_service, "service_switched");
         emit_manga_list_updated(&app, normalized.active_service, "service_switched");
+        emit_pending_sync_changed(&app, &state.db, normalized.active_service);
     }
 
     let _ = app.emit(EVENT_SETTINGS_UPDATED, &normalized);
@@ -1942,6 +1958,186 @@ pub async fn clear_image_cache(state: State<'_, AppState>) -> Result<(), String>
     state.media_cache.clear().await.map_err(err_str)
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupOverrideRecord {
+    anime_id: i64,
+    mal_id: Option<i64>,
+    service_id: String,
+    title: String,
+    assigned_folder: Option<String>,
+    custom_aliases: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalJsonBackup {
+    version: u32,
+    exported_at: i64,
+    service: ServiceKind,
+    anime: Vec<AnimeEntry>,
+    manga: Vec<MangaEntry>,
+    overrides: Vec<BackupOverrideRecord>,
+}
+
+fn mal_xml_status(status: AnimeStatus) -> &'static str {
+    match status {
+        AnimeStatus::Watching => "Watching",
+        AnimeStatus::Completed => "Completed",
+        AnimeStatus::OnHold => "On-Hold",
+        AnimeStatus::Dropped => "Dropped",
+        AnimeStatus::PlanToWatch => "Plan to Watch",
+    }
+}
+
+pub fn build_local_backup_payload(
+    db: &Database,
+    service: ServiceKind,
+    format: &str,
+) -> Result<(String, String, usize, usize, usize)> {
+    let anime = db.list_anime(service, None)?;
+    let manga = db.list_manga(service, None)?;
+    let overrides_map = db.list_overrides(service)?;
+
+    let mut overrides: Vec<BackupOverrideRecord> = anime
+        .iter()
+        .filter_map(|entry| {
+            overrides_map.get(&entry.id).map(|ov| BackupOverrideRecord {
+                anime_id: entry.id,
+                mal_id: entry.mal_id,
+                service_id: entry.service_id.clone(),
+                title: entry.title.clone(),
+                assigned_folder: ov.assigned_folder.clone(),
+                custom_aliases: ov.custom_aliases.clone(),
+            })
+        })
+        .collect();
+    overrides.sort_by_key(|o| o.anime_id);
+
+    let anime_count = anime.len();
+    let manga_count = manga.len();
+    let override_count = overrides.len();
+
+    let fmt_lower = format.trim().to_ascii_lowercase();
+    match fmt_lower.as_str() {
+        "json" => {
+            let payload = LocalJsonBackup {
+                version: 1,
+                exported_at: Utc::now().timestamp(),
+                service,
+                anime,
+                manga,
+                overrides,
+            };
+            let content = serde_json::to_string_pretty(&payload)?;
+            Ok(("json".to_string(), content, anime_count, manga_count, override_count))
+        }
+        "malxml" | "mal_xml" | "xml" => {
+            let mut xml = String::new();
+            xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+            xml.push_str("<myanimelist>\n");
+            xml.push_str("  <myinfo>\n");
+            xml.push_str("    <user_export_type>1</user_export_type>\n");
+            xml.push_str(&format!("    <user_total_anime>{anime_count}</user_total_anime>\n"));
+            xml.push_str("  </myinfo>\n");
+            for entry in &anime {
+                let animedb_id = entry
+                    .mal_id
+                    .map(|id| id.to_string())
+                    .unwrap_or_else(|| entry.service_id.clone());
+                let total_eps = entry.episodes_total.unwrap_or(0);
+                let start_date = entry.user_start_date.as_deref().unwrap_or("0000-00-00");
+                let finish_date = entry.user_finish_date.as_deref().unwrap_or("0000-00-00");
+                let score_int = entry.score.round().clamp(0.0, 10.0) as u32;
+                let comments = entry.notes.as_deref().unwrap_or("");
+                let rewatching = if entry.is_rewatching { 1 } else { 0 };
+                xml.push_str("  <anime>\n");
+                xml.push_str(&format!(
+                    "    <series_animedb_id>{}</series_animedb_id>\n",
+                    xml_escape(&animedb_id)
+                ));
+                xml.push_str(&format!(
+                    "    <series_title><![CDATA[{}]]></series_title>\n",
+                    entry.title.replace("]]>", "]]]]><![CDATA[>")
+                ));
+                xml.push_str(&format!("    <series_episodes>{total_eps}</series_episodes>\n"));
+                xml.push_str(&format!(
+                    "    <my_watched_episodes>{}</my_watched_episodes>\n",
+                    entry.episodes_watched
+                ));
+                xml.push_str(&format!(
+                    "    <my_start_date>{}</my_start_date>\n",
+                    xml_escape(start_date)
+                ));
+                xml.push_str(&format!(
+                    "    <my_finish_date>{}</my_finish_date>\n",
+                    xml_escape(finish_date)
+                ));
+                xml.push_str(&format!("    <my_score>{score_int}</my_score>\n"));
+                xml.push_str(&format!(
+                    "    <my_status>{}</my_status>\n",
+                    mal_xml_status(entry.status)
+                ));
+                xml.push_str(&format!(
+                    "    <my_comments><![CDATA[{}]]></my_comments>\n",
+                    comments.replace("]]>", "]]]]><![CDATA[>")
+                ));
+                xml.push_str(&format!(
+                    "    <my_times_watched>{}</my_times_watched>\n",
+                    entry.num_times_rewatched
+                ));
+                xml.push_str(&format!("    <my_rewatching>{rewatching}</my_rewatching>\n"));
+                xml.push_str("    <update_on_import>1</update_on_import>\n");
+                xml.push_str("  </anime>\n");
+            }
+            xml.push_str("</myanimelist>\n");
+            Ok(("malXml".to_string(), xml, anime_count, manga_count, override_count))
+        }
+        other => bail!("unsupported backup format '{other}' (expected 'json' or 'malXml')"),
+    }
+}
+
+#[tauri::command]
+pub async fn export_local_backup(
+    state: State<'_, AppState>,
+    format: String,
+    target_path: String,
+) -> Result<BackupExportSummary, String> {
+    let trimmed_path = target_path.trim();
+    if trimmed_path.is_empty() {
+        return Err("Backup destination path cannot be empty".to_string());
+    }
+    let settings = state.db.load_settings().map_err(err_str)?;
+    let (canonical_format, content, anime_count, manga_count, override_count) =
+        build_local_backup_payload(&state.db, settings.active_service, &format).map_err(err_str)?;
+    let path = PathBuf::from(trimmed_path);
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(err_str)?;
+        }
+    }
+    let bytes_written = content.len();
+    std::fs::write(&path, content.as_bytes()).map_err(err_str)?;
+    Ok(BackupExportSummary {
+        path: path.to_string_lossy().into_owned(),
+        format: canonical_format,
+        anime_count,
+        manga_count,
+        override_count,
+        bytes_written,
+    })
+}
+
+fn normalize_optional_user_date(raw: &str) -> Result<Option<String>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let parsed = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
+        .map_err(|_| anyhow!("Date must use YYYY-MM-DD format"))?;
+    Ok(Some(parsed.format("%Y-%m-%d").to_string()))
+}
+
 #[tauri::command]
 pub async fn get_manga_list(
     state: State<'_, AppState>,
@@ -1963,7 +2159,7 @@ pub async fn update_manga_entry(
 ) -> Result<MangaEntry, String> {
     let updated = update_manga_entry_in_db(&state.db, manga_id, patch).map_err(err_str)?;
     emit_manga_list_updated(&app, updated.service, "manual_update");
-    spawn_background_push_sync(&state, updated.service);
+    spawn_background_push_sync(&app, &state, updated.service);
     Ok(updated)
 }
 
@@ -1978,7 +2174,7 @@ pub async fn add_manga_to_list(
     let entry = add_manga_to_list_in_db(&state.db, settings.active_service, catalog_item, status)
         .map_err(err_str)?;
     emit_manga_list_updated(&app, entry.service, "added");
-    spawn_background_push_sync(&state, entry.service);
+    spawn_background_push_sync(&app, &state, entry.service);
     Ok(entry)
 }
 
@@ -2056,6 +2252,7 @@ pub async fn sync_manga_now(
         .await
         .map_err(err_str)?;
     emit_manga_list_updated(&app, ServiceKind::MyAnimeList, "sync");
+    emit_pending_sync_changed(&app, &state.db, ServiceKind::MyAnimeList);
     Ok(summary)
 }
 
@@ -2189,6 +2386,22 @@ pub fn update_manga_entry_in_db(
         }
     }
 
+    let mut dates_changed = false;
+    if let Some(ref raw_start) = patch.user_start_date {
+        let next = normalize_optional_user_date(raw_start)?;
+        if next != existing.user_start_date {
+            updated.user_start_date = next;
+            dates_changed = true;
+        }
+    }
+    if let Some(ref raw_finish) = patch.user_finish_date {
+        let next = normalize_optional_user_date(raw_finish)?;
+        if next != existing.user_finish_date {
+            updated.user_finish_date = next;
+            dates_changed = true;
+        }
+    }
+
     let ch_changed = updated.chapters_read != existing.chapters_read;
     let vol_changed = updated.volumes_read != existing.volumes_read;
     let status_changed = updated.status != existing.status;
@@ -2205,21 +2418,39 @@ pub fn update_manga_entry_in_db(
         || rereading_changed
         || reread_count_changed;
 
-    if !remote_fields_changed && !read_url_changed {
+    if !remote_fields_changed && !read_url_changed && !dates_changed {
         return Ok(existing);
     }
 
     let now = Utc::now().timestamp();
-    if updated.status == MangaStatus::Completed
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    if patch.user_start_date.is_none()
+        && updated.user_start_date.is_none()
+        && ((existing.status == MangaStatus::PlanToRead && updated.status == MangaStatus::Reading)
+            || (updated.status == MangaStatus::Reading
+                && existing.chapters_read == 0
+                && updated.chapters_read > 0))
+    {
+        updated.user_start_date = Some(today.clone());
+    }
+    if patch.user_finish_date.is_none()
+        && updated.status == MangaStatus::Completed
         && existing.status != MangaStatus::Completed
         && updated.user_finish_date.is_none()
     {
-        updated.user_finish_date = Some(Utc::now().format("%Y-%m-%d").to_string());
+        updated.user_finish_date = Some(today);
     }
     updated.updated_at = now;
     db.upsert_manga(&updated)?;
     if read_url_changed {
         db.set_manga_read_url(updated.id, updated.read_url.as_deref())?;
+    }
+    if dates_changed {
+        db.set_manga_user_dates(
+            updated.id,
+            updated.user_start_date.as_deref(),
+            updated.user_finish_date.as_deref(),
+        )?;
     }
 
     if ch_changed {
@@ -2367,7 +2598,10 @@ pub fn add_manga_to_list_in_db(
         updated_at: now,
         is_rereading: false,
         num_times_reread: 0,
-        user_finish_date: None,
+        user_start_date: (status == MangaStatus::Reading)
+            .then(|| Utc::now().format("%Y-%m-%d").to_string()),
+        user_finish_date: (status == MangaStatus::Completed)
+            .then(|| Utc::now().format("%Y-%m-%d").to_string()),
         read_url: None,
     };
 
@@ -2454,10 +2688,24 @@ impl Drop for AtomicBoolResetGuard {
     }
 }
 
+/// Emits the current pending sync op count for `service` to the frontend.
+pub fn emit_pending_sync_changed(app: &AppHandle, db: &Database, service: ServiceKind) {
+    let count = count_pending_sync_ops(db, service);
+    let _ = app.emit(EVENT_PENDING_SYNC_CHANGED, count);
+}
+
+#[tauri::command]
+pub async fn get_pending_sync_count(state: State<'_, AppState>) -> Result<usize, String> {
+    let settings = state.db.load_settings().map_err(err_str)?;
+    Ok(count_pending_sync_ops(&state.db, settings.active_service))
+}
+
 /// Triggers an immediate, non-blocking background push of queued anime and manga sync ops
 /// for `service`. Concurrent calls coalesce via `push_dirty` so rapid updates flush cleanly
 /// without spawning redundant tasks; network/API errors leave ops queued in SQLite for retry.
-pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
+pub fn spawn_background_push_sync(app: &AppHandle, state: &AppState, service: ServiceKind) {
+    emit_pending_sync_changed(app, &state.db, service);
+
     if service == ServiceKind::LocalOnly || !has_service_credentials(&state.token_store, service) {
         return;
     }
@@ -2471,6 +2719,7 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
         return;
     }
 
+    let app = app.clone();
     let state = state.clone();
     tauri::async_runtime::spawn(async move {
         loop {
@@ -2488,6 +2737,7 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
                     if active == ServiceKind::LocalOnly
                         || !has_service_credentials(&state.token_store, active)
                     {
+                        emit_pending_sync_changed(&app, &state.db, active);
                         break;
                     }
 
@@ -2500,6 +2750,7 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
                         eprintln!("background anime push-sync deferred (kept in retry queue): {err}");
                         state.push_dirty.store(false, Ordering::Release);
                         deferred_error = true;
+                        emit_pending_sync_changed(&app, &state.db, active);
                         break;
                     }
 
@@ -2514,9 +2765,12 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
                             );
                             state.push_dirty.store(false, Ordering::Release);
                             deferred_error = true;
+                            emit_pending_sync_changed(&app, &state.db, active);
                             break;
                         }
                     }
+
+                    emit_pending_sync_changed(&app, &state.db, active);
                 }
             }
 
@@ -2534,25 +2788,28 @@ pub fn spawn_background_push_sync(state: &AppState, service: ServiceKind) {
     });
 }
 
+/// Counts anime and manga sync ops currently waiting in SQLite for `service`.
+pub fn count_pending_sync_ops(db: &Database, service: ServiceKind) -> usize {
+    if service == ServiceKind::LocalOnly {
+        return 0;
+    }
+    let anime_count = db
+        .list_pending_sync_ops(service)
+        .map(|ops| ops.len())
+        .unwrap_or(0);
+    let manga_count = if service == ServiceKind::MyAnimeList {
+        db.list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
+            .map(|ops| ops.len())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    anime_count + manga_count
+}
+
 /// Returns true if any anime or manga sync ops are currently waiting in SQLite for `service`.
 pub fn has_pending_sync_ops(db: &Database, service: ServiceKind) -> bool {
-    if service == ServiceKind::LocalOnly {
-        return false;
-    }
-    let anime_pending = db
-        .list_pending_sync_ops(service)
-        .map(|ops| !ops.is_empty())
-        .unwrap_or(false);
-    if anime_pending {
-        return true;
-    }
-    if service == ServiceKind::MyAnimeList {
-        return db
-            .list_pending_manga_sync_ops(ServiceKind::MyAnimeList)
-            .map(|ops| !ops.is_empty())
-            .unwrap_or(false);
-    }
-    false
+    count_pending_sync_ops(db, service) > 0
 }
 
 /// Runs a full `SyncEngine::sync_now` pass for the active service, emitting `sync-status-changed`
@@ -2616,6 +2873,7 @@ pub async fn run_sync_with_events(app: &AppHandle, state: &AppState) -> Result<S
                     }
                 }
             }
+            emit_pending_sync_changed(app, &state.db, summary.service);
             Ok(summary)
         }
         Err(err) => {
@@ -2629,6 +2887,7 @@ pub async fn run_sync_with_events(app: &AppHandle, state: &AppState) -> Result<S
                     summary: None,
                 },
             );
+            emit_pending_sync_changed(app, &state.db, service);
             Err(err)
         }
     }
@@ -2968,6 +3227,22 @@ pub fn update_anime_entry_in_db(
         }
     }
 
+    let mut dates_changed = false;
+    if let Some(ref raw_start) = patch.user_start_date {
+        let next = normalize_optional_user_date(raw_start)?;
+        if next != existing.user_start_date {
+            updated.user_start_date = next;
+            dates_changed = true;
+        }
+    }
+    if let Some(ref raw_finish) = patch.user_finish_date {
+        let next = normalize_optional_user_date(raw_finish)?;
+        if next != existing.user_finish_date {
+            updated.user_finish_date = next;
+            dates_changed = true;
+        }
+    }
+
     let ep_changed = updated.episodes_watched != existing.episodes_watched;
     let status_changed = updated.status != existing.status;
     let score_changed = (updated.score - existing.score).abs() > f32::EPSILON;
@@ -2975,25 +3250,44 @@ pub fn update_anime_entry_in_db(
     let rewatching_changed = updated.is_rewatching != existing.is_rewatching;
     let rewatched_count_changed = updated.num_times_rewatched != existing.num_times_rewatched;
 
-    if !(ep_changed
+    let remote_fields_changed = ep_changed
         || status_changed
         || score_changed
         || notes_changed
         || rewatching_changed
-        || rewatched_count_changed)
-    {
+        || rewatched_count_changed;
+
+    if !remote_fields_changed && !dates_changed {
         return Ok(existing);
     }
 
     let now = Utc::now().timestamp();
-    if updated.status == AnimeStatus::Completed
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    if patch.user_start_date.is_none()
+        && updated.user_start_date.is_none()
+        && ((existing.status == AnimeStatus::PlanToWatch && updated.status == AnimeStatus::Watching)
+            || (updated.status == AnimeStatus::Watching
+                && existing.episodes_watched == 0
+                && updated.episodes_watched > 0))
+    {
+        updated.user_start_date = Some(today.clone());
+    }
+    if patch.user_finish_date.is_none()
+        && updated.status == AnimeStatus::Completed
         && existing.status != AnimeStatus::Completed
         && updated.user_finish_date.is_none()
     {
-        updated.user_finish_date = Some(Utc::now().format("%Y-%m-%d").to_string());
+        updated.user_finish_date = Some(today);
     }
     updated.updated_at = now;
     db.upsert_anime(&updated)?;
+    if dates_changed {
+        db.set_anime_user_dates(
+            updated.id,
+            updated.user_start_date.as_deref(),
+            updated.user_finish_date.as_deref(),
+        )?;
+    }
 
     if ep_changed {
         db.append_history(&HistoryEvent {
@@ -3077,7 +3371,7 @@ pub fn update_anime_entry_in_db(
         })?;
     }
 
-    if updated.service != ServiceKind::LocalOnly {
+    if remote_fields_changed && updated.service != ServiceKind::LocalOnly {
         db.enqueue_sync_op(&PendingSyncOp {
             id: 0,
             service: updated.service,
@@ -3188,7 +3482,10 @@ pub fn add_anime_to_list_in_db(
         next_airing_at: catalog_item.next_airing_at,
         is_rewatching: false,
         num_times_rewatched: 0,
-        user_finish_date: None,
+        user_start_date: (status == AnimeStatus::Watching)
+            .then(|| Utc::now().format("%Y-%m-%d").to_string()),
+        user_finish_date: (status == AnimeStatus::Completed)
+            .then(|| Utc::now().format("%Y-%m-%d").to_string()),
     };
 
     let inserted_id = db.upsert_anime(&new_entry)?;
@@ -4108,6 +4405,7 @@ mod tests {
                 next_airing_at: None,
                 is_rewatching: false,
                 num_times_rewatched: 0,
+                user_start_date: None,
                 user_finish_date: None,
             },
             AnimeEntry {
@@ -4141,6 +4439,7 @@ mod tests {
                 next_airing_at: None,
                 is_rewatching: false,
                 num_times_rewatched: 0,
+                user_start_date: None,
                 user_finish_date: None,
             },
             AnimeEntry {
@@ -4174,6 +4473,7 @@ mod tests {
                 next_airing_at: None,
                 is_rewatching: false,
                 num_times_rewatched: 0,
+                user_start_date: None,
                 user_finish_date: None,
             },
         ];
@@ -4391,6 +4691,7 @@ mod tests {
             next_airing_at: None,
             is_rewatching: false,
             num_times_rewatched: 0,
+            user_start_date: None,
             user_finish_date: None,
         };
 
@@ -4754,5 +5055,263 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cleared.read_url, None);
+    }
+
+    #[test]
+    fn count_pending_sync_ops_tracks_anime_and_mal_manga_queues() {
+        let db = Database::open_in_memory().unwrap();
+        assert_eq!(count_pending_sync_ops(&db, ServiceKind::MyAnimeList), 0);
+        assert!(!has_pending_sync_ops(&db, ServiceKind::MyAnimeList));
+
+        let _anime = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogAnime {
+                service: ServiceKind::MyAnimeList,
+                service_id: "52991".into(),
+                mal_id: Some(52991),
+                title: "Frieren".into(),
+                title_english: None,
+                synopsis: None,
+                episodes_total: Some(28),
+                score: Some(9.3),
+                genres: vec![],
+                studio: None,
+                season: None,
+                season_year: None,
+                cover_url: None,
+                banner_url: None,
+                airing_status: None,
+                start_date: None,
+                end_date: None,
+                next_airing_episode: None,
+                next_airing_at: None,
+            },
+            AnimeStatus::Watching,
+        )
+        .unwrap();
+        assert_eq!(count_pending_sync_ops(&db, ServiceKind::MyAnimeList), 1);
+        assert!(has_pending_sync_ops(&db, ServiceKind::MyAnimeList));
+
+        let _manga = add_manga_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogManga {
+                service: ServiceKind::MyAnimeList,
+                service_id: "126287".into(),
+                mal_id: Some(126287),
+                title: "Frieren Manga".into(),
+                title_english: None,
+                synopsis: None,
+                chapters_total: None,
+                volumes_total: None,
+                score: Some(8.9),
+                genres: vec![],
+                authors: vec![],
+                media_type: Some("manga".into()),
+                publishing_status: None,
+                start_date: None,
+                end_date: None,
+                cover_url: None,
+            },
+            MangaStatus::Reading,
+        )
+        .unwrap();
+        assert_eq!(count_pending_sync_ops(&db, ServiceKind::MyAnimeList), 2);
+        assert_eq!(count_pending_sync_ops(&db, ServiceKind::LocalOnly), 0);
+        assert!(!has_pending_sync_ops(&db, ServiceKind::LocalOnly));
+    }
+
+    #[test]
+    fn auto_fill_and_editable_user_dates_for_anime_and_manga() {
+        let db = Database::open_in_memory().unwrap();
+        let added = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogAnime {
+                service: ServiceKind::MyAnimeList,
+                service_id: "52991".into(),
+                mal_id: Some(52991),
+                title: "Sousou no Frieren".into(),
+                title_english: None,
+                synopsis: None,
+                episodes_total: Some(28),
+                score: Some(9.3),
+                genres: vec![],
+                studio: None,
+                season: Some("fall".into()),
+                season_year: Some(2023),
+                cover_url: None,
+                banner_url: None,
+                airing_status: None,
+                start_date: None,
+                end_date: None,
+                next_airing_episode: None,
+                next_airing_at: None,
+            },
+            AnimeStatus::PlanToWatch,
+        )
+        .unwrap();
+        assert_eq!(added.user_start_date, None);
+        assert_eq!(added.user_finish_date, None);
+
+        // Plan to Watch -> Watching auto-stamps user_start_date
+        let started = update_anime_entry_in_db(
+            &db,
+            added.id,
+            AnimePatch {
+                status: Some(AnimeStatus::Watching),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(started.user_start_date.is_some());
+        assert_eq!(started.user_finish_date, None);
+
+        // Watching -> Completed auto-stamps user_finish_date
+        let finished = update_anime_entry_in_db(
+            &db,
+            added.id,
+            AnimePatch {
+                status: Some(AnimeStatus::Completed),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(finished.user_finish_date.is_some());
+
+        // Drain sync ops and verify editing dates manually persists without enqueuing empty sync op
+        for op in db.list_pending_sync_ops(ServiceKind::MyAnimeList).unwrap() {
+            db.remove_sync_op(op.id).unwrap();
+        }
+        let edited = update_anime_entry_in_db(
+            &db,
+            added.id,
+            AnimePatch {
+                user_start_date: Some("2024-01-15".into()),
+                user_finish_date: Some("2024-03-22".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(edited.user_start_date.as_deref(), Some("2024-01-15"));
+        assert_eq!(edited.user_finish_date.as_deref(), Some("2024-03-22"));
+        assert!(db
+            .list_pending_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
+
+        // Clearing date removes it
+        let cleared = update_anime_entry_in_db(
+            &db,
+            added.id,
+            AnimePatch {
+                user_finish_date: Some("".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(cleared.user_finish_date, None);
+    }
+
+    #[test]
+    fn build_local_backup_payload_exports_json_and_mal_xml() {
+        let db = Database::open_in_memory().unwrap();
+        let anime = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogAnime {
+                service: ServiceKind::MyAnimeList,
+                service_id: "52991".into(),
+                mal_id: Some(52991),
+                title: "Frieren & Fern".into(),
+                title_english: None,
+                synopsis: None,
+                episodes_total: Some(28),
+                score: Some(9.3),
+                genres: vec![],
+                studio: None,
+                season: Some("fall".into()),
+                season_year: Some(2023),
+                cover_url: None,
+                banner_url: None,
+                airing_status: None,
+                start_date: None,
+                end_date: None,
+                next_airing_episode: None,
+                next_airing_at: None,
+            },
+            AnimeStatus::Watching,
+        )
+        .unwrap();
+        let _ = update_anime_entry_in_db(
+            &db,
+            anime.id,
+            AnimePatch {
+                episodes_watched: Some(12),
+                score: Some(9.0),
+                notes: Some("Masterpiece".into()),
+                user_start_date: Some("2025-01-01".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        db.set_override(&AnimeOverride {
+            anime_id: anime.id,
+            assigned_folder: Some(r"D:\Anime\Frieren".into()),
+            custom_aliases: vec!["Sousou".into()],
+        })
+        .unwrap();
+
+        let manga = add_manga_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogManga {
+                service: ServiceKind::MyAnimeList,
+                service_id: "126287".into(),
+                mal_id: Some(126287),
+                title: "Frieren Manga".into(),
+                title_english: None,
+                synopsis: None,
+                chapters_total: None,
+                volumes_total: None,
+                score: Some(8.9),
+                genres: vec![],
+                authors: vec![],
+                media_type: Some("manga".into()),
+                publishing_status: None,
+                start_date: None,
+                end_date: None,
+                cover_url: None,
+            },
+            MangaStatus::Reading,
+        )
+        .unwrap();
+        let _ = update_manga_entry_in_db(
+            &db,
+            manga.id,
+            MangaPatch {
+                read_url: Some("https://mangadex.org/title/frieren".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let (fmt_json, json_str, a_count, m_count, o_count) =
+            build_local_backup_payload(&db, ServiceKind::MyAnimeList, "json").unwrap();
+        assert_eq!(fmt_json, "json");
+        assert_eq!((a_count, m_count, o_count), (1, 1, 1));
+        assert!(json_str.contains("D:\\\\Anime\\\\Frieren"));
+        assert!(json_str.contains("https://mangadex.org/title/frieren"));
+        assert!(json_str.contains("Masterpiece"));
+
+        let (fmt_xml, xml_str, _, _, _) =
+            build_local_backup_payload(&db, ServiceKind::MyAnimeList, "malXml").unwrap();
+        assert_eq!(fmt_xml, "malXml");
+        assert!(xml_str.contains("<myanimelist>"));
+        assert!(xml_str.contains("<series_animedb_id>52991</series_animedb_id>"));
+        assert!(xml_str.contains("<my_watched_episodes>12</my_watched_episodes>"));
+        assert!(xml_str.contains("<my_start_date>2025-01-01</my_start_date>"));
+        assert!(xml_str.contains("<my_status>Watching</my_status>"));
     }
 }

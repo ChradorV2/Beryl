@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, ExternalLink, X } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, PlayCircle, X } from "lucide-react";
 import { AIRING_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
 import { PUBLISHING_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
@@ -148,6 +148,9 @@ export function CatalogPreviewModal() {
   const malUrl = activeItem.malId
     ? `https://myanimelist.net/${mediaType}/${activeItem.malId}`
     : null;
+  const trailerSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+    `${activeItem.title} ${mediaType === "anime" ? "anime official trailer PV" : "manga PV trailer"}`,
+  )}`;
 
   const handleOpenExternal = (url: string) => {
     void tauriApi.openExternalUrl(url).catch(() => {
@@ -432,19 +435,31 @@ export function CatalogPreviewModal() {
                 </>
               )}
 
-              {previewAnime && (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    closeModal();
-                    openTorrentsSearch(previewAnime.title);
-                  }}
-                  className="gem-btn ml-auto h-9 gap-1.5 px-3.5 text-xs"
+                  onClick={() => handleOpenExternal(trailerSearchUrl)}
+                  aria-label={`Watch ${activeItem.title} trailer on YouTube`}
+                  title="Search official trailer / PV on YouTube"
+                  className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
                 >
-                  <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
-                  <span>Find on Nyaa</span>
+                  <PlayCircle strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
+                  <span>Trailer / PV</span>
                 </button>
-              )}
+                {previewAnime && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeModal();
+                      openTorrentsSearch(previewAnime.title);
+                    }}
+                    className="gem-btn h-9 gap-1.5 px-3.5 text-xs"
+                  >
+                    <Download strokeWidth={1.5} className="h-3.5 w-3.5" />
+                    <span>Find on Nyaa</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {activeItem.malId && (

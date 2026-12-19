@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Play, Search, Shuffle, X } from "lucide-react";
 import { AnimeCard } from "../components/AnimeCard";
+import { AnimeCompactTable } from "../components/AnimeCompactTable";
 import { ReliablePoster } from "../components/ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
@@ -40,6 +41,7 @@ export function AnimeListPage() {
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
   const setSelectedAnimeId = useAppStore((s) => s.setSelectedAnimeId);
+  const setVisibleAnimeIds = useAppStore((s) => s.setVisibleAnimeIds);
   const updateAnimeProgress = useAppStore((s) => s.updateAnimeProgress);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -48,6 +50,8 @@ export function AnimeListPage() {
       readTabState<{
         activeBucket: ListBucket;
         ptwAiringFilter: PlanToWatchSectionId | "all";
+        yearFilter?: string;
+        seasonFilter?: string;
         localFilter: string;
         sortBy: AnimeSortKey;
         viewMode: ViewMode;
@@ -59,6 +63,8 @@ export function AnimeListPage() {
   const [ptwAiringFilter, setPtwAiringFilter] = useState<PlanToWatchSectionId | "all">(
     cached?.ptwAiringFilter ?? "all",
   );
+  const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
+  const [seasonFilter, setSeasonFilter] = useState<string>(cached?.seasonFilter ?? "all");
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
   const [sortBy, setSortBy] = useState<AnimeSortKey>(cached?.sortBy ?? "updated");
   const [viewMode, setViewMode] = useState<ViewMode>(cached?.viewMode ?? "grid");
@@ -66,10 +72,36 @@ export function AnimeListPage() {
   const [isStartingPick, setIsStartingPick] = useState(false);
 
   const tabSnapshot = useMemo(
-    () => ({ activeBucket, ptwAiringFilter, localFilter, sortBy, viewMode }),
-    [activeBucket, ptwAiringFilter, localFilter, sortBy, viewMode],
+    () => ({
+      activeBucket,
+      ptwAiringFilter,
+      yearFilter,
+      seasonFilter,
+      localFilter,
+      sortBy,
+      viewMode,
+    }),
+    [activeBucket, ptwAiringFilter, yearFilter, seasonFilter, localFilter, sortBy, viewMode],
   );
   usePersistTabState("animeList", tabSnapshot);
+
+  const supportsYearSeasonFilter =
+    activeBucket === "completed" || activeBucket === "onHold";
+
+  const bucketYearOptions = useMemo(() => {
+    if (!supportsYearSeasonFilter) return [];
+    const years = new Set<number>();
+    for (const entry of animeList) {
+      if (entry.status !== activeBucket) continue;
+      if (entry.seasonYear && entry.seasonYear > 1900) {
+        years.add(entry.seasonYear);
+      } else if (entry.startDate) {
+        const parsed = Number.parseInt(entry.startDate.slice(0, 4), 10);
+        if (Number.isFinite(parsed) && parsed > 1900) years.add(parsed);
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [animeList, activeBucket, supportsYearSeasonFilter]);
 
   const bucketCounts = useMemo(() => {
     const counts: Record<ListBucket, number> = {
@@ -91,6 +123,21 @@ export function AnimeListPage() {
       if (activeBucket !== "all" && entry.status !== activeBucket) {
         return false;
       }
+      if (supportsYearSeasonFilter) {
+        if (yearFilter !== "all") {
+          const entryYear =
+            entry.seasonYear ??
+            (entry.startDate ? Number.parseInt(entry.startDate.slice(0, 4), 10) : null);
+          if (String(entryYear ?? "") !== yearFilter) {
+            return false;
+          }
+        }
+        if (seasonFilter !== "all") {
+          if ((entry.season ?? "").trim().toLowerCase() !== seasonFilter) {
+            return false;
+          }
+        }
+      }
       if (!matchesAnimeSearch(entry, globalSearch)) {
         return false;
       }
@@ -100,7 +147,16 @@ export function AnimeListPage() {
       return true;
     });
     return sortAnimeEntries(filtered, sortBy);
-  }, [animeList, activeBucket, globalSearch, localFilter, sortBy]);
+  }, [
+    animeList,
+    activeBucket,
+    supportsYearSeasonFilter,
+    yearFilter,
+    seasonFilter,
+    globalSearch,
+    localFilter,
+    sortBy,
+  ]);
 
   const planToWatchSections = useMemo(
     () => (activeBucket === "planToWatch" ? groupPlanToWatchByAiring(visibleEntries) : []),
@@ -116,6 +172,12 @@ export function AnimeListPage() {
     () => visiblePlanToWatchSections.flatMap((section) => section.entries),
     [visiblePlanToWatchSections],
   );
+
+  useEffect(() => {
+    const ordered = activeBucket === "planToWatch" ? visiblePlanToWatchPool : visibleEntries;
+    setVisibleAnimeIds(ordered.map((entry) => entry.id));
+    return () => setVisibleAnimeIds(null);
+  }, [activeBucket, visiblePlanToWatchPool, visibleEntries, setVisibleAnimeIds]);
 
   const pickedAnime = useMemo(() => {
     if (activeBucket !== "planToWatch" || pickedAnimeId === null) return null;
@@ -171,7 +233,11 @@ export function AnimeListPage() {
     return counts;
   }, [planToWatchSections, visibleEntries.length]);
 
-  const hasActiveFilter = Boolean(globalSearch.trim() || localFilter.trim());
+  const hasActiveFilter = Boolean(
+    globalSearch.trim() ||
+      localFilter.trim() ||
+      (supportsYearSeasonFilter && (yearFilter !== "all" || seasonFilter !== "all")),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -207,6 +273,10 @@ export function AnimeListPage() {
                   if (bucket.id !== "planToWatch") {
                     setPtwAiringFilter("all");
                     setPickedAnimeId(null);
+                  }
+                  if (bucket.id !== activeBucket) {
+                    setYearFilter("all");
+                    setSeasonFilter("all");
                   }
                 }}
                 className={`h-8 shrink-0 gap-2 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
@@ -256,6 +326,37 @@ export function AnimeListPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {supportsYearSeasonFilter && (
+            <>
+              <select
+                aria-label="Filter by year"
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
+              >
+                <option value="all">All years</option>
+                {bucketYearOptions.map((y) => (
+                  <option key={y} value={String(y)}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by season"
+                value={seasonFilter}
+                onChange={(e) => setSeasonFilter(e.target.value)}
+                className="mineral-input h-9 px-3 text-xs font-medium"
+              >
+                <option value="all">All seasons</option>
+                <option value="winter">Winter</option>
+                <option value="spring">Spring</option>
+                <option value="summer">Summer</option>
+                <option value="fall">Fall</option>
+              </select>
+            </>
+          )}
+
           <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
@@ -432,6 +533,8 @@ export function AnimeListPage() {
               type="button"
               onClick={() => {
                 setLocalFilter("");
+                setYearFilter("all");
+                setSeasonFilter("all");
                 if (globalSearch) setGlobalSearch("");
               }}
               className="gem-btn mt-4 h-9 px-4 text-xs"
@@ -479,6 +582,8 @@ export function AnimeListPage() {
                     <AnimeCard key={entry.id} entry={entry} variant="grid" />
                   ))}
                 </div>
+              ) : viewMode === "table" ? (
+                <AnimeCompactTable entries={section.entries} showStatusBadge={false} />
               ) : (
                 <div className="flex flex-col gap-3">
                   {section.entries.map((entry) => (
@@ -501,6 +606,11 @@ export function AnimeListPage() {
             />
           ))}
         </div>
+      ) : viewMode === "table" ? (
+        <AnimeCompactTable
+          entries={visibleEntries}
+          showStatusBadge={activeBucket === "all"}
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {visibleEntries.map((entry) => (

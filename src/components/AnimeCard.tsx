@@ -5,6 +5,7 @@ import {
   estimateAiringFinale,
   findLocalEpisodeGaps,
   formatEpisodeNyaaQuery,
+  formatRemainingWatchTime,
   formatScore,
   formatSeasonLabel,
   getNextPlayableEpisode,
@@ -164,6 +165,14 @@ export function AnimeCard({
     }
   };
 
+  const remainingWatchHint = formatRemainingWatchTime(
+    entry.episodesWatched,
+    entry.episodesTotal,
+  );
+  const episodeJumpTitle = remainingWatchHint
+    ? `Click to jump to an episode · ${remainingWatchHint}`
+    : "Click to jump to an episode";
+
   const progressControl = isEditingEp ? (
     <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums text-[#EDF4F7]">
       <input
@@ -193,7 +202,7 @@ export function AnimeCard({
       type="button"
       onClick={startEditingEpisode}
       aria-label={`Jump to episode for ${entry.title}`}
-      title="Click to jump to an episode"
+      title={episodeJumpTitle}
       className="shrink-0 cursor-pointer rounded px-0.5 font-mono text-xs font-medium tabular-nums text-[#EDF4F7] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#67D0E4]"
     >
       {entry.episodesWatched} / {entry.episodesTotal ?? "?"}

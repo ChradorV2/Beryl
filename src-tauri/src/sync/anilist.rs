@@ -1752,6 +1752,7 @@ fn map_list_item_to_entry(item: MediaListItem) -> AnimeEntry {
         next_airing_at,
         is_rewatching: false,
         num_times_rewatched: 0,
+        user_start_date: None,
         user_finish_date: None,
     }
 }

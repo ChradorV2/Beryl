@@ -1,6 +1,7 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Plus, RefreshCw, Search, Star, X } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
+import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ReliablePoster } from "../components/ReliablePoster";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
@@ -32,6 +33,7 @@ export function MangaListPage() {
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
   const upsertMangaEntry = useAppStore((s) => s.upsertMangaEntry);
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const setVisibleMangaIds = useAppStore((s) => s.setVisibleMangaIds);
   const refreshMangaList = useAppStore((s) => s.refreshMangaList);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -89,6 +91,11 @@ export function MangaListPage() {
     );
     return sortMangaEntries(filtered, sortBy);
   }, [mangaList, activeBucket, effectiveQuery, sortBy]);
+
+  useEffect(() => {
+    setVisibleMangaIds(visibleEntries.map((entry) => entry.id));
+    return () => setVisibleMangaIds(null);
+  }, [visibleEntries, setVisibleMangaIds]);
 
   const handleSyncManga = async () => {
     if (isSyncingManga) return;
@@ -413,6 +420,8 @@ export function MangaListPage() {
             <MangaCard key={entry.id} entry={entry} variant="grid" />
           ))}
         </div>
+      ) : viewMode === "table" ? (
+        <MangaCompactTable entries={visibleEntries} showStatusBadge={false} />
       ) : (
         <div className="flex flex-col gap-3">
           {visibleEntries.map((entry) => (

@@ -23,7 +23,50 @@ import type {
 
 export const TORRENT_CACHE_TTL_MS = 5 * 60 * 1000;
 export const UPDATE_BANNER_TTL_MS = 3 * 60 * 1000;
+export const LAST_ACTIVE_TAB_STORAGE_KEY = "beryl:lastActiveTab";
 const MAX_NAV_HISTORY = 50;
+
+const VALID_NAV_TABS = new Set<NavTab>([
+  "currentlyWatching",
+  "animeList",
+  "currentlyReading",
+  "mangaList",
+  "history",
+  "statistics",
+  "discover",
+  "forYou",
+  "torrents",
+  "settings",
+]);
+
+function isValidNavTab(value: unknown): value is NavTab {
+  return typeof value === "string" && VALID_NAV_TABS.has(value as NavTab);
+}
+
+function persistLastActiveTab(tab: NavTab): void {
+  try {
+    window.localStorage.setItem(LAST_ACTIVE_TAB_STORAGE_KEY, tab);
+  } catch {
+    // Ignore storage quota or restricted-context failures
+  }
+}
+
+function readLastActiveTab(): NavTab | null {
+  try {
+    const stored = window.localStorage.getItem(LAST_ACTIVE_TAB_STORAGE_KEY);
+    return isValidNavTab(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveStartupTab(startupTab: string | undefined | null): NavTab | null {
+  if (!startupTab) return null;
+  if (startupTab === "last") {
+    return readLastActiveTab();
+  }
+  return isValidNavTab(startupTab) ? startupTab : null;
+}
 
 export interface NavSnapshot {
   activeTab: NavTab;
@@ -76,6 +119,7 @@ export interface TorrentSearchCache {
   fansubFilter: string;
   resolutionFilter: string;
   sourceFilter?: string;
+  tagFilters?: Array<"hevc" | "dualAudio" | "batch">;
   page: number;
   totalPages: number;
   hasNextPage: boolean;
@@ -105,12 +149,15 @@ export interface AppStoreState {
   initialLoadDone: boolean;
   playbackState: PlaybackState | null;
   syncStatus: SyncStatusPayload;
+  pendingSyncCount: number;
   syncErrorNotified: boolean;
   lastNotifiedSyncAt: number | null;
   settings: AppSettings | null;
   authStatus: AuthStatusMap | null;
   selectedAnimeId: number | null;
   selectedMangaId: number | null;
+  visibleAnimeIds: number[] | null;
+  visibleMangaIds: number[] | null;
   previewCatalogAnime: CatalogAnime | null;
   previewCatalogManga: CatalogManga | null;
   navBackStack: NavSnapshot[];
@@ -136,12 +183,15 @@ export interface AppStoreState {
   removeMangaEntry: (mangaId: number) => void;
   setPlaybackState: (state: PlaybackState | null) => void;
   setSyncStatus: (status: SyncStatusPayload) => void;
+  setPendingSyncCount: (count: number) => void;
   notifySyncError: (message: string) => void;
   notifySyncComplete: (summary: SyncSummary, onlyIfNotable?: boolean) => void;
   setSettings: (settings: AppSettings | null) => void;
   setAuthStatus: (authStatus: AuthStatusMap | null) => void;
   setSelectedAnimeId: (animeId: number | null) => void;
   setSelectedMangaId: (mangaId: number | null) => void;
+  setVisibleAnimeIds: (ids: number[] | null) => void;
+  setVisibleMangaIds: (ids: number[] | null) => void;
   setPreviewCatalogAnime: (item: CatalogAnime | null) => void;
   setPreviewCatalogManga: (item: CatalogManga | null) => void;
   navigateBack: () => boolean;
@@ -164,6 +214,7 @@ export interface AppStoreState {
   refreshAnimeList: () => Promise<void>;
   refreshMangaList: () => Promise<void>;
   refreshAuthStatus: () => Promise<void>;
+  refreshPendingSyncCount: () => Promise<void>;
   triggerSync: () => Promise<void>;
   updateAnimeProgress: (animeId: number, patch: AnimePatch) => Promise<AnimeEntry>;
   updateMangaProgress: (mangaId: number, patch: MangaPatch) => Promise<MangaEntry>;
@@ -188,12 +239,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     lastSyncAt: null,
     summary: null,
   },
+  pendingSyncCount: 0,
   syncErrorNotified: false,
   lastNotifiedSyncAt: null,
   settings: null,
   authStatus: null,
   selectedAnimeId: null,
   selectedMangaId: null,
+  visibleAnimeIds: null,
+  visibleMangaIds: null,
   previewCatalogAnime: null,
   previewCatalogManga: null,
   navBackStack: [],
@@ -213,6 +267,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const prev = captureNavSnapshot(state);
       const next: NavSnapshot = { ...prev, activeTab };
       if (navSnapshotsEqual(prev, next)) return state;
+      persistLastActiveTab(activeTab);
       return {
         activeTab,
         navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
@@ -235,6 +290,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const prev = captureNavSnapshot(state);
       const next: NavSnapshot = { ...prev, activeTab: "discover", discoverSubTab };
       if (navSnapshotsEqual(prev, next)) return state;
+      persistLastActiveTab("discover");
       return {
         activeTab: "discover",
         discoverSubTab,
@@ -281,6 +337,13 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       syncErrorNotified:
         syncStatus.state === "error" ? state.syncErrorNotified : false,
     })),
+  setPendingSyncCount: (count) =>
+    set({
+      pendingSyncCount:
+        typeof count === "number" && Number.isFinite(count)
+          ? Math.max(0, Math.floor(count))
+          : 0,
+    }),
   notifySyncError: (message) => {
     if (get().syncErrorNotified) return;
     set({ syncErrorNotified: true });
@@ -310,6 +373,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       syncStatus: settings
         ? { ...state.syncStatus, service: settings.activeService }
         : state.syncStatus,
+      pendingSyncCount:
+        settings?.activeService === "localOnly" ? 0 : state.pendingSyncCount,
     })),
   setAuthStatus: (authStatus) => set({ authStatus }),
   setSelectedAnimeId: (selectedAnimeId) =>
@@ -333,6 +398,32 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         navBackStack: [...state.navBackStack, prev].slice(-MAX_NAV_HISTORY),
         navForwardStack: [],
       };
+    }),
+  setVisibleAnimeIds: (visibleAnimeIds) =>
+    set((state) => {
+      if (state.visibleAnimeIds === visibleAnimeIds) return state;
+      if (
+        state.visibleAnimeIds !== null &&
+        visibleAnimeIds !== null &&
+        state.visibleAnimeIds.length === visibleAnimeIds.length &&
+        state.visibleAnimeIds.every((id, idx) => id === visibleAnimeIds[idx])
+      ) {
+        return state;
+      }
+      return { visibleAnimeIds };
+    }),
+  setVisibleMangaIds: (visibleMangaIds) =>
+    set((state) => {
+      if (state.visibleMangaIds === visibleMangaIds) return state;
+      if (
+        state.visibleMangaIds !== null &&
+        visibleMangaIds !== null &&
+        state.visibleMangaIds.length === visibleMangaIds.length &&
+        state.visibleMangaIds.every((id, idx) => id === visibleMangaIds[idx])
+      ) {
+        return state;
+      }
+      return { visibleMangaIds };
     }),
   setPreviewCatalogAnime: (previewCatalogAnime) =>
     set((state) => {
@@ -491,13 +582,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   loadInitialData: async () => {
     set({ isLoadingAnimeList: true, isLoadingMangaList: true });
-    const [settingsRes, listRes, mangaRes, authRes, playbackRes] = await Promise.allSettled([
-      tauriApi.getSettings(),
-      tauriApi.getAnimeList(),
-      tauriApi.getMangaList(),
-      tauriApi.getAuthStatus(),
-      tauriApi.getPlaybackState(),
-    ]);
+    const [settingsRes, listRes, mangaRes, authRes, playbackRes, pendingRes] =
+      await Promise.allSettled([
+        tauriApi.getSettings(),
+        tauriApi.getAnimeList(),
+        tauriApi.getMangaList(),
+        tauriApi.getAuthStatus(),
+        tauriApi.getPlaybackState(),
+        tauriApi.getPendingSyncCount(),
+      ]);
 
     set((state) => {
       const nextSettings =
@@ -506,7 +599,19 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         mangaRes.status === "fulfilled" && Array.isArray(mangaRes.value)
           ? mangaRes.value
           : state.mangaList;
+      const nextPending =
+        pendingRes.status === "fulfilled" &&
+        typeof pendingRes.value === "number" &&
+        Number.isFinite(pendingRes.value)
+          ? Math.max(0, Math.floor(pendingRes.value))
+          : state.pendingSyncCount;
+      const shouldApplyStartupTab =
+        !state.initialLoadDone && state.navBackStack.length === 0;
+      const startupTabTarget = shouldApplyStartupTab
+        ? resolveStartupTab(nextSettings?.startupTab)
+        : null;
       return {
+        activeTab: startupTabTarget ?? state.activeTab,
         settings: nextSettings,
         animeList: listRes.status === "fulfilled" ? listRes.value : state.animeList,
         mangaList: nextManga,
@@ -516,6 +621,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         syncStatus: nextSettings
           ? { ...state.syncStatus, service: nextSettings.activeService }
           : state.syncStatus,
+        pendingSyncCount:
+          nextSettings?.activeService === "localOnly" ? 0 : nextPending,
         isLoadingAnimeList: false,
         isLoadingMangaList: false,
         initialLoadDone: true,
@@ -562,6 +669,17 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }
   },
 
+  refreshPendingSyncCount: async () => {
+    try {
+      const count = await tauriApi.getPendingSyncCount();
+      if (typeof count === "number" && Number.isFinite(count)) {
+        set({ pendingSyncCount: Math.max(0, Math.floor(count)) });
+      }
+    } catch {
+      // Ignore silent refresh failures in browser preview
+    }
+  },
+
   triggerSync: async () => {
     const { syncStatus, settings } = get();
     if (syncStatus.state === "syncing") {
@@ -598,7 +716,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           variant: "info",
         });
       } else {
-        await Promise.all([get().refreshAnimeList(), get().refreshMangaList()]);
+        await Promise.all([
+          get().refreshAnimeList(),
+          get().refreshMangaList(),
+          get().refreshPendingSyncCount(),
+        ]);
         get().notifySyncComplete(summary, false);
       }
     } catch (err) {
@@ -610,6 +732,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           message,
         },
       }));
+      void get().refreshPendingSyncCount();
       get().notifySyncError(message);
     }
   },

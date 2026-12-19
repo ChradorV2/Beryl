@@ -20,6 +20,7 @@ export function TopBar() {
   const settings = useAppStore((s) => s.settings);
   const authStatus = useAppStore((s) => s.authStatus);
   const syncStatus = useAppStore((s) => s.syncStatus);
+  const pendingSyncCount = useAppStore((s) => s.pendingSyncCount);
   const triggerSync = useAppStore((s) => s.triggerSync);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const canGoBack = useAppStore((s) => s.navBackStack.length > 0);
@@ -75,6 +76,7 @@ export function TopBar() {
           : "Local";
   const isSyncing = syncStatus.state === "syncing";
   const hasError = syncStatus.state === "error";
+  const showPendingBadge = pendingSyncCount > 0 && activeService !== "localOnly";
   const showLibraryFilter =
     FILTERABLE_TABS.has(activeTab) ||
     (globalSearch.trim().length > 0 && GLOBAL_SEARCH_CONSUMER_TABS.has(activeTab));
@@ -187,7 +189,16 @@ export function TopBar() {
           type="button"
           onClick={() => void triggerSync()}
           disabled={isSyncing}
-          aria-label="Sync Now"
+          aria-label={
+            showPendingBadge
+              ? `Sync Now (${pendingSyncCount} pending ${pendingSyncCount === 1 ? "edit" : "edits"})`
+              : "Sync Now"
+          }
+          title={
+            showPendingBadge
+              ? `${pendingSyncCount} unsent local ${pendingSyncCount === 1 ? "edit" : "edits"} waiting to sync`
+              : "Sync Now"
+          }
           className="gem-btn gem-btn-beryl h-9 gap-1.5 px-3 text-xs whitespace-nowrap sm:gap-2 sm:px-4"
         >
           <RefreshCw
@@ -195,6 +206,14 @@ export function TopBar() {
             className={`h-4 w-4 shrink-0 ${isSyncing ? "animate-spin" : ""}`}
           />
           <span>{isSyncing ? "Syncing" : "Sync Now"}</span>
+          {!isSyncing && showPendingBadge && (
+            <span
+              data-testid="pending-sync-badge"
+              className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9A14A] px-1 font-mono text-[10px] font-bold leading-none tabular-nums text-[#0B1217]"
+            >
+              {pendingSyncCount > 99 ? "99+" : pendingSyncCount}
+            </span>
+          )}
         </button>
 
         <div

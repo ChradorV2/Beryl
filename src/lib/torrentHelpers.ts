@@ -1,8 +1,17 @@
-import type { QBitTorrentInfo, TorrentItem } from "./types";
+import type { AnimeEntry, QBitTorrentInfo, TorrentItem } from "./types";
 
 export type TorrentSortColumn = "size" | "seeders" | "leechers" | "downloads" | "id";
 export type TorrentSortOrder = "asc" | "desc";
 export type TorrentSourceKind = "WEB-DL" | "WEBRip";
+export type TorrentTagKind = "hevc" | "dualAudio" | "batch";
+
+export const TORRENT_TAG_LABELS: Record<TorrentTagKind, string> = {
+  hevc: "HEVC / x265",
+  dualAudio: "Dual Audio",
+  batch: "Batch",
+};
+
+export const TORRENT_TAG_ORDER: TorrentTagKind[] = ["hevc", "dualAudio", "batch"];
 
 export interface FacetOption {
   value: string;
@@ -80,12 +89,189 @@ export function extractResolution(title: string): string | null {
 
 const WEB_DL_RE = /(?:^|[^a-z0-9])web[\s._-]?dl(?:$|[^a-z0-9])/i;
 const WEB_RIP_RE = /(?:^|[^a-z0-9])web[\s._-]?rip(?:$|[^a-z0-9])/i;
+const HEVC_RE = /(?:^|[^a-z0-9])(?:hevc|x265|h\.?265)(?:$|[^a-z0-9])/i;
+const DUAL_AUDIO_RE = /(?:^|[^a-z0-9])dual[\s._-]?audio(?:$|[^a-z0-9])/i;
+const BATCH_RE =
+  /(?:^|[^a-z0-9])(?:batch|complete[\s._-]+series|s\d{1,2}\s*[-~]\s*s?\d{1,2}|(?:\[|\()\s*\d{1,3}\s*[-~]\s*\d{1,3}\s*(?:\]|\)))(?:$|[^a-z0-9])/i;
 
 /** Extracts normalized web release source (`WEB-DL` or `WEBRip`) from a torrent title. */
 export function extractTorrentSource(title: string): TorrentSourceKind | null {
   if (WEB_DL_RE.test(title)) return "WEB-DL";
   if (WEB_RIP_RE.test(title)) return "WEBRip";
   return null;
+}
+
+/** Extracts normalized extra release tags (`hevc`, `dualAudio`, `batch`) from a torrent title. */
+export function extractTorrentTags(title: string): TorrentTagKind[] {
+  const tags: TorrentTagKind[] = [];
+  if (HEVC_RE.test(title)) tags.push("hevc");
+  if (DUAL_AUDIO_RE.test(title)) tags.push("dualAudio");
+  if (BATCH_RE.test(title)) tags.push("batch");
+  return tags;
+}
+
+export function matchesTorrentTags(title: string, activeTags: TorrentTagKind[]): boolean {
+  if (activeTags.length === 0) return true;
+  const present = extractTorrentTags(title);
+  return activeTags.every((tag) => present.includes(tag));
+}
+
+export interface TorrentLocalMatch {
+  animeId: number;
+  animeTitle: string;
+  episode: number;
+  onDisk: boolean;
+  watched: boolean;
+}
+
+const TORRENT_STOP_TOKENS = new Set([
+  "1080p",
+  "720p",
+  "480p",
+  "2160p",
+  "4k",
+  "hevc",
+  "x265",
+  "x264",
+  "h264",
+  "h265",
+  "av1",
+  "10bit",
+  "8bit",
+  "flac",
+  "aac",
+  "opus",
+  "web",
+  "webdl",
+  "webrip",
+  "bd",
+  "bdrip",
+  "bluray",
+  "mkv",
+  "mp4",
+  "avi",
+  "sub",
+  "subs",
+  "eng",
+  "jpn",
+  "dual",
+  "audio",
+  "multi",
+  "batch",
+  "v2",
+  "v3",
+  "the",
+  "and",
+  "of",
+]);
+
+function tokenizeTitle(raw: string): string[] {
+  return raw
+    .toLowerCase()
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !TORRENT_STOP_TOKENS.has(t) && !/^\d+$/.test(t));
+}
+
+/**
+ * Extracts a single episode number from a Nyaa torrent release title.
+ * Returns `null` for batch releases or titles without a clear episode marker.
+ */
+export function extractTorrentEpisodeNumber(title: string): number | null {
+  if (BATCH_RE.test(title)) return null;
+  const cleaned = title
+    .replace(/^\[[^\]]+\]\s*/g, "")
+    .replace(/\.(?:mkv|mp4|avi|webm|mov)$/i, "")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .trim();
+
+  const patterns: RegExp[] = [
+    /\bS\d{1,2}E(\d{1,4})\b/i,
+    /\bEp(?:isode)?\.?\s*(\d{1,4})(?:v\d)?\b/i,
+    /(?:\s-\s|\s#\s?)(\d{1,4})(?:v\d)?(?:\s|$)/,
+    /\bE(\d{2,4})(?:v\d)?\b/,
+  ];
+
+  for (const re of patterns) {
+    const match = re.exec(cleaned);
+    if (!match) continue;
+    const ep = Number.parseInt(match[1], 10);
+    if (
+      Number.isFinite(ep) &&
+      ep > 0 &&
+      ep <= 2000 &&
+      ep !== 480 &&
+      ep !== 720 &&
+      ep !== 1080 &&
+      ep !== 2160 &&
+      !(ep >= 1980 && ep <= 2035)
+    ) {
+      return ep;
+    }
+  }
+  return null;
+}
+
+/**
+ * Matches a Nyaa torrent title against tracked anime (`localEpisodes` / `episodesWatched`).
+ * Returns a match only when the parsed episode is already on disk or already watched.
+ */
+export function matchTorrentLocalStatus(
+  torrentTitle: string,
+  animeList: AnimeEntry[],
+): TorrentLocalMatch | null {
+  if (animeList.length === 0) return null;
+  const episode = extractTorrentEpisodeNumber(torrentTitle);
+  if (episode === null) return null;
+
+  const torrentTokens = new Set(tokenizeTitle(torrentTitle));
+  if (torrentTokens.size === 0) return null;
+
+  let bestEntry: AnimeEntry | null = null;
+  let bestScore = 0;
+
+  for (const entry of animeList) {
+    const candidates = [entry.title, entry.titleEnglish, ...entry.synonyms].filter(
+      (t): t is string => Boolean(t && t.trim()),
+    );
+    let entryBest = 0;
+    for (const candidate of candidates) {
+      const tokens = tokenizeTitle(candidate);
+      if (tokens.length === 0) continue;
+      let matched = 0;
+      for (const tok of tokens) {
+        if (torrentTokens.has(tok)) matched += 1;
+      }
+      const coverage = matched / tokens.length;
+      if (coverage >= 0.75 && (tokens.length >= 2 || matched === 1)) {
+        const weighted = coverage + Math.min(0.25, matched * 0.05);
+        if (weighted > entryBest) {
+          entryBest = weighted;
+        }
+      }
+    }
+    if (entryBest > bestScore) {
+      bestScore = entryBest;
+      bestEntry = entry;
+    }
+  }
+
+  if (!bestEntry) return null;
+  const onDisk = bestEntry.localEpisodes.includes(episode);
+  const watched = bestEntry.episodesWatched >= episode;
+  if (!onDisk && !watched) return null;
+
+  return {
+    animeId: bestEntry.id,
+    animeTitle: bestEntry.title,
+    episode,
+    onDisk,
+    watched,
+  };
 }
 
 export function collectFansubOptions(items: TorrentItem[]): FacetOption[] {
