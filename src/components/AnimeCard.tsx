@@ -5,10 +5,12 @@ import {
   estimateAiringFinale,
   findLocalEpisodeGaps,
   formatEpisodeNyaaQuery,
+  formatFinaleCountdown,
   formatRemainingWatchTime,
   formatScore,
   formatSeasonLabel,
   getNextPlayableEpisode,
+  getPtwCountdownBadge,
 } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeEntry } from "../lib/types";
@@ -61,16 +63,13 @@ export function AnimeCard({
   const firstMissingEp = missingEpisodes.length > 0 ? missingEpisodes[0] : null;
   const seasonLabel = formatSeasonLabel(entry.season, entry.seasonYear);
   const airingFinale = estimateAiringFinale(entry);
+  const ptwCountdownBadge = getPtwCountdownBadge(entry);
   const airingLine1 =
     airingFinale && airingFinale.episodesReleased !== null
       ? `Episode ${airingFinale.episodesReleased}${entry.episodesTotal ? `/${entry.episodesTotal}` : ""} aired`
       : null;
   const airingWeeksLabel = airingFinale
-    ? airingFinale.weeksRemaining <= 0
-      ? "this week"
-      : airingFinale.weeksRemaining === 1
-        ? "1 week left"
-        : `${airingFinale.weeksRemaining} weeks left`
+    ? formatFinaleCountdown(airingFinale, "long")
     : null;
   const airingLine2 = airingFinale
     ? `${airingFinale.isEstimated ? "Est. final" : "Final"}, ${airingFinale.formattedShort}${airingWeeksLabel ? `, ${airingWeeksLabel}` : ""}`
@@ -474,6 +473,14 @@ export function AnimeCard({
             >
               {ANIME_STATUS_LABELS[entry.status]}
             </span>
+            {ptwCountdownBadge && (
+              <span
+                data-testid="ptw-countdown-badge"
+                className="mineral-clasp border border-[#4CC38A]/45 bg-[#14392C] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#7BE8B4]"
+              >
+                {ptwCountdownBadge}
+              </span>
+            )}
             {entry.score > 0 && (
               <span
                 className={`inline-flex items-center gap-1 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
@@ -592,6 +599,15 @@ export function AnimeCard({
           >
             <ScoreIcon score={entry.score} className="h-4 w-4" />
             {formatScore(entry.score)}
+          </span>
+        )}
+
+        {ptwCountdownBadge && (
+          <span
+            data-testid="ptw-countdown-badge"
+            className="mineral-clasp pointer-events-none absolute bottom-2 left-2 z-20 border border-[#4CC38A]/50 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#7BE8B4]"
+          >
+            {ptwCountdownBadge}
           </span>
         )}
       </div>

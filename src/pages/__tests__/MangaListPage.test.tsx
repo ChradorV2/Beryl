@@ -275,4 +275,31 @@ describe("MangaListPage & MangaDetailModal", () => {
       });
     });
   });
+
+  it("keeps grid card progress steppers on one non-wrapping row and pairs MAL score with Nyaa", () => {
+    const manga = makeManga({
+      meanScore: 8.85,
+      readUrl: "https://mangadex.org/title/frieren",
+    });
+    resetStore([manga]);
+
+    render(<MangaCard entry={manga} variant="grid" />);
+
+    const decBtn = screen.getByRole("button", { name: `Decrement chapter for ${manga.title}` });
+    const incChBtn = screen.getByRole("button", { name: `Increment chapter for ${manga.title}` });
+    const incVolBtn = screen.getByRole("button", { name: `Increment volume for ${manga.title}` });
+    const meanScore = screen.getByTestId("card-mean-score");
+    const nyaaBtn = screen.getByRole("button", { name: "Search manga on Nyaa" });
+    const readBtn = screen.getByRole("button", { name: `Read ${manga.title}` });
+
+    expect(decBtn.parentElement).toBe(incChBtn.parentElement);
+    expect(incChBtn.parentElement).toBe(incVolBtn.parentElement);
+    expect(decBtn.parentElement).not.toHaveClass("flex-wrap");
+
+    expect(meanScore.parentElement).toBe(nyaaBtn.parentElement);
+    expect(meanScore.parentElement).not.toBe(decBtn.parentElement);
+    expect(nyaaBtn).not.toHaveClass("w-full");
+
+    expect(readBtn).toHaveClass("w-full");
+  });
 });

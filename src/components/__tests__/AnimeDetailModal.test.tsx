@@ -477,4 +477,52 @@ describe("AnimeDetailModal", () => {
     expect(meanBadge.querySelector('[data-testid="score-icon-sparkles"]')).toBeInTheDocument();
     expect(heading.parentElement).toContainElement(meanBadge);
   });
+
+  it("displays MAL-formatted airing start and finish dates in expanded detail view", async () => {
+    const finishedEntry = makeEntry({
+      id: 40,
+      title: "Sousou no Frieren",
+      airingStatus: "finishedAiring",
+      startDate: "2023-09-29",
+      endDate: "2024-03-22",
+    });
+    const ongoingEntry = makeEntry({
+      id: 41,
+      title: "Ongoing Show",
+      airingStatus: "currentlyAiring",
+      startDate: "2026-10-04",
+      endDate: null,
+    });
+
+    invokeMock.mockImplementation((cmd: string, args?: { animeId?: number }) => {
+      if (cmd === "get_anime_detail") {
+        const entry = args?.animeId === 40 ? finishedEntry : ongoingEntry;
+        return Promise.resolve({
+          entry,
+          override: null,
+          localFiles: [],
+          cachedBannerPath: null,
+        } satisfies AnimeDetailPayload);
+      }
+      if (cmd === "get_similar_anime") return Promise.resolve([]);
+      if (cmd === "get_related_titles") return Promise.resolve([]);
+      return Promise.resolve(null);
+    });
+
+    resetStore(40);
+    const { rerender } = render(<AnimeDetailModal />);
+    await screen.findByRole("heading", { name: "Sousou no Frieren" });
+    expect(screen.getByTestId("detail-airing-dates")).toHaveTextContent(
+      "Aired: Sep 29, 2023 to Mar 22, 2024",
+    );
+
+    await act(async () => {
+      useAppStore.setState({ selectedAnimeId: 41 });
+      rerender(<AnimeDetailModal />);
+    });
+    await screen.findByRole("heading", { name: "Ongoing Show" });
+    expect(screen.getByTestId("detail-airing-dates")).toHaveTextContent(
+      "Aired: Oct 4, 2026 to ?",
+    );
+  });
 });

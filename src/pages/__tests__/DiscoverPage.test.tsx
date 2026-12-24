@@ -502,4 +502,99 @@ describe("DiscoverPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open Violet Evergarden details" }));
     expect(useAppStore.getState().previewCatalogAnime?.serviceId).toBe("33352");
   });
+
+  it("places < > season steppers to the right of year dropdown, steps by season across years, and jumps to Upcoming", async () => {
+    const seasonal = makeCatalog({
+      serviceId: "55888",
+      malId: 55888,
+      title: "Dungeon Meshi",
+    });
+
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "fetch_season") return Promise.resolve(makePage([seasonal]));
+      return Promise.resolve(makePage([]));
+    });
+
+    resetStore({ discoverSubTab: "seasons" });
+    render(<DiscoverPage />);
+    await screen.findByRole("heading", { name: "Dungeon Meshi" });
+
+    const yearSelect = screen.getByLabelText("Season year") as HTMLSelectElement;
+    const prevBtn = screen.getByRole("button", { name: "Previous season" });
+    const nextBtn = screen.getByRole("button", { name: "Next season" });
+    const upcomingBtn = screen.getByRole("button", { name: "Upcoming" });
+
+    // Both < and > buttons sit after the year dropdown in DOM order
+    expect(
+      yearSelect.compareDocumentPosition(prevBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      prevBtn.compareDocumentPosition(nextBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Start at Winter 2025 and step forward through all 4 seasons into Winter 2026
+    fireEvent.change(yearSelect, { target: { value: "2025" } });
+    fireEvent.click(screen.getByRole("button", { name: "Winter" }));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2025, season: "winter", page: 1 },
+      });
+    });
+
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2025, season: "spring", page: 1 },
+      });
+    });
+
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2025, season: "summer", page: 1 },
+      });
+    });
+
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2025, season: "fall", page: 1 },
+      });
+    });
+
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2026, season: "winter", page: 1 },
+      });
+    });
+
+    // Stepping backward crosses back into Fall 2025
+    fireEvent.click(prevBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: 2025, season: "fall", page: 1 },
+      });
+    });
+
+    // Clicking Upcoming selects the next anime season relative to today
+    const now = new Date();
+    const month = now.getMonth();
+    const expectedUpcoming =
+      month <= 2
+        ? { season: "spring", year: now.getFullYear() }
+        : month <= 5
+          ? { season: "summer", year: now.getFullYear() }
+          : month <= 8
+            ? { season: "fall", year: now.getFullYear() }
+            : { season: "winter", year: now.getFullYear() + 1 };
+
+    fireEvent.click(upcomingBtn);
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("fetch_season", {
+        query: { year: expectedUpcoming.year, season: expectedUpcoming.season, page: 1 },
+      });
+    });
+    expect(upcomingBtn).toHaveAttribute("aria-pressed", "true");
+  });
 });

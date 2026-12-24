@@ -1,6 +1,12 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { ScoreIcon, getScoreColorClass, resolveScoreVisual } from "../ScoreIcon";
+import { describe, expect, it, vi } from "vitest";
+import {
+  HALF_TIER_SPARKLE_VARIANTS,
+  ScoreIcon,
+  TIER_10_SPARKLE_VARIANTS,
+  getScoreColorClass,
+  resolveScoreVisual,
+} from "../ScoreIcon";
 
 describe("ScoreIcon half-tier sparkles", () => {
   it("resolves floor tier and half-tier sparkle thresholds matching displayed precision", () => {
@@ -46,7 +52,7 @@ describe("ScoreIcon half-tier sparkles", () => {
     expect(getScoreColorClass(10)).toBe("text-[#38BDF8]");
   });
 
-  it("places half-score sparkles diagonally (top-right and bottom-left) with brighter strokes", () => {
+  it("keeps original diagonal sparkle variant (0) and provides 2 distinct position variants chosen randomly", () => {
     const hexLuminance = (hex: string): number => {
       const clean = hex.replace("#", "");
       const r = parseInt(clean.slice(0, 2), 16) / 255;
@@ -55,14 +61,19 @@ describe("ScoreIcon half-tier sparkles", () => {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
 
+    expect(HALF_TIER_SPARKLE_VARIANTS.length).toBe(3);
+    expect(new Set(HALF_TIER_SPARKLE_VARIANTS).size).toBe(3);
+    expect(TIER_10_SPARKLE_VARIANTS.length).toBe(3);
+    expect(new Set(TIER_10_SPARKLE_VARIANTS).size).toBe(3);
+
     for (let t = 1; t <= 9; t += 1) {
-      const { unmount } = render(<ScoreIcon score={t + 0.5} />);
+      const { unmount } = render(<ScoreIcon score={t + 0.5} sparkleVariant={0} />);
       const svg = screen.getByTestId(`score-icon-${t}`);
       const sparkles = svg.querySelector('[data-testid="score-icon-sparkles"]');
       expect(sparkles).toBeInTheDocument();
+      expect(sparkles).toHaveAttribute("data-sparkle-variant", "0");
 
       const d = sparkles?.getAttribute("d") ?? "";
-      // Parse M x y coordinates from the sparkle cross segments
       const moveCoords = Array.from(d.matchAll(/M([\d.]+)\s+([\d.]+)/g)).map((m) => ({
         x: Number(m[1]),
         y: Number(m[2]),
@@ -82,6 +93,47 @@ describe("ScoreIcon half-tier sparkles", () => {
       expect(Number(sparkles?.getAttribute("stroke-width") ?? "0")).toBeGreaterThanOrEqual(1.6);
 
       unmount();
+    }
+
+    // Random selection picks across all 3 variants and stays stable across re-renders
+    const randomSpy = vi.spyOn(Math, "random");
+    try {
+      const seenHalfPaths = new Set<string>();
+      const seenTenPaths = new Set<string>();
+      for (const sample of [0.05, 0.5, 0.9]) {
+        randomSpy.mockReturnValue(sample);
+        const { rerender, unmount } = render(<ScoreIcon score={8.5} />);
+        const pathBefore = screen
+          .getByTestId("score-icon-8")
+          .querySelector('[data-testid="score-icon-sparkles"]')
+          ?.getAttribute("d");
+        expect(pathBefore).toBeTruthy();
+        seenHalfPaths.add(pathBefore!);
+
+        // Re-render should keep the initially chosen variant
+        randomSpy.mockReturnValue(0.0);
+        rerender(<ScoreIcon score={8.5} />);
+        const pathAfter = screen
+          .getByTestId("score-icon-8")
+          .querySelector('[data-testid="score-icon-sparkles"]')
+          ?.getAttribute("d");
+        expect(pathAfter).toBe(pathBefore);
+        unmount();
+
+        randomSpy.mockReturnValue(sample);
+        const { unmount: unmount10 } = render(<ScoreIcon score={10} />);
+        const tenPath = screen
+          .getByTestId("score-icon-10")
+          .querySelector('[data-testid="score-icon-sparkles"]')
+          ?.getAttribute("d");
+        expect(tenPath).toBeTruthy();
+        seenTenPaths.add(tenPath!);
+        unmount10();
+      }
+      expect(seenHalfPaths.size).toBe(3);
+      expect(seenTenPaths.size).toBe(3);
+    } finally {
+      randomSpy.mockRestore();
     }
   });
 });

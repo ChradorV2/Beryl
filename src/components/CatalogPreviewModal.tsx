@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Download, ExternalLink, PlayCircle, X } from "lucide-react";
-import { AIRING_BADGE_CLASSES, formatSeasonLabel, stripHtmlTags } from "../lib/animeHelpers";
+import {
+  AIRING_BADGE_CLASSES,
+  formatMalDateRange,
+  formatSeasonLabel,
+  stripHtmlTags,
+} from "../lib/animeHelpers";
 import { PUBLISHING_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
 import {
@@ -321,6 +326,47 @@ export function CatalogPreviewModal() {
                     </span>
                   )}
                 </div>
+
+                {previewAnime && (() => {
+                  const airedRange = formatMalDateRange(
+                    previewAnime.startDate,
+                    previewAnime.endDate,
+                    {
+                      isSingleRelease:
+                        previewAnime.airingStatus === "finishedAiring" &&
+                        previewAnime.episodesTotal === 1,
+                    },
+                  );
+                  return airedRange ? (
+                    <p
+                      data-testid="preview-airing-dates"
+                      className="text-xs text-[#9BB0BE]"
+                    >
+                      <span className="text-[#758D9D]">Aired:</span>{" "}
+                      <span className="font-mono tabular-nums text-[#D4E4EC]">
+                        {airedRange}
+                      </span>
+                    </p>
+                  ) : null;
+                })()}
+
+                {previewManga && (() => {
+                  const publishedRange = formatMalDateRange(
+                    previewManga.startDate,
+                    previewManga.endDate,
+                  );
+                  return publishedRange ? (
+                    <p
+                      data-testid="preview-publishing-dates"
+                      className="text-xs text-[#9BB0BE]"
+                    >
+                      <span className="text-[#758D9D]">Published:</span>{" "}
+                      <span className="font-mono tabular-nums text-[#D4E4EC]">
+                        {publishedRange}
+                      </span>
+                    </p>
+                  ) : null;
+                })()}
 
                 <div className="flex items-start gap-2 pr-8">
                   <h2 className="font-display text-2xl font-semibold leading-tight text-[#EDF4F7]">

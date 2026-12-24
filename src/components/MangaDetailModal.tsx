@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { formatMalDateRange } from "../lib/animeHelpers";
 import {
   MANGA_STATUS_BADGE_CLASSES,
   PUBLISHING_BADGE_CLASSES,
@@ -514,6 +515,21 @@ export function MangaDetailModal() {
                     <span className="text-xs text-[#9BB0BE]">{mediaTypeLabel}</span>
                   )}
                 </div>
+
+                {(() => {
+                  const publishedRange = formatMalDateRange(entry.startDate, entry.endDate);
+                  return publishedRange ? (
+                    <p
+                      data-testid="detail-publishing-dates"
+                      className="text-xs text-[#9BB0BE]"
+                    >
+                      <span className="text-[#758D9D]">Published:</span>{" "}
+                      <span className="font-mono tabular-nums text-[#D4E4EC]">
+                        {publishedRange}
+                      </span>
+                    </p>
+                  ) : null;
+                })()}
 
                 <div className="flex items-start gap-2 pr-6">
                   <h2 className="font-display min-w-0 text-2xl font-semibold leading-tight text-[#EDF4F7]">

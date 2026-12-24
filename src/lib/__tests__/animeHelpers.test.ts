@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   estimateAiringFinale,
+  formatFinaleCountdown,
+  formatMalDate,
+  formatMalDateRange,
   formatWeeksRemaining,
+  getPtwCountdownBadge,
   groupPlanToWatchByAiring,
 } from "../animeHelpers";
 import type { AnimeEntry } from "../types";
@@ -191,5 +195,99 @@ describe("groupPlanToWatchByAiring", () => {
 
     const onlyAiring = groupPlanToWatchByAiring([entries[1]], fall2026Now);
     expect(onlyAiring.map((g) => g.id)).toEqual(["currentlyAiring"]);
+  });
+});
+
+describe("getPtwCountdownBadge & formatFinaleCountdown", () => {
+  const nowMs = Date.UTC(2026, 5, 17, 12, 0, 0); // Jun 17, 2026 12:00 UTC
+
+  it("shows x days left for Plan to Watch entries under a week away", () => {
+    const threeDaysAway = makeEntry({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      startDate: "2026-04-04",
+      endDate: "2026-06-20",
+    });
+    expect(getPtwCountdownBadge(threeDaysAway, nowMs)).toBe("3 days left");
+
+    const oneDayAway = makeEntry({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      startDate: "2026-04-04",
+      endDate: "2026-06-18",
+    });
+    expect(getPtwCountdownBadge(oneDayAway, nowMs)).toBe("1 day left");
+
+    const sameDay = makeEntry({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      startDate: "2026-04-04",
+      endDate: "2026-06-17",
+    });
+    expect(getPtwCountdownBadge(sameDay, nowMs)).toBe("Ends today");
+  });
+
+  it("omits PTW countdown badge when >= 7 days away, stale past, or not PTW", () => {
+    const eightDaysAway = makeEntry({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      endDate: "2026-06-25",
+    });
+    expect(getPtwCountdownBadge(eightDaysAway, nowMs)).toBeNull();
+
+    const watching = makeEntry({
+      status: "watching",
+      airingStatus: "currentlyAiring",
+      endDate: "2026-06-20",
+    });
+    expect(getPtwCountdownBadge(watching, nowMs)).toBeNull();
+
+    const stalePast = makeEntry({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      endDate: "2026-06-10",
+    });
+    expect(getPtwCountdownBadge(stalePast, nowMs)).toBeNull();
+  });
+
+  it("formats sub-week countdowns in days and week+ countdowns in weeks", () => {
+    expect(
+      formatFinaleCountdown({ daysRemaining: 4, weeksRemaining: 1, isFinaleToday: false }, "long"),
+    ).toBe("4 days left");
+    expect(
+      formatFinaleCountdown({ daysRemaining: 4, weeksRemaining: 1, isFinaleToday: false }, "short"),
+    ).toBe("4d left");
+    expect(
+      formatFinaleCountdown({ daysRemaining: 1, weeksRemaining: 1, isFinaleToday: false }, "long"),
+    ).toBe("1 day left");
+    expect(
+      formatFinaleCountdown({ daysRemaining: 7, weeksRemaining: 1, isFinaleToday: false }, "long"),
+    ).toBe("1 week left");
+    expect(
+      formatFinaleCountdown({ daysRemaining: 14, weeksRemaining: 2, isFinaleToday: false }, "short"),
+    ).toBe("2w left");
+    expect(
+      formatFinaleCountdown({ daysRemaining: 0, weeksRemaining: 0, isFinaleToday: false }, "long"),
+    ).toBe("this week");
+  });
+});
+
+describe("formatMalDate & formatMalDateRange", () => {
+  it("formats full, partial, ongoing, and single-release dates like MAL", () => {
+    expect(formatMalDate("2023-09-29")).toBe("Sep 29, 2023");
+    expect(formatMalDate("2023-09")).toBe("Sep 2023");
+    expect(formatMalDate("2023")).toBe("2023");
+    expect(formatMalDate(null)).toBeNull();
+
+    expect(formatMalDateRange("2023-09-29", "2024-03-22")).toBe(
+      "Sep 29, 2023 to Mar 22, 2024",
+    );
+    expect(formatMalDateRange("2026-10-04", null)).toBe("Oct 4, 2026 to ?");
+    expect(formatMalDateRange("2001-07-20", "2001-07-20")).toBe("Jul 20, 2001");
+    expect(formatMalDateRange("2001-07-20", null, { isSingleRelease: true })).toBe(
+      "Jul 20, 2001",
+    );
+    expect(formatMalDateRange(null, "2024-03-22")).toBe("? to Mar 22, 2024");
+    expect(formatMalDateRange(null, null)).toBeNull();
   });
 });

@@ -89,14 +89,47 @@ const SEASONS: Array<{ id: SeasonName; label: string }> = [
   { id: "fall", label: "Fall" },
 ];
 
-function getDefaultSeasonAndYear(): { season: SeasonName; year: number } {
-  const now = new Date();
+const SEASON_ORDER: SeasonName[] = ["winter", "spring", "summer", "fall"];
+
+function getDefaultSeasonAndYear(now: Date = new Date()): { season: SeasonName; year: number } {
   const month = now.getMonth();
   let season: SeasonName = "fall";
   if (month <= 2) season = "winter";
   else if (month <= 5) season = "spring";
   else if (month <= 8) season = "summer";
   return { season, year: now.getFullYear() };
+}
+
+function stepSeason(
+  currentSeason: SeasonName,
+  currentYear: number,
+  delta: -1 | 1,
+  minYear: number,
+  maxYear: number,
+): { season: SeasonName; year: number } {
+  const idx = SEASON_ORDER.indexOf(currentSeason);
+  const nextIdx = idx + delta;
+  if (nextIdx < 0) {
+    if (currentYear <= minYear) {
+      return { season: currentSeason, year: currentYear };
+    }
+    return { season: "fall", year: currentYear - 1 };
+  }
+  if (nextIdx >= SEASON_ORDER.length) {
+    if (currentYear >= maxYear) {
+      return { season: currentSeason, year: currentYear };
+    }
+    return { season: "winter", year: currentYear + 1 };
+  }
+  return { season: SEASON_ORDER[nextIdx], year: currentYear };
+}
+
+function getUpcomingSeasonAndYear(now: Date = new Date()): {
+  season: SeasonName;
+  year: number;
+} {
+  const current = getDefaultSeasonAndYear(now);
+  return stepSeason(current.season, current.year, 1, 1970, current.year + 2);
 }
 
 function isPreviewInvokeError(err: unknown): boolean {
@@ -1545,52 +1578,88 @@ export function DiscoverPage() {
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Previous year"
-                  title="Previous year"
-                  disabled={seasonYear <= yearOptions[yearOptions.length - 1]}
-                  onClick={() => {
-                    setSeasonPage(1);
-                    setSeasonYear((y) => Math.max(yearOptions[yearOptions.length - 1], y - 1));
-                  }}
-                  className="gem-btn gem-btn-sm h-9 w-8"
-                >
-                  <ChevronLeft strokeWidth={1.5} className="h-4 w-4" />
-                </button>
-                <label className="flex items-center text-xs text-[#758D9D]">
-                  <span className="sr-only">Season year</span>
-                  <select
-                    aria-label="Season year"
-                    value={seasonYear}
-                    onChange={(e) => {
-                      setSeasonPage(1);
-                      setSeasonYear(Number(e.target.value));
-                    }}
-                    className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
-                  >
-                    {yearOptions.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  aria-label="Next year"
-                  title="Next year"
-                  disabled={seasonYear >= yearOptions[0]}
-                  onClick={() => {
-                    setSeasonPage(1);
-                    setSeasonYear((y) => Math.min(yearOptions[0], y + 1));
-                  }}
-                  className="gem-btn gem-btn-sm h-9 w-8"
-                >
-                  <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
-                </button>
-              </div>
+              {(() => {
+                const minYear = yearOptions[yearOptions.length - 1];
+                const maxYear = yearOptions[0];
+                const canStepPrev = !(season === "winter" && seasonYear <= minYear);
+                const canStepNext = !(season === "fall" && seasonYear >= maxYear);
+                const upcoming = getUpcomingSeasonAndYear();
+                const isViewingUpcoming =
+                  season === upcoming.season && seasonYear === upcoming.year;
+                const upcomingLabel = `${upcoming.season.charAt(0).toUpperCase()}${upcoming.season.slice(1)} ${upcoming.year}`;
+
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="flex items-center text-xs text-[#758D9D]">
+                      <span className="sr-only">Season year</span>
+                      <select
+                        aria-label="Season year"
+                        value={seasonYear}
+                        onChange={(e) => {
+                          setSeasonPage(1);
+                          setSeasonYear(Number(e.target.value));
+                        }}
+                        className="mineral-input h-9 px-3 font-mono text-xs font-medium tabular-nums"
+                      >
+                        {yearOptions.map((y) => (
+                          <option key={y} value={y}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      aria-label="Previous season"
+                      title="Previous season"
+                      disabled={!canStepPrev}
+                      onClick={() => {
+                        const next = stepSeason(season, seasonYear, -1, minYear, maxYear);
+                        if (next.season !== season || next.year !== seasonYear) {
+                          setSeasonPage(1);
+                          setSeason(next.season);
+                          setSeasonYear(next.year);
+                        }
+                      }}
+                      className="gem-btn gem-btn-sm h-9 w-8"
+                    >
+                      <ChevronLeft strokeWidth={1.5} className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next season"
+                      title="Next season"
+                      disabled={!canStepNext}
+                      onClick={() => {
+                        const next = stepSeason(season, seasonYear, 1, minYear, maxYear);
+                        if (next.season !== season || next.year !== seasonYear) {
+                          setSeasonPage(1);
+                          setSeason(next.season);
+                          setSeasonYear(next.year);
+                        }
+                      }}
+                      className="gem-btn gem-btn-sm h-9 w-8"
+                    >
+                      <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isViewingUpcoming}
+                      title={`Jump to upcoming season (${upcomingLabel})`}
+                      onClick={() => {
+                        setSeasonPage(1);
+                        setSeason(upcoming.season);
+                        setSeasonYear(upcoming.year);
+                      }}
+                      className={`gem-btn gem-btn-sm h-9 px-3 text-xs ${
+                        isViewingUpcoming ? "gem-btn-beryl" : ""
+                      }`}
+                    >
+                      Upcoming
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             <button

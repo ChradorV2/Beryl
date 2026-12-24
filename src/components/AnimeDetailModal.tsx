@@ -24,9 +24,10 @@ import {
   findLocalEpisodeGaps,
   formatEpisodeNyaaQuery,
   formatFileSize,
+  formatFinaleCountdown,
+  formatMalDateRange,
   formatRemainingWatchTime,
   formatSeasonLabel,
-  formatWeeksRemaining,
 } from "../lib/animeHelpers";
 import { convertFileSrc, tauriApi } from "../lib/tauri";
 import {
@@ -797,6 +798,24 @@ export function AnimeDetailModal() {
                     )}
                   </div>
 
+                  {(() => {
+                    const airedRange = formatMalDateRange(entry.startDate, entry.endDate, {
+                      isSingleRelease:
+                        entry.airingStatus === "finishedAiring" && entry.episodesTotal === 1,
+                    });
+                    return airedRange ? (
+                      <p
+                        data-testid="detail-airing-dates"
+                        className="text-xs text-[#9BB0BE]"
+                      >
+                        <span className="text-[#758D9D]">Aired:</span>{" "}
+                        <span className="font-mono tabular-nums text-[#D4E4EC]">
+                          {airedRange}
+                        </span>
+                      </p>
+                    ) : null;
+                  })()}
+
                   {entry.airingStatus === "currentlyAiring" && (() => {
                     const finale = estimateAiringFinale(entry);
                     return (
@@ -810,7 +829,7 @@ export function AnimeDetailModal() {
                                 ? `Ep ${finale.episodesReleased}${entry.episodesTotal ? `/${entry.episodesTotal}` : ""} aired`
                                 : null,
                               `${finale.isEstimated ? "Est. finale" : "Finale"}: ${finale.formattedLong}`,
-                              formatWeeksRemaining(finale.weeksRemaining),
+                              formatFinaleCountdown(finale, "short"),
                             ]
                               .filter(Boolean)
                               .join(" · ")

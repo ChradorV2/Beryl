@@ -510,30 +510,40 @@ export function MangaCard({
             </div>
           </div>
 
-          <div className="mt-auto flex flex-col gap-1.5 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={isUpdating || entry.chaptersRead <= 0}
-                  onClick={() => void handleStepChapter(-1)}
-                  aria-label={`Decrement chapter for ${entry.title}`}
-                  title={`Decrease chapter for ${entry.title}`}
-                  className="gem-btn gem-btn-sapphire gem-btn-sm h-8 shrink-0 px-2 font-mono text-xs tabular-nums"
-                >
-                  -1
-                </button>
-                <button
-                  type="button"
-                  disabled={isUpdating || !canIncrementChapter}
-                  onClick={() => void handleStepChapter(1)}
-                  aria-label={`Increment chapter for ${entry.title}`}
-                  className="gem-btn gem-btn-beryl gem-btn-sm h-8 shrink-0 gap-1 whitespace-nowrap px-2 font-mono text-xs"
-                >
-                  <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-                  <span>1 ch</span>
-                </button>
-              </div>
+          <div className="mt-auto flex flex-col gap-1.5 pt-1">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isUpdating || entry.chaptersRead <= 0}
+                onClick={() => void handleStepChapter(-1)}
+                aria-label={`Decrement chapter for ${entry.title}`}
+                title={`Decrease chapter for ${entry.title}`}
+                className="gem-btn gem-btn-sapphire gem-btn-sm h-7 shrink-0 px-2 font-mono text-xs tabular-nums"
+              >
+                -1
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating || !canIncrementChapter}
+                onClick={() => void handleStepChapter(1)}
+                aria-label={`Increment chapter for ${entry.title}`}
+                className="gem-btn gem-btn-beryl gem-btn-sm h-7 flex-1 gap-0.5 whitespace-nowrap px-1.5 font-mono text-xs"
+              >
+                <Plus strokeWidth={1.5} className="h-3 w-3 shrink-0" />
+                <span>1 ch</span>
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating || !canIncrementVolume}
+                onClick={() => void handleStepVolume(1)}
+                aria-label={`Increment volume for ${entry.title}`}
+                className="gem-btn gem-btn-amber gem-btn-sm h-7 flex-1 gap-0.5 whitespace-nowrap px-1.5 font-mono text-xs"
+              >
+                <Plus strokeWidth={1.5} className="h-3 w-3 shrink-0" />
+                <span>1 vol</span>
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-1.5">
               {entry.meanScore != null && entry.meanScore > 0 && (
                 <span
                   data-testid="card-mean-score"
@@ -546,41 +556,27 @@ export function MangaCard({
               )}
               <button
                 type="button"
-                disabled={isUpdating || !canIncrementVolume}
-                onClick={() => void handleStepVolume(1)}
-                aria-label={`Increment volume for ${entry.title}`}
-                className="gem-btn gem-btn-amber gem-btn-sm h-8 shrink-0 gap-1 whitespace-nowrap px-2 font-mono text-xs"
-              >
-                <Plus strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-                <span>1 vol</span>
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {readUrl && (
-                <button
-                  type="button"
-                  onClick={handleOpenReader}
-                  aria-label={`Read ${entry.title}`}
-                  title={`Open reader link for ${entry.title}`}
-                  className="gem-btn gem-btn-emerald gem-btn-sm h-7 flex-1 gap-1.5 px-2.5 text-xs"
-                >
-                  <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-                  <span>Read</span>
-                </button>
-              )}
-              <button
-                type="button"
                 onClick={handleSearchNyaa}
                 aria-label="Search manga on Nyaa"
                 title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
-                className={`gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs ${
-                  readUrl ? "shrink-0" : "w-full"
-                }`}
+                className="gem-btn gem-btn-sm ml-auto h-7 shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
               >
                 <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
                 <span>Nyaa</span>
               </button>
             </div>
+            {readUrl && (
+              <button
+                type="button"
+                onClick={handleOpenReader}
+                aria-label={`Read ${entry.title}`}
+                title={`Open reader link for ${entry.title}`}
+                className="gem-btn gem-btn-emerald gem-btn-sm h-7 w-full gap-1.5 px-2.5 text-xs"
+              >
+                <BookOpen strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+                <span>Read</span>
+              </button>
+            )}
           </div>
         </div>
       </article>

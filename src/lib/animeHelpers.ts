@@ -179,6 +179,8 @@ export interface AiringFinaleEstimate {
   formattedShort: string;
   formattedLong: string;
   weeksRemaining: number;
+  daysRemaining: number;
+  isFinaleToday: boolean;
   isEstimated: boolean;
   episodesReleased: number | null;
 }
@@ -186,6 +188,7 @@ export interface AiringFinaleEstimate {
 const MS_PER_DAY = 86_400_000;
 const MS_PER_WEEK = 7 * MS_PER_DAY;
 const ISO_FULL_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_YEAR_ONLY_RE = /^(\d{4})$/;
 
 function parseIsoUtcDate(raw: string | null | undefined): Date | null {
   if (!raw) return null;
@@ -261,6 +264,8 @@ export function estimateAiringFinale(
   const finaleDate = new Date(finaleMs);
   const diffMs = finaleMs - nowMs;
   const weeksRemaining = diffMs <= 0 ? 0 : Math.ceil(diffMs / MS_PER_WEEK);
+  const daysRemaining = diffMs <= 0 ? 0 : Math.ceil(diffMs / MS_PER_DAY);
+  const isFinaleToday = diffMs <= 0 && diffMs > -MS_PER_DAY;
 
   let episodesReleased: number | null = null;
   if (entry.nextAiringEpisode != null && entry.nextAiringEpisode > 0) {
@@ -285,6 +290,8 @@ export function estimateAiringFinale(
     formattedShort: formatUtcDate(finaleDate, false),
     formattedLong: formatUtcDate(finaleDate, true),
     weeksRemaining,
+    daysRemaining,
+    isFinaleToday,
     isEstimated,
     episodesReleased,
   };
@@ -293,6 +300,123 @@ export function estimateAiringFinale(
 export function formatWeeksRemaining(weeks: number): string {
   if (weeks <= 0) return "Final week";
   return weeks === 1 ? "1w left" : `${weeks}w left`;
+}
+
+export function formatFinaleCountdown(
+  estimate: Pick<AiringFinaleEstimate, "daysRemaining" | "weeksRemaining" | "isFinaleToday">,
+  style: "long" | "short" = "long",
+): string {
+  if (estimate.daysRemaining >= 1 && estimate.daysRemaining < 7) {
+    if (style === "short") {
+      return `${estimate.daysRemaining}d left`;
+    }
+    return estimate.daysRemaining === 1
+      ? "1 day left"
+      : `${estimate.daysRemaining} days left`;
+  }
+  if (estimate.weeksRemaining <= 0) {
+    if (estimate.isFinaleToday) {
+      return style === "short" ? "Ends today" : "ends today";
+    }
+    return style === "short" ? "Final week" : "this week";
+  }
+  if (style === "short") {
+    return formatWeeksRemaining(estimate.weeksRemaining);
+  }
+  return estimate.weeksRemaining === 1
+    ? "1 week left"
+    : `${estimate.weeksRemaining} weeks left`;
+}
+
+/**
+ * Returns a short countdown badge label (e.g. "3 days left") for Plan to Watch
+ * entries whose airing finale is under a week away.
+ */
+export function getPtwCountdownBadge(
+  entry: Pick<
+    AnimeEntry,
+    | "status"
+    | "airingStatus"
+    | "episodesTotal"
+    | "startDate"
+    | "endDate"
+    | "nextAiringEpisode"
+    | "nextAiringAt"
+  >,
+  nowMs: number = Date.now(),
+): string | null {
+  if (entry.status !== "planToWatch") {
+    return null;
+  }
+  const finale = estimateAiringFinale(entry, nowMs);
+  if (!finale) {
+    return null;
+  }
+  if (finale.daysRemaining >= 1 && finale.daysRemaining < 7) {
+    return finale.daysRemaining === 1
+      ? "1 day left"
+      : `${finale.daysRemaining} days left`;
+  }
+  if (finale.isFinaleToday) {
+    return "Ends today";
+  }
+  return null;
+}
+
+/**
+ * Formats an ISO-like date string ("YYYY-MM-DD", "YYYY-MM", or "YYYY")
+ * in MyAnimeList style (e.g. "Sep 29, 2023", "Sep 2023", "2023").
+ */
+export function formatMalDate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const fullDate = parseIsoUtcDate(trimmed);
+  if (fullDate) {
+    return formatUtcDate(fullDate, true);
+  }
+
+  const ymMatch = ISO_YEAR_MONTH_RE.exec(trimmed);
+  if (ymMatch) {
+    const year = Number(ymMatch[1]);
+    const month = Number(ymMatch[2]);
+    if (month >= 1 && month <= 12) {
+      const date = new Date(Date.UTC(year, month - 1, 1));
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(date);
+    }
+  }
+
+  if (ISO_YEAR_ONLY_RE.test(trimmed)) {
+    return trimmed;
+  }
+
+  return null;
+}
+
+/**
+ * Formats start and end dates in MyAnimeList style (e.g. "Sep 29, 2023 to Mar 22, 2024",
+ * "Oct 4, 2026 to ?", or a single date when start and end match).
+ */
+export function formatMalDateRange(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  options?: { isSingleRelease?: boolean },
+): string | null {
+  const start = formatMalDate(startDate);
+  const end = formatMalDate(endDate);
+  if (!start && !end) return null;
+  if (start && end) {
+    return start === end ? start : `${start} to ${end}`;
+  }
+  if (start) {
+    return options?.isSingleRelease ? start : `${start} to ?`;
+  }
+  return `? to ${end}`;
 }
 
 export type PlanToWatchSectionId = AiringStatus | "finishedThisSeason" | "unknown";

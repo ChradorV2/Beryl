@@ -1,7 +1,10 @@
+import { useState } from "react";
+
 export interface ScoreIconProps {
   score: number | null | undefined;
   className?: string;
   decimals?: number;
+  sparkleVariant?: number;
 }
 
 export interface ScoreVisual {
@@ -77,12 +80,36 @@ const HALF_TIER_SPARKLE_COLORS: Record<number, string> = {
   9: "#ECFEFF",
 };
 
-function HalfTierSparkles({ tier }: { tier: number }) {
+export const HALF_TIER_SPARKLE_VARIANTS: readonly string[] = [
+  // Variant 0 (original): top-right + bottom-left diagonal
+  "M20.6 1.6v3.2M19 3.2h3.2M2.9 19.6v2.8M1.5 21h2.8",
+  // Variant 1: top-left + bottom-right diagonal
+  "M3.4 1.6v3.2M1.8 3.2h3.2M21.1 19.6v2.8M19.7 21h2.8",
+  // Variant 2: top-right + top-left crown twin
+  "M20.6 1.6v3.2M19 3.2h3.2M3.4 2.1v2.8M2 3.5h2.8",
+];
+
+export const TIER_10_SPARKLE_VARIANTS: readonly string[] = [
+  // Variant 0 (original): top-right + top-left crown twin
+  "M20.2 1.9v3.6M18.4 3.7h3.6M3.5 2.1v2.8M2.1 3.5h2.8",
+  // Variant 1: top-right + bottom-left diagonal
+  "M20.2 1.9v3.6M18.4 3.7h3.6M3.4 18.4v2.8M2 19.8h2.8",
+  // Variant 2: top-left + bottom-right diagonal
+  "M3.8 1.9v3.6M2 3.7h3.6M20.6 18.4v2.8M19.2 19.8h2.8",
+];
+
+function normalizeSparkleVariant(variant: number, count: number): number {
+  return ((Math.floor(variant) % count) + count) % count;
+}
+
+function HalfTierSparkles({ tier, variant }: { tier: number; variant: number }) {
   const stroke = HALF_TIER_SPARKLE_COLORS[tier] ?? "#F0F9FF";
+  const index = normalizeSparkleVariant(variant, HALF_TIER_SPARKLE_VARIANTS.length);
   return (
     <path
       data-testid="score-icon-sparkles"
-      d="M20.6 1.6v3.2M19 3.2h3.2M2.9 19.6v2.8M1.5 21h2.8"
+      data-sparkle-variant={index}
+      d={HALF_TIER_SPARKLE_VARIANTS[index]}
       stroke={stroke}
       strokeWidth="1.65"
       strokeLinecap="round"
@@ -96,9 +123,24 @@ function HalfTierSparkles({ tier }: { tier: number }) {
  * - 1..9: Clean base gem at x.0..x.4, twin 4-point sparkles at x.5..x.9
  * - 10: Masterpiece — full brilliant-cut diamond with twin 4-point sparkles
  */
-export function ScoreIcon({ score, className = "h-4 w-4", decimals = 1 }: ScoreIconProps) {
+export function ScoreIcon({
+  score,
+  className = "h-4 w-4",
+  decimals = 1,
+  sparkleVariant,
+}: ScoreIconProps) {
+  const [randomVariant] = useState<number>(() =>
+    Math.floor(Math.random() * HALF_TIER_SPARKLE_VARIANTS.length),
+  );
+  const resolvedVariant =
+    sparkleVariant !== undefined
+      ? normalizeSparkleVariant(sparkleVariant, HALF_TIER_SPARKLE_VARIANTS.length)
+      : randomVariant;
   const { tier, hasSparkles } = resolveScoreVisual(score, decimals);
-  const sparkles = hasSparkles && tier >= 1 && tier <= 9 ? <HalfTierSparkles tier={tier} /> : null;
+  const sparkles =
+    hasSparkles && tier >= 1 && tier <= 9 ? (
+      <HalfTierSparkles tier={tier} variant={resolvedVariant} />
+    ) : null;
 
   if (tier === 0) {
     return (
@@ -424,7 +466,15 @@ export function ScoreIcon({ score, className = "h-4 w-4", decimals = 1 }: ScoreI
       />
       <path
         data-testid="score-icon-sparkles"
-        d="M20.2 1.9v3.6M18.4 3.7h3.6M3.5 2.1v2.8M2.1 3.5h2.8"
+        data-sparkle-variant={normalizeSparkleVariant(
+          resolvedVariant,
+          TIER_10_SPARKLE_VARIANTS.length,
+        )}
+        d={
+          TIER_10_SPARKLE_VARIANTS[
+            normalizeSparkleVariant(resolvedVariant, TIER_10_SPARKLE_VARIANTS.length)
+          ]
+        }
         stroke="#E0F2FE"
         strokeWidth="1.5"
         strokeLinecap="round"

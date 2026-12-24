@@ -208,11 +208,42 @@ describe("AnimeCard right-click context menu & 2-line airing finale", () => {
     expect(listPlusOne.compareDocumentPosition(listScore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(listScore.compareDocumentPosition(listNyaa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("shows days-left countdown badge for Plan to Watch entries with finale under a week away", () => {
+    const threeDaysFromNow = new Date(Date.now() + 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const ptwSoon = makeAnime({
+      status: "planToWatch",
+      airingStatus: "currentlyAiring",
+      endDate: threeDaysFromNow,
+    });
+
+    const { unmount } = render(<AnimeCard entry={ptwSoon} variant="grid" />);
+    expect(screen.getByTestId("ptw-countdown-badge")).toHaveTextContent(/^[23] days left$/);
+    expect(screen.getByTestId("airing-finale-chip")).toHaveTextContent(/[23] days left/);
+    unmount();
+
+    const { unmount: unmountList } = render(<AnimeCard entry={ptwSoon} variant="list" />);
+    expect(screen.getByTestId("ptw-countdown-badge")).toHaveTextContent(/^[23] days left$/);
+    unmountList();
+
+    const watchingSoon = makeAnime({
+      status: "watching",
+      airingStatus: "currentlyAiring",
+      endDate: threeDaysFromNow,
+    });
+    render(<AnimeCard entry={watchingSoon} variant="grid" />);
+    expect(screen.queryByTestId("ptw-countdown-badge")).not.toBeInTheDocument();
+  });
 });
 
 describe("CatalogAnimeCard & CatalogPreviewModal", () => {
   it("opens expanded preview modal when clicking an untracked catalog card and loads Related Titles", async () => {
-    const item = makeCatalogAnime();
+    const item = makeCatalogAnime({
+      startDate: "2005-10-23",
+      endDate: "2006-06-19",
+    });
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === "get_related_titles") {
         return Promise.resolve([
@@ -239,6 +270,9 @@ describe("CatalogAnimeCard & CatalogPreviewModal", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Mushishi" });
     expect(dialog).toBeInTheDocument();
+    expect(screen.getByTestId("preview-airing-dates")).toHaveTextContent(
+      "Aired: Oct 23, 2005 to Jun 19, 2006",
+    );
     expect(screen.getByTestId("catalog-preview-synopsis")).toHaveTextContent(
       "A wandering master studies ethereal lifeforms.",
     );
