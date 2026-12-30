@@ -582,6 +582,9 @@ fn map_library_item_to_entry(item: JsonApiResource, index: &IncludedIndex<'_>) -
         user_start_date: None,
         user_finish_date: None,
         media_type: catalog.media_type,
+        broadcast_day: None,
+        broadcast_time: None,
+        custom_tags: Vec::new(),
     })
 }
 

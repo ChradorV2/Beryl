@@ -118,4 +118,92 @@ describe("HistoryPage", () => {
       );
     });
   });
+
+  it("renders clickable cover art thumbnails for matched anime and manga updates but not sync events", async () => {
+    useAppStore.setState({
+      animeList: [
+        {
+          id: 1,
+          service: "myAnimeList",
+          serviceId: "52991",
+          malId: 52991,
+          title: "Sousou no Frieren",
+          titleEnglish: "Frieren: Beyond Journey's End",
+          titleNative: null,
+          synonyms: [],
+          status: "watching",
+          episodesWatched: 6,
+          episodesTotal: 28,
+          score: 9,
+          synopsis: null,
+          genres: ["Fantasy"],
+          studio: "Madhouse",
+          season: "fall",
+          seasonYear: 2023,
+          coverUrl: "https://cdn.example/frieren.jpg",
+          bannerUrl: null,
+          localEpisodes: [],
+          notes: null,
+          updatedAt: 1_700_000_500,
+        },
+      ],
+      mangaList: [
+        {
+          id: 9,
+          service: "myAnimeList",
+          serviceId: "656",
+          malId: 656,
+          title: "Vagabond",
+          titleEnglish: "Vagabond",
+          titleNative: null,
+          synonyms: [],
+          status: "reading",
+          chaptersRead: 11,
+          chaptersTotal: 327,
+          volumesRead: 2,
+          volumesTotal: 37,
+          score: 9,
+          synopsis: null,
+          genres: ["Action"],
+          authors: ["Takehiko Inoue"],
+          mediaType: "manga",
+          publishingStatus: "onHiatus",
+          startDate: "1998-09-03",
+          endDate: null,
+          coverUrl: "https://cdn.example/vagabond.jpg",
+          notes: null,
+          updatedAt: 1_700_000_400,
+        },
+      ],
+      selectedAnimeId: null,
+      selectedMangaId: null,
+    });
+
+    invokeMock.mockImplementation((cmd: string, args?: { category?: string }) => {
+      if (cmd === "get_history") {
+        if (args?.category === "media") return Promise.resolve(MEDIA_EVENTS);
+        if (args?.category === "activity") return Promise.resolve(ACTIVITY_EVENTS);
+      }
+      if (cmd === "get_cached_image") return Promise.resolve(null);
+      return Promise.resolve(null);
+    });
+
+    render(<HistoryPage />);
+
+    const animeCoverBtn = await screen.findByTestId("history-cover-10");
+    const mangaCoverBtn = screen.getByTestId("history-cover-11");
+    expect(animeCoverBtn).toBeInTheDocument();
+    expect(mangaCoverBtn).toBeInTheDocument();
+
+    fireEvent.click(animeCoverBtn);
+    expect(useAppStore.getState().selectedAnimeId).toBe(1);
+
+    fireEvent.click(mangaCoverBtn);
+    expect(useAppStore.getState().selectedMangaId).toBe(9);
+
+    fireEvent.click(screen.getByRole("tab", { name: /App \/ Sync Activity/i }));
+    await screen.findByText("MyAnimeList");
+    expect(screen.queryByTestId("history-cover-20")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("history-cover-21")).not.toBeInTheDocument();
+  });
 });

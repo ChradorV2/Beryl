@@ -30,6 +30,7 @@ import {
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 import { CopyTitleButton } from "./CopyTitleButton";
+import { CustomTagEditor, MANGA_TAG_SUGGESTIONS } from "./CustomTagEditor";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
@@ -62,6 +63,7 @@ export function MangaDetailModal() {
   const [numTimesReread, setNumTimesReread] = useState(0);
   const [userStartDate, setUserStartDate] = useState("");
   const [userFinishDate, setUserFinishDate] = useState("");
+  const [customTags, setCustomTags] = useState<string[]>([]);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [isDeleting, setIsDeleting] = useState(false);
   const [resolvedSynopsis, setResolvedSynopsis] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function MangaDetailModal() {
     setIsRereading(Boolean(currentEntry.isRereading));
     setNumTimesReread(currentEntry.numTimesReread ?? 0);
     setUserStartDate(currentEntry.userStartDate ?? "");
+    setCustomTags(currentEntry.customTags ?? []);
     setUserFinishDate(currentEntry.userFinishDate ?? "");
 
     let cancelled = false;
@@ -915,6 +918,19 @@ export function MangaDetailModal() {
                   className="mineral-input w-full px-3 py-2 text-sm"
                 />
               </label>
+
+              <CustomTagEditor
+                tags={customTags}
+                suggestions={[
+                  ...MANGA_TAG_SUGGESTIONS,
+                  ...mangaList.flatMap((m) => m.customTags ?? []),
+                ]}
+                ariaLabelPrefix="Manga custom tags"
+                onChange={(nextTags) => {
+                  setCustomTags(nextTags);
+                  void persistMangaPatch({ customTags: nextTags });
+                }}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button

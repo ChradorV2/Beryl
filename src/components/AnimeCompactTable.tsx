@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Download, Play, Plus } from "lucide-react";
+import { Download, Play, Plus, RotateCcw } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
   formatEpisodeNyaaQuery,
   formatRemainingWatchTime,
+  formatRewatchBadgeLabel,
   formatSeasonLabel,
 } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
@@ -256,6 +257,7 @@ export function AnimeCompactTable({
               const canIncrement =
                 entry.episodesTotal === null || entry.episodesWatched < entry.episodesTotal;
               const isBusy = busyId === entry.id;
+              const rewatchBadgeLabel = formatRewatchBadgeLabel(entry);
 
               return (
                 <tr
@@ -268,14 +270,25 @@ export function AnimeCompactTable({
                   className="transition-colors duration-100 hover:bg-[#182630]/75"
                 >
                   <td className="max-w-[340px] px-3.5 py-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAnimeId(entry.id)}
-                      className="block max-w-full truncate text-left font-display text-[13px] font-medium text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
-                      title={entry.title}
-                    >
-                      {entry.title}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAnimeId(entry.id)}
+                        className="block min-w-0 truncate text-left font-display text-[13px] font-medium text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+                        title={entry.title}
+                      >
+                        {entry.title}
+                      </button>
+                      {rewatchBadgeLabel && (
+                        <span
+                          data-testid="rewatch-badge"
+                          className="mineral-clasp inline-flex shrink-0 items-center gap-1 border border-[#7289DA]/50 bg-[#1F2849] px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-[#B7C7FA]"
+                        >
+                          <RotateCcw strokeWidth={1.75} className="h-2.5 w-2.5" />
+                          {rewatchBadgeLabel}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   {showStatusBadge && (
                     <td className="px-3 py-2">

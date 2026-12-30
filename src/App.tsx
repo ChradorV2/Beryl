@@ -438,6 +438,10 @@ export function App() {
           }
         });
 
+        const unlistenUnmatched = await tauriEvents.onUnmatchedPlaybackChanged((nextUnmatched) => {
+          useAppStore.getState().setUnmatchedPlayback(nextUnmatched);
+        });
+
         const unlistenList = await tauriEvents.onAnimeListUpdated((payload) => {
           const prevStatuses = new Map(
             useAppStore.getState().animeList.map((entry) => [entry.id, entry.status]),
@@ -485,6 +489,7 @@ export function App() {
 
         if (disposed) {
           unlistenPlayback();
+          unlistenUnmatched();
           unlistenList();
           unlistenMangaList();
           unlistenSync();
@@ -494,6 +499,7 @@ export function App() {
         } else {
           unlisteners.push(
             unlistenPlayback,
+            unlistenUnmatched,
             unlistenList,
             unlistenMangaList,
             unlistenSync,

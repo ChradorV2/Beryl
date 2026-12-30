@@ -32,9 +32,9 @@ pub const DEFAULT_MAL_CLIENT_ID: Option<&str> = option_env!("DEFAULT_MAL_CLIENT_
 const MAL_LOOPBACK_ADDR: &str = "127.0.0.1:47392";
 const OAUTH_TIMEOUT_SECS: u64 = 180;
 const TOKEN_REFRESH_SKEW_SECS: i64 = 60;
-const LIST_FIELDS: &str = "list_status{status,score,num_episodes_watched,is_rewatching,num_times_rewatched,finish_date,comments,updated_at},alternative_titles,num_episodes,media_type,status,start_date,end_date,synopsis,genres,studios,start_season,mean,main_picture";
+const LIST_FIELDS: &str = "list_status{status,score,num_episodes_watched,is_rewatching,num_times_rewatched,finish_date,comments,updated_at},alternative_titles,num_episodes,media_type,status,start_date,end_date,synopsis,genres,studios,start_season,mean,main_picture,broadcast";
 const CATALOG_FIELDS: &str =
-    "id,title,main_picture,alternative_titles,synopsis,num_episodes,media_type,status,start_date,end_date,genres,studios,start_season,mean";
+    "id,title,main_picture,alternative_titles,synopsis,num_episodes,media_type,status,start_date,end_date,genres,studios,start_season,mean,broadcast";
 const MANGA_LIST_FIELDS: &str = "list_status{status,score,num_chapters_read,num_volumes_read,is_rereading,num_times_reread,finish_date,comments,updated_at},alternative_titles,num_chapters,num_volumes,status,start_date,end_date,synopsis,genres,authors{first_name,last_name},media_type,mean,main_picture";
 const MANGA_CATALOG_FIELDS: &str = "id,title,main_picture,alternative_titles,synopsis,num_chapters,num_volumes,status,start_date,end_date,genres,authors{first_name,last_name},media_type,mean";
 
@@ -1043,6 +1043,14 @@ fn map_list_item_to_entry(item: MalListItem) -> AnimeEntry {
         user_start_date: None,
         user_finish_date: non_empty(list_status.finish_date),
         media_type: non_empty(node.media_type),
+        broadcast_day: node
+            .broadcast
+            .as_ref()
+            .and_then(|b| non_empty(b.day_of_the_week.clone())),
+        broadcast_time: node
+            .broadcast
+            .and_then(|b| non_empty(b.start_time)),
+        custom_tags: Vec::new(),
     }
 }
 
@@ -1149,6 +1157,7 @@ fn map_manga_list_item_to_entry(item: MalMangaListItem) -> MangaEntry {
         user_start_date: None,
         user_finish_date: non_empty(ls.finish_date),
         read_url: None,
+        custom_tags: Vec::new(),
     }
 }
 
@@ -1308,6 +1317,7 @@ fn map_public_manga_item_to_entry(
         user_start_date: None,
         user_finish_date,
         read_url: None,
+        custom_tags: Vec::new(),
     })
 }
 
@@ -1469,6 +1479,9 @@ fn map_public_item_to_entry(
         user_start_date: None,
         user_finish_date,
         media_type: non_empty(item.anime_media_type_string),
+        broadcast_day: None,
+        broadcast_time: None,
+        custom_tags: Vec::new(),
     })
 }
 
@@ -1739,6 +1752,12 @@ struct MalListItem {
 }
 
 #[derive(Debug, Deserialize)]
+struct MalBroadcast {
+    day_of_the_week: Option<String>,
+    start_time: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct MalNode {
     id: i64,
     title: String,
@@ -1756,6 +1775,7 @@ struct MalNode {
     studios: Vec<MalNamedRef>,
     start_season: Option<MalSeason>,
     mean: Option<f32>,
+    broadcast: Option<MalBroadcast>,
 }
 
 // TEMPORARY TESTING HELPER — remove once official MAL OAuth Client ID is live.

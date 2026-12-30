@@ -184,6 +184,13 @@ const SCHEMA_V10: &str = r#"
 ALTER TABLE anime_entries ADD COLUMN media_type TEXT;
 "#;
 
+const SCHEMA_V11: &str = r#"
+ALTER TABLE anime_entries ADD COLUMN broadcast_day TEXT;
+ALTER TABLE anime_entries ADD COLUMN broadcast_time TEXT;
+ALTER TABLE anime_entries ADD COLUMN custom_tags_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE manga_entries ADD COLUMN custom_tags_json TEXT NOT NULL DEFAULT '[]';
+"#;
+
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
     const MIGRATIONS: &[(u32, &str)] = &[
@@ -197,6 +204,7 @@ pub fn run(conn: &Connection) -> Result<()> {
         (8, SCHEMA_V8),
         (9, SCHEMA_V9),
         (10, SCHEMA_V10),
+        (11, SCHEMA_V11),
     ];
 
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;

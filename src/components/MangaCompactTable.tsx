@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { BookOpen, Download, Plus } from "lucide-react";
-import { MANGA_STATUS_BADGE_CLASSES, formatMediaType } from "../lib/mangaHelpers";
+import {
+  MANGA_STATUS_BADGE_CLASSES,
+  formatMediaType,
+  formatRemainingChapters,
+} from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
 import { MANGA_STATUS_LABELS, type MangaEntry } from "../lib/types";
 import { useAppStore } from "../store/appStore";
@@ -182,7 +186,7 @@ export function MangaCompactTable({
                       : "descending"
                     : "none"
                 }
-                className="w-28 px-3 py-2.5"
+                className="w-40 px-3 py-2.5"
               >
                 {renderSortButton("progress", "Progress")}
               </th>
@@ -232,6 +236,10 @@ export function MangaCompactTable({
                 entry.chaptersTotal === null || entry.chaptersRead < entry.chaptersTotal;
               const isBusy = busyId === entry.id;
               const readerUrl = entry.readUrl?.trim() || null;
+              const remainingChapters = formatRemainingChapters(
+                entry.chaptersRead,
+                entry.chaptersTotal,
+              );
 
               return (
                 <tr
@@ -266,7 +274,17 @@ export function MangaCompactTable({
                     {mediaType ?? "—"}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs tabular-nums text-[#EDF4F7] whitespace-nowrap">
-                    {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
+                    <span>
+                      {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
+                    </span>
+                    {remainingChapters && (
+                      <span
+                        data-testid="table-remaining-chapters-hint"
+                        className="ml-1.5 text-[11px] text-[#758D9D]"
+                      >
+                        - {remainingChapters}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs tabular-nums text-[#9BB0BE] whitespace-nowrap">
                     {entry.volumesRead} / {entry.volumesTotal ?? "?"}

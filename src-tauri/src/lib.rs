@@ -19,9 +19,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WindowE
 
 use crate::commands::{
     AnimeListUpdatedPayload, AppState, EVENT_ANIME_LIST_UPDATED, EVENT_PLAYBACK_STATE_CHANGED,
-    EVENT_SETTINGS_UPDATED,
+    EVENT_SETTINGS_UPDATED, EVENT_UNMATCHED_PLAYBACK_CHANGED,
 };
-use crate::models::{AnimeStatus, PlaybackState};
+use crate::models::{AnimeStatus, PlaybackState, UnmatchedPlayback};
 use crate::recognition::windows::WindowsMediaDetector;
 use crate::recognition::{MediaDetector, TrackerAction};
 
@@ -330,6 +330,9 @@ pub fn run() {
             commands::get_playback_state,
             commands::commit_playback_now,
             commands::dismiss_playback,
+            commands::get_unmatched_playback,
+            commands::dismiss_unmatched_playback,
+            commands::manual_match_playback,
             commands::rescan_library,
             commands::sync_now,
             commands::get_pending_sync_count,
@@ -430,16 +433,19 @@ pub(crate) fn consume_pending_update_focus_marker(
         .is_some_and(|ts| now_secs.saturating_sub(ts) <= PENDING_UPDATE_FOCUS_MAX_AGE_SECS)
 }
 
+/// Determines whether the main window should be shown on startup.
+/// Manual launches (`beryl.exe` without `--minimized`) and post-update relaunches
+/// always open on screen. Windows autostart launches with `--minimized` when
+/// "Start minimized to system tray" is enabled, keeping the window hidden in tray.
 pub(crate) fn should_show_window_on_startup(
-    start_minimized: bool,
+    _start_minimized: bool,
     args: &[String],
     pending_update_focus: bool,
 ) -> bool {
     if pending_update_focus || args.iter().any(|arg| arg == "--focus") {
         return true;
     }
-    let launched_minimized_arg = args.iter().any(|arg| arg == "--minimized");
-    !(launched_minimized_arg || start_minimized)
+    !args.iter().any(|arg| arg == "--minimized")
 }
 
 fn acquire_single_instance(app: &AppHandle) -> bool {
@@ -756,6 +762,7 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
         let start = Instant::now();
         let mut interval = tokio::time::interval(PLAYBACK_POLL_INTERVAL);
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut last_emitted_unmatched: Option<UnmatchedPlayback> = None;
 
         loop {
             interval.tick().await;
@@ -771,12 +778,19 @@ fn spawn_playback_poller(app: AppHandle, state: AppState) {
             };
 
             let now_secs = start.elapsed().as_secs();
-            let action = {
+            let (action, current_unmatched) = {
                 let Ok(mut tracker) = state.tracker.lock() else {
                     continue;
                 };
-                tracker.tick(detected, now_secs, &state.db, &state.relations)
+                let act = tracker.tick(detected, now_secs, &state.db, &state.relations);
+                let unmatched = tracker.current_unmatched();
+                (act, unmatched)
             };
+
+            if current_unmatched != last_emitted_unmatched {
+                last_emitted_unmatched = current_unmatched.clone();
+                let _ = app.emit(EVENT_UNMATCHED_PLAYBACK_CHANGED, current_unmatched.as_ref());
+            }
 
             match action {
                 TrackerAction::None => {}
@@ -889,18 +903,25 @@ mod tests {
     }
 
     #[test]
-    fn startup_focus_overrides_start_minimized_after_update_or_focus_flag() {
+    fn startup_focus_shows_manual_launches_and_hides_autostart_minimized() {
         let plain: Vec<String> = vec!["beryl.exe".into()];
         let minimized: Vec<String> = vec!["beryl.exe".into(), "--minimized".into()];
         let focused: Vec<String> = vec!["beryl.exe".into(), "--focus".into()];
+        let minimized_and_focused: Vec<String> =
+            vec!["beryl.exe".into(), "--minimized".into(), "--focus".into()];
 
+        // Manual launches from exe always open on screen, even when start_minimized is enabled.
         assert!(should_show_window_on_startup(false, &plain, false));
-        assert!(!should_show_window_on_startup(true, &plain, false));
+        assert!(should_show_window_on_startup(true, &plain, false));
+
+        // Windows autostart passes --minimized when start_minimized is enabled -> stay in tray.
+        assert!(!should_show_window_on_startup(true, &minimized, false));
         assert!(!should_show_window_on_startup(false, &minimized, false));
 
-        // Post-update relaunch always opens focused even with start_minimized enabled.
-        assert!(should_show_window_on_startup(true, &plain, true));
+        // Post-update relaunch or explicit --focus always opens on screen.
+        assert!(should_show_window_on_startup(true, &minimized, true));
         assert!(should_show_window_on_startup(true, &focused, false));
+        assert!(should_show_window_on_startup(true, &minimized_and_focused, false));
     }
 
     #[cfg(target_os = "windows")]
@@ -973,6 +994,9 @@ mod tests {
             user_start_date: None,
             user_finish_date: None,
             media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: Vec::new(),
         };
 
         let newer_no_file_id = db

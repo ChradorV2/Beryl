@@ -5,6 +5,7 @@ import {
   MANGA_STATUS_BADGE_CLASSES,
   PUBLISHING_BADGE_CLASSES,
   formatMediaType,
+  formatRemainingChapters,
 } from "../lib/mangaHelpers";
 import { tauriApi } from "../lib/tauri";
 import {
@@ -54,6 +55,7 @@ export function MangaCard({
         : 0;
 
   const mediaTypeLabel = formatMediaType(entry.mediaType);
+  const remainingChaptersHint = formatRemainingChapters(entry.chaptersRead, entry.chaptersTotal);
   const malUrl = entry.malId ? `https://myanimelist.net/manga/${entry.malId}` : null;
   const readUrl = entry.readUrl?.trim() || null;
 
@@ -206,15 +208,25 @@ export function MangaCard({
         <span className="text-[#758D9D]">/ {entry.chaptersTotal ?? "?"}</span>
       </span>
     ) : (
-      <button
-        type="button"
-        onClick={() => startEditingField("chapter")}
-        aria-label={`Jump to chapter for ${entry.title}`}
-        title="Click to jump to a chapter"
-        className="shrink-0 cursor-pointer rounded px-0.5 font-mono text-xs font-medium tabular-nums text-[#EDF4F7] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#67D0E4]"
-      >
-        Ch {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
-      </button>
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
+        <button
+          type="button"
+          onClick={() => startEditingField("chapter")}
+          aria-label={`Jump to chapter for ${entry.title}`}
+          title="Click to jump to a chapter"
+          className="shrink-0 cursor-pointer rounded px-0.5 font-mono text-xs font-medium tabular-nums text-[#EDF4F7] transition-colors duration-150 hover:bg-[#1B2933] hover:text-[#67D0E4]"
+        >
+          Ch {entry.chaptersRead} / {entry.chaptersTotal ?? "?"}
+        </button>
+        {remainingChaptersHint && (
+          <span
+            data-testid="remaining-chapters-hint"
+            className="shrink-0 font-mono text-[11px] tabular-nums text-[#758D9D]"
+          >
+            - {remainingChaptersHint}
+          </span>
+        )}
+      </span>
     );
 
   const volumeProgressControl =
@@ -498,7 +510,7 @@ export function MangaCard({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between font-mono text-xs tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-xs tabular-nums">
               {chapterProgressControl}
               {volumeProgressControl}
             </div>
@@ -508,10 +520,52 @@ export function MangaCard({
                 style={{ width: `${progressPct}%` }}
               />
             </div>
+            {entry.customTags && entry.customTags.length > 0 && (
+              <div data-testid="card-custom-tags" className="flex flex-wrap gap-1 pt-0.5">
+                {entry.customTags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag}
+                    className="mineral-clasp border border-[#38A3B8]/30 bg-[#122731] px-1.5 py-0.5 text-[10px] font-medium text-[#8CE6F7]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+                {entry.customTags.length > 2 && (
+                  <span className="mineral-clasp border border-[#76C6D8]/20 bg-[#111B22] px-1.5 py-0.5 font-mono text-[10px] text-[#758D9D]">
+                    +{entry.customTags.length - 2}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="mt-auto flex flex-col gap-1.5 pt-1">
-            <div className="flex items-center gap-1">
+            <div
+              data-testid="manga-footer-meta-row"
+              className="flex items-center justify-between gap-1.5"
+            >
+              {entry.meanScore != null && entry.meanScore > 0 && (
+                <span
+                  data-testid="card-mean-score"
+                  title={`MAL score: ${entry.meanScore.toFixed(2)}`}
+                  className={`inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
+                >
+                  <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
+                  <span>{entry.meanScore.toFixed(2)}</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleSearchNyaa}
+                aria-label="Search manga on Nyaa"
+                title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
+                className="gem-btn gem-btn-sm ml-auto h-7 shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
+              >
+                <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+                <span>Nyaa</span>
+              </button>
+            </div>
+            <div data-testid="manga-footer-stepper-row" className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={isUpdating || entry.chaptersRead <= 0}
@@ -541,28 +595,6 @@ export function MangaCard({
               >
                 <Plus strokeWidth={1.5} className="h-3 w-3 shrink-0" />
                 <span>1 vol</span>
-              </button>
-            </div>
-            <div className="flex items-center justify-between gap-1.5">
-              {entry.meanScore != null && entry.meanScore > 0 && (
-                <span
-                  data-testid="card-mean-score"
-                  title={`MAL score: ${entry.meanScore.toFixed(2)}`}
-                  className={`inline-flex shrink-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums ${getScoreColorClass(entry.meanScore, 2)}`}
-                >
-                  <ScoreIcon score={entry.meanScore} decimals={2} className="h-3.5 w-3.5 shrink-0" />
-                  <span>{entry.meanScore.toFixed(2)}</span>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleSearchNyaa}
-                aria-label="Search manga on Nyaa"
-                title={`Search "${entry.title}" on Nyaa (Literature/Manga)`}
-                className="gem-btn gem-btn-sm ml-auto h-7 shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
-              >
-                <Download strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
-                <span>Nyaa</span>
               </button>
             </div>
             {readUrl && (

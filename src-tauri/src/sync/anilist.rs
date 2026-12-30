@@ -1762,6 +1762,9 @@ fn map_list_item_to_entry(item: MediaListItem) -> AnimeEntry {
         user_start_date: None,
         user_finish_date: None,
         media_type: non_empty(media.format).map(|s| s.to_ascii_lowercase()),
+        broadcast_day: None,
+        broadcast_time: None,
+        custom_tags: Vec::new(),
     }
 }
 

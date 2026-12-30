@@ -41,12 +41,14 @@ import type {
   TorrentItem,
   TorrentQuery,
   TorrentSearchResponse,
+  UnmatchedPlayback,
   UpdateCheckResult,
   UpdateInstallResult,
 } from "./types";
 
 export const TAURI_EVENTS = {
   PLAYBACK_STATE_CHANGED: "playback-state-changed",
+  UNMATCHED_PLAYBACK_CHANGED: "unmatched-playback-changed",
   ANIME_LIST_UPDATED: "anime-list-updated",
   MANGA_LIST_UPDATED: "manga-list-updated",
   SYNC_STATUS_CHANGED: "sync-status-changed",
@@ -118,6 +120,28 @@ export const tauriApi = {
 
   dismissPlayback(): Promise<void> {
     return invoke<void>("dismiss_playback");
+  },
+
+  getUnmatchedPlayback(): Promise<UnmatchedPlayback | null> {
+    return invoke<UnmatchedPlayback | null>("get_unmatched_playback");
+  },
+
+  dismissUnmatchedPlayback(): Promise<void> {
+    return invoke<void>("dismiss_unmatched_playback");
+  },
+
+  manualMatchPlayback(params: {
+    animeId: number;
+    episode: number;
+    saveAlias: boolean;
+    alias?: string | null;
+  }): Promise<PlaybackState | null> {
+    return invoke<PlaybackState | null>("manual_match_playback", {
+      animeId: params.animeId,
+      episode: params.episode,
+      saveAlias: params.saveAlias,
+      alias: params.alias ?? null,
+    });
   },
 
   rescanLibrary(): Promise<ScanReport> {
@@ -354,6 +378,17 @@ export const tauriEvents = {
     return listen<PlaybackState | null>(TAURI_EVENTS.PLAYBACK_STATE_CHANGED, (event) => {
       handler(event.payload);
     });
+  },
+
+  onUnmatchedPlaybackChanged(
+    handler: (payload: UnmatchedPlayback | null) => void,
+  ): Promise<UnlistenFn> {
+    return listen<UnmatchedPlayback | null>(
+      TAURI_EVENTS.UNMATCHED_PLAYBACK_CHANGED,
+      (event) => {
+        handler(event.payload);
+      },
+    );
   },
 
   onAnimeListUpdated(

@@ -17,7 +17,7 @@ use crate::models::{
     MangaStatus, PendingMangaSyncOp, PendingSyncOp, PlaybackState, QBitTorrentInfo,
     RecommendedAnime, RecommendedManga, RelatedMediaItem, SeasonQuery, ServiceKind,
     TopAnimeCategory, TopMangaCategory, TorrentDetail, TorrentItem, TorrentQuery,
-    TorrentSearchResponse, UpdateCheckResult, UpdateInstallResult,
+    TorrentSearchResponse, UnmatchedPlayback, UpdateCheckResult, UpdateInstallResult,
 };
 use crate::recognition::relations::RelationTable;
 use crate::recognition::PlaybackTracker;
@@ -35,6 +35,7 @@ use crate::torrents::system::SystemTorrentHandler;
 use crate::torrents::TorrentHandler;
 
 pub const EVENT_PLAYBACK_STATE_CHANGED: &str = "playback-state-changed";
+pub const EVENT_UNMATCHED_PLAYBACK_CHANGED: &str = "unmatched-playback-changed";
 pub const EVENT_ANIME_LIST_UPDATED: &str = "anime-list-updated";
 pub const EVENT_MANGA_LIST_UPDATED: &str = "manga-list-updated";
 pub const EVENT_SYNC_STATUS_CHANGED: &str = "sync-status-changed";
@@ -119,6 +120,27 @@ pub struct AnimePatch {
     pub num_times_rewatched: Option<u32>,
     pub user_start_date: Option<String>,
     pub user_finish_date: Option<String>,
+    #[serde(default)]
+    pub custom_tags: Option<Vec<String>>,
+}
+
+fn normalize_custom_tags(raw: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for item in raw {
+        let trimmed = item.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let key = trimmed.to_ascii_lowercase();
+        if seen.insert(key) {
+            out.push(trimmed.to_string());
+        }
+        if out.len() >= 25 {
+            break;
+        }
+    }
+    out
 }
 
 /// Summary returned after exporting a local backup (JSON or MAL XML).
@@ -604,6 +626,94 @@ pub async fn dismiss_playback(app: AppHandle, state: State<'_, AppState>) -> Res
     }
     let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Option::<PlaybackState>::None);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn get_unmatched_playback(
+    state: State<'_, AppState>,
+) -> Result<Option<UnmatchedPlayback>, String> {
+    let tracker = state
+        .tracker
+        .lock()
+        .map_err(|_| "playback tracker lock poisoned".to_string())?;
+    Ok(tracker.current_unmatched())
+}
+
+#[tauri::command]
+pub async fn dismiss_unmatched_playback(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    {
+        let mut tracker = state
+            .tracker
+            .lock()
+            .map_err(|_| "playback tracker lock poisoned".to_string())?;
+        tracker.dismiss_unmatched();
+    }
+    let _ = app.emit(
+        EVENT_UNMATCHED_PLAYBACK_CHANGED,
+        Option::<UnmatchedPlayback>::None,
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn manual_match_playback(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    anime_id: i64,
+    episode: u32,
+    save_alias: bool,
+    alias: Option<String>,
+) -> Result<Option<PlaybackState>, String> {
+    let entry = state
+        .db
+        .get_anime(anime_id)
+        .map_err(err_str)?
+        .ok_or_else(|| format!("anime entry {anime_id} not found"))?;
+
+    if save_alias {
+        let trimmed_alias = alias.as_deref().map(str::trim).unwrap_or("");
+        if !trimmed_alias.is_empty() {
+            let mut override_data = state
+                .db
+                .get_override(anime_id)
+                .map_err(err_str)?
+                .unwrap_or(AnimeOverride {
+                    anime_id,
+                    assigned_folder: None,
+                    custom_aliases: Vec::new(),
+                });
+            let exists = override_data
+                .custom_aliases
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(trimmed_alias));
+            if !exists {
+                override_data.custom_aliases.push(trimmed_alias.to_string());
+                state.db.set_override(&override_data).map_err(err_str)?;
+            }
+        }
+    }
+
+    let matched = {
+        let mut tracker = state
+            .tracker
+            .lock()
+            .map_err(|_| "playback tracker lock poisoned".to_string())?;
+        tracker
+            .manual_match(&entry, episode, &state.db)
+            .map_err(err_str)?
+    };
+
+    if let Some(ref pb) = matched {
+        let _ = app.emit(EVENT_PLAYBACK_STATE_CHANGED, Some(pb));
+        let _ = app.emit(
+            EVENT_UNMATCHED_PLAYBACK_CHANGED,
+            Option::<UnmatchedPlayback>::None,
+        );
+    }
+    Ok(matched)
 }
 
 #[tauri::command]
@@ -2403,6 +2513,15 @@ pub fn update_manga_entry_in_db(
         }
     }
 
+    let mut tags_changed = false;
+    if let Some(ref raw_tags) = patch.custom_tags {
+        let next_tags = normalize_custom_tags(raw_tags);
+        if next_tags != existing.custom_tags {
+            updated.custom_tags = next_tags;
+            tags_changed = true;
+        }
+    }
+
     let ch_changed = updated.chapters_read != existing.chapters_read;
     let vol_changed = updated.volumes_read != existing.volumes_read;
     let status_changed = updated.status != existing.status;
@@ -2419,7 +2538,7 @@ pub fn update_manga_entry_in_db(
         || rereading_changed
         || reread_count_changed;
 
-    if !remote_fields_changed && !read_url_changed && !dates_changed {
+    if !remote_fields_changed && !read_url_changed && !dates_changed && !tags_changed {
         return Ok(existing);
     }
 
@@ -2452,6 +2571,9 @@ pub fn update_manga_entry_in_db(
             updated.user_start_date.as_deref(),
             updated.user_finish_date.as_deref(),
         )?;
+    }
+    if tags_changed {
+        db.set_manga_custom_tags(updated.id, &updated.custom_tags)?;
     }
 
     if ch_changed {
@@ -2604,6 +2726,7 @@ pub fn add_manga_to_list_in_db(
         user_finish_date: (status == MangaStatus::Completed)
             .then(|| Utc::now().format("%Y-%m-%d").to_string()),
         read_url: None,
+        custom_tags: Vec::new(),
     };
 
     let inserted_id = db.upsert_manga(&new_entry)?;
@@ -3244,6 +3367,15 @@ pub fn update_anime_entry_in_db(
         }
     }
 
+    let mut tags_changed = false;
+    if let Some(ref raw_tags) = patch.custom_tags {
+        let next_tags = normalize_custom_tags(raw_tags);
+        if next_tags != existing.custom_tags {
+            updated.custom_tags = next_tags;
+            tags_changed = true;
+        }
+    }
+
     let ep_changed = updated.episodes_watched != existing.episodes_watched;
     let status_changed = updated.status != existing.status;
     let score_changed = (updated.score - existing.score).abs() > f32::EPSILON;
@@ -3258,7 +3390,7 @@ pub fn update_anime_entry_in_db(
         || rewatching_changed
         || rewatched_count_changed;
 
-    if !remote_fields_changed && !dates_changed {
+    if !remote_fields_changed && !dates_changed && !tags_changed {
         return Ok(existing);
     }
 
@@ -3288,6 +3420,9 @@ pub fn update_anime_entry_in_db(
             updated.user_start_date.as_deref(),
             updated.user_finish_date.as_deref(),
         )?;
+    }
+    if tags_changed {
+        db.set_anime_custom_tags(updated.id, &updated.custom_tags)?;
     }
 
     if ep_changed {
@@ -3488,6 +3623,9 @@ pub fn add_anime_to_list_in_db(
         user_finish_date: (status == AnimeStatus::Completed)
             .then(|| Utc::now().format("%Y-%m-%d").to_string()),
         media_type: catalog_item.media_type,
+        broadcast_day: None,
+        broadcast_time: None,
+        custom_tags: Vec::new(),
     };
 
     let inserted_id = db.upsert_anime(&new_entry)?;
@@ -4411,6 +4549,9 @@ mod tests {
                 user_start_date: None,
                 user_finish_date: None,
                 media_type: None,
+                broadcast_day: None,
+                broadcast_time: None,
+                custom_tags: Vec::new(),
             },
             AnimeEntry {
                 id: 2,
@@ -4446,6 +4587,9 @@ mod tests {
                 user_start_date: None,
                 user_finish_date: None,
                 media_type: None,
+                broadcast_day: None,
+                broadcast_time: None,
+                custom_tags: Vec::new(),
             },
             AnimeEntry {
                 id: 3,
@@ -4481,6 +4625,9 @@ mod tests {
                 user_start_date: None,
                 user_finish_date: None,
                 media_type: None,
+                broadcast_day: None,
+                broadcast_time: None,
+                custom_tags: Vec::new(),
             },
         ];
 
@@ -4700,6 +4847,9 @@ mod tests {
             user_start_date: None,
             user_finish_date: None,
             media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: Vec::new(),
         };
 
         let first =
@@ -5323,5 +5473,100 @@ mod tests {
         assert!(xml_str.contains("<my_watched_episodes>12</my_watched_episodes>"));
         assert!(xml_str.contains("<my_start_date>2025-01-01</my_start_date>"));
         assert!(xml_str.contains("<my_status>Watching</my_status>"));
+    }
+
+    #[test]
+    fn local_custom_tags_and_broadcast_metadata_persist_without_sync_ops() {
+        let db = Database::open_in_memory().unwrap();
+        let anime = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            sample_catalog(ServiceKind::MyAnimeList, "52991", "Sousou no Frieren"),
+            AnimeStatus::Watching,
+        )
+        .unwrap();
+        for op in db.list_pending_sync_ops(ServiceKind::MyAnimeList).unwrap() {
+            db.remove_sync_op(op.id).unwrap();
+        }
+
+        let tagged = update_anime_entry_in_db(
+            &db,
+            anime.id,
+            AnimePatch {
+                custom_tags: Some(vec![
+                    " Watch next ".into(),
+                    "comfort".into(),
+                    "Watch Next".into(),
+                    "".into(),
+                ]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(tagged.custom_tags, vec!["Watch next", "comfort"]);
+        assert!(db
+            .list_pending_sync_ops(ServiceKind::MyAnimeList)
+            .unwrap()
+            .is_empty());
+
+        // Remote upsert with empty tags + broadcast metadata preserves local tags and stores broadcast
+        let mut synced = tagged.clone();
+        synced.custom_tags = Vec::new();
+        synced.broadcast_day = Some("friday".into());
+        synced.broadcast_time = Some("23:00".into());
+        db.upsert_anime(&synced).unwrap();
+
+        let reloaded = db.get_anime(anime.id).unwrap().unwrap();
+        assert_eq!(reloaded.custom_tags, vec!["Watch next", "comfort"]);
+        assert_eq!(reloaded.broadcast_day.as_deref(), Some("friday"));
+        assert_eq!(reloaded.broadcast_time.as_deref(), Some("23:00"));
+
+        // Explicitly clearing custom tags persists empty list
+        let cleared = update_anime_entry_in_db(
+            &db,
+            anime.id,
+            AnimePatch {
+                custom_tags: Some(vec![]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(cleared.custom_tags.is_empty());
+
+        // Manga custom tags also persist locally
+        let manga = add_manga_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogManga {
+                service: ServiceKind::MyAnimeList,
+                service_id: "126287".into(),
+                mal_id: Some(126287),
+                title: "Sousou no Frieren".into(),
+                title_english: None,
+                synopsis: None,
+                chapters_total: Some(200),
+                volumes_total: Some(15),
+                score: Some(8.85),
+                genres: vec!["Fantasy".into()],
+                authors: vec![],
+                media_type: Some("manga".into()),
+                publishing_status: Some(crate::models::PublishingStatus::CurrentlyPublishing),
+                start_date: None,
+                end_date: None,
+                cover_url: None,
+            },
+            MangaStatus::Reading,
+        )
+        .unwrap();
+        let tagged_manga = update_manga_entry_in_db(
+            &db,
+            manga.id,
+            MangaPatch {
+                custom_tags: Some(vec!["Read next".into(), "Comfort".into()]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(tagged_manga.custom_tags, vec!["Read next", "Comfort"]);
     }
 }

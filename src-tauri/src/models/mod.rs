@@ -137,6 +137,12 @@ pub struct AnimeEntry {
     pub user_finish_date: Option<String>,
     #[serde(default)]
     pub media_type: Option<String>,
+    #[serde(default)]
+    pub broadcast_day: Option<String>,
+    #[serde(default)]
+    pub broadcast_time: Option<String>,
+    #[serde(default)]
+    pub custom_tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -318,11 +324,23 @@ pub struct PlaybackState {
     pub episode: u32,
     pub player_name: String,
     pub raw_title: String,
+    #[serde(default)]
+    pub parsed_title: Option<String>,
     pub is_paused: bool,
     pub remaining_secs: u64,
     pub total_delay_secs: u64,
     pub committed: bool,
     pub is_rewatch: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UnmatchedPlayback {
+    pub raw_title: String,
+    pub parsed_title: String,
+    pub parsed_episode: Option<u32>,
+    pub player_name: String,
+    pub is_paused: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -565,6 +583,8 @@ pub struct MangaEntry {
     pub user_finish_date: Option<String>,
     #[serde(default)]
     pub read_url: Option<String>,
+    #[serde(default)]
+    pub custom_tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -601,6 +621,8 @@ pub struct MangaPatch {
     pub read_url: Option<String>,
     pub user_start_date: Option<String>,
     pub user_finish_date: Option<String>,
+    #[serde(default)]
+    pub custom_tags: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

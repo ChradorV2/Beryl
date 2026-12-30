@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, Download, HardDrive, Play } from "lucide-react";
+import { AlertTriangle, CalendarClock, Download, HardDrive, Play, RotateCcw } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
   estimateAiringFinale,
@@ -7,8 +7,10 @@ import {
   formatEpisodeNyaaQuery,
   formatFinaleCountdown,
   formatRemainingWatchTime,
+  formatRewatchBadgeLabel,
   formatScore,
   formatSeasonLabel,
+  getLocalBroadcastSchedule,
   getNextPlayableEpisode,
   getPtwCountdownBadge,
 } from "../lib/animeHelpers";
@@ -64,6 +66,14 @@ export function AnimeCard({
   const seasonLabel = formatSeasonLabel(entry.season, entry.seasonYear);
   const airingFinale = estimateAiringFinale(entry);
   const ptwCountdownBadge = getPtwCountdownBadge(entry);
+  const rewatchBadgeLabel = formatRewatchBadgeLabel(entry);
+  const broadcastSchedule =
+    entry.status === "watching" ? getLocalBroadcastSchedule(entry) : null;
+  const broadcastBadgeTone = broadcastSchedule?.isToday
+    ? "border-[#4CC38A]/50 bg-[#14392C] text-[#7BE8B4]"
+    : broadcastSchedule?.isTomorrow
+      ? "border-[#38A3B8]/45 bg-[#143641] text-[#8CE6F7]"
+      : "border-[#76C6D8]/25 bg-[#132029] text-[#9BB0BE]";
   const airingLine1 =
     airingFinale && airingFinale.episodesReleased !== null
       ? `Episode ${airingFinale.episodesReleased}${entry.episodesTotal ? `/${entry.episodesTotal}` : ""} aired`
@@ -473,6 +483,24 @@ export function AnimeCard({
             >
               {ANIME_STATUS_LABELS[entry.status]}
             </span>
+            {rewatchBadgeLabel && (
+              <span
+                data-testid="rewatch-badge"
+                className="mineral-clasp inline-flex items-center gap-1 border border-[#7289DA]/50 bg-[#1F2849] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#B7C7FA]"
+              >
+                <RotateCcw strokeWidth={1.75} className="h-3 w-3" />
+                {rewatchBadgeLabel}
+              </span>
+            )}
+            {broadcastSchedule && (
+              <span
+                data-testid="airing-day-badge"
+                className={`mineral-clasp inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${broadcastBadgeTone}`}
+              >
+                <CalendarClock strokeWidth={1.5} className="h-3 w-3" />
+                {broadcastSchedule.badgeLabel}
+              </span>
+            )}
             {ptwCountdownBadge && (
               <span
                 data-testid="ptw-countdown-badge"
@@ -602,12 +630,30 @@ export function AnimeCard({
           </span>
         )}
 
-        {ptwCountdownBadge && (
+        {ptwCountdownBadge ? (
           <span
             data-testid="ptw-countdown-badge"
             className="mineral-clasp pointer-events-none absolute bottom-2 left-2 z-20 border border-[#4CC38A]/50 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#7BE8B4]"
           >
             {ptwCountdownBadge}
+          </span>
+        ) : broadcastSchedule ? (
+          <span
+            data-testid="airing-day-badge"
+            className={`mineral-clasp pointer-events-none absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${broadcastBadgeTone}`}
+          >
+            <CalendarClock strokeWidth={1.5} className="h-3 w-3" />
+            {broadcastSchedule.badgeLabel}
+          </span>
+        ) : null}
+
+        {rewatchBadgeLabel && (
+          <span
+            data-testid="rewatch-badge"
+            className="mineral-clasp pointer-events-none absolute bottom-2 right-2 z-20 inline-flex items-center gap-1 border border-[#7289DA]/55 bg-[#192240]/95 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#C4D2FF]"
+          >
+            <RotateCcw strokeWidth={1.75} className="h-3 w-3" />
+            {rewatchBadgeLabel}
           </span>
         )}
       </div>
@@ -639,6 +685,23 @@ export function AnimeCard({
             >
               {airingLine1 && <span>{airingLine1}</span>}
               {airingLine2 && <span className="text-[#72E3AD]/85">{airingLine2}</span>}
+            </div>
+          )}
+          {entry.customTags && entry.customTags.length > 0 && (
+            <div data-testid="card-custom-tags" className="flex flex-wrap gap-1">
+              {entry.customTags.slice(0, 2).map((tag) => (
+                <span
+                  key={tag}
+                  className="mineral-clasp border border-[#38A3B8]/30 bg-[#122731] px-1.5 py-0.5 text-[10px] font-medium text-[#8CE6F7]"
+                >
+                  {tag}
+                </span>
+              ))}
+              {entry.customTags.length > 2 && (
+                <span className="mineral-clasp border border-[#76C6D8]/20 bg-[#111B22] px-1.5 py-0.5 font-mono text-[10px] text-[#758D9D]">
+                  +{entry.customTags.length - 2}
+                </span>
+              )}
             </div>
           )}
         </div>

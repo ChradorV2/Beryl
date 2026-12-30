@@ -19,6 +19,7 @@ import type {
   SyncSummary,
   ToastItem,
   TorrentItem,
+  UnmatchedPlayback,
   UpdateCheckResult,
 } from "../lib/types";
 
@@ -169,6 +170,7 @@ export interface AppStoreState {
   isLoadingMangaList: boolean;
   initialLoadDone: boolean;
   playbackState: PlaybackState | null;
+  unmatchedPlayback: UnmatchedPlayback | null;
   syncStatus: SyncStatusPayload;
   pendingSyncCount: number;
   isBrowserOffline: boolean;
@@ -205,6 +207,7 @@ export interface AppStoreState {
   upsertMangaEntry: (entry: MangaEntry) => void;
   removeMangaEntry: (mangaId: number) => void;
   setPlaybackState: (state: PlaybackState | null) => void;
+  setUnmatchedPlayback: (state: UnmatchedPlayback | null) => void;
   setSyncStatus: (status: SyncStatusPayload) => void;
   setPendingSyncCount: (count: number) => void;
   setBrowserOffline: (offline: boolean) => void;
@@ -259,6 +262,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   isLoadingMangaList: false,
   initialLoadDone: false,
   playbackState: null,
+  unmatchedPlayback: null,
   syncStatus: {
     state: "idle",
     service: "myAnimeList",
@@ -361,6 +365,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       selectedMangaId: state.selectedMangaId === mangaId ? null : state.selectedMangaId,
     })),
   setPlaybackState: (playbackState) => set({ playbackState }),
+  setUnmatchedPlayback: (unmatchedPlayback) => set({ unmatchedPlayback }),
   setSyncStatus: (syncStatus) =>
     set((state) => ({
       syncStatus,
@@ -655,13 +660,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   loadInitialData: async () => {
     set({ isLoadingAnimeList: true, isLoadingMangaList: true });
-    const [settingsRes, listRes, mangaRes, authRes, playbackRes, pendingRes] =
+    const [settingsRes, listRes, mangaRes, authRes, playbackRes, unmatchedRes, pendingRes] =
       await Promise.allSettled([
         tauriApi.getSettings(),
         tauriApi.getAnimeList(),
         tauriApi.getMangaList(),
         tauriApi.getAuthStatus(),
         tauriApi.getPlaybackState(),
+        tauriApi.getUnmatchedPlayback(),
         tauriApi.getPendingSyncCount(),
       ]);
 
@@ -691,6 +697,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         authStatus: authRes.status === "fulfilled" ? authRes.value : state.authStatus,
         playbackState:
           playbackRes.status === "fulfilled" ? playbackRes.value : state.playbackState,
+        unmatchedPlayback:
+          unmatchedRes.status === "fulfilled" ? unmatchedRes.value : state.unmatchedPlayback,
         syncStatus: nextSettings
           ? { ...state.syncStatus, service: nextSettings.activeService }
           : state.syncStatus,

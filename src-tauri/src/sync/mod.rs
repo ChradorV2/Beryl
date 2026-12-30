@@ -930,6 +930,9 @@ mod tests {
             user_start_date: None,
             user_finish_date: None,
             media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: Vec::new(),
         }
     }
 

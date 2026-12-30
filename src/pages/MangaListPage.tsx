@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Plus, RefreshCw, Search, Shuffle, Star, X } from "lucide-react";
+import { BookOpen, CheckCircle2, Plus, RefreshCw, Search, Shuffle, Star, Tag, X } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
 import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ReliablePoster } from "../components/ReliablePoster";
@@ -61,6 +61,7 @@ export function MangaListPage() {
         ptrPublishingFilter?: PlanToReadSectionId | "all";
         formatFilter?: string;
         yearFilter?: string;
+        tagFilter?: string;
         localFilter: string;
         sortBy: MangaSortKey;
         viewMode: ViewMode;
@@ -76,6 +77,7 @@ export function MangaListPage() {
   );
   const [formatFilter, setFormatFilter] = useState<string>(cached?.formatFilter ?? "all");
   const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
+  const [tagFilter, setTagFilter] = useState<string>(cached?.tagFilter ?? "all");
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
   const [sortBy, setSortBy] = useState<MangaSortKey>(cached?.sortBy ?? "updated");
   const [viewMode, setViewMode] = useState<ViewMode>(cached?.viewMode ?? "grid");
@@ -88,11 +90,12 @@ export function MangaListPage() {
       ptrPublishingFilter,
       formatFilter,
       yearFilter,
+      tagFilter,
       localFilter,
       sortBy,
       viewMode,
     }),
-    [activeBucket, ptrPublishingFilter, formatFilter, yearFilter, localFilter, sortBy, viewMode],
+    [activeBucket, ptrPublishingFilter, formatFilter, yearFilter, tagFilter, localFilter, sortBy, viewMode],
   );
   usePersistTabState("mangaList", tabSnapshot);
   const [isSyncingManga, setIsSyncingManga] = useState(false);
@@ -149,10 +152,43 @@ export function MangaListPage() {
     return counts;
   }, [mangaList]);
 
+  const availableTags = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const entry of mangaList) {
+      if (activeBucket !== "all" && entry.status !== activeBucket) continue;
+      for (const rawTag of entry.customTags ?? []) {
+        const label = rawTag.trim();
+        if (!label) continue;
+        const key = label.toLowerCase();
+        const prev = counts.get(key);
+        if (prev) {
+          prev.count += 1;
+        } else {
+          counts.set(key, { label, count: 1 });
+        }
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([key, value]) => ({ key, ...value }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [mangaList, activeBucket]);
+
+  useEffect(() => {
+    if (tagFilter !== "all" && !availableTags.some((t) => t.key === tagFilter)) {
+      setTagFilter("all");
+    }
+  }, [availableTags, tagFilter]);
+
   const visibleEntries = useMemo(() => {
     const filtered = mangaList.filter((entry) => {
       if (activeBucket !== "all" && entry.status !== activeBucket) {
         return false;
+      }
+      if (tagFilter !== "all") {
+        const hasTag = (entry.customTags ?? []).some(
+          (t) => t.trim().toLowerCase() === tagFilter,
+        );
+        if (!hasTag) return false;
       }
       if (formatFilter !== "all") {
         if ((entry.mediaType ?? "").trim().toLowerCase() !== formatFilter) {
@@ -179,6 +215,7 @@ export function MangaListPage() {
   }, [
     mangaList,
     activeBucket,
+    tagFilter,
     formatFilter,
     supportsYearFilter,
     yearFilter,
@@ -637,6 +674,49 @@ export function MangaListPage() {
           <ViewModeToggle value={viewMode} onChange={setViewMode} />
         </div>
       </div>
+
+      {availableTags.length > 0 && (
+        <div
+          data-testid="manga-tag-filter-bar"
+          role="group"
+          aria-label="Filter manga by custom tag"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="mr-1 inline-flex items-center gap-1 text-xs text-[#758D9D]">
+            <Tag strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
+            <span>Tags</span>
+          </span>
+          <button
+            type="button"
+            aria-pressed={tagFilter === "all"}
+            onClick={() => setTagFilter("all")}
+            className={`gem-btn gem-btn-sm h-7 px-2.5 text-xs ${
+              tagFilter === "all" ? "gem-btn-beryl" : ""
+            }`}
+          >
+            All
+          </button>
+          {availableTags.map((tag) => {
+            const active = tagFilter === tag.key;
+            return (
+              <button
+                key={tag.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTagFilter((prev) => (prev === tag.key ? "all" : tag.key))}
+                className={`gem-btn gem-btn-sm h-7 px-2.5 text-xs ${
+                  active ? "gem-btn-beryl" : ""
+                }`}
+              >
+                <span>{tag.label}</span>
+                <span className="ml-1 font-mono text-[11px] tabular-nums opacity-80">
+                  {tag.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {activeBucket === "planToRead" && visibleEntries.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">

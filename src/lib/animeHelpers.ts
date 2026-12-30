@@ -34,6 +34,7 @@ export function matchesAnimeSearch(entry: AnimeEntry, query: string): boolean {
     entry.studio,
     ...entry.synonyms,
     ...entry.genres,
+    ...(entry.customTags ?? []),
   ];
 
   return fields.some((value) => value?.toLowerCase().includes(needle));
@@ -402,6 +403,149 @@ export function formatMalDate(raw: string | null | undefined): string | null {
  * Formats start and end dates in MyAnimeList style (e.g. "Sep 29, 2023 to Mar 22, 2024",
  * "Oct 4, 2026 to ?", or a single date when start and end match).
  */
+export function formatRewatchBadgeLabel(
+  entry: Pick<AnimeEntry, "isRewatching" | "numTimesRewatched">,
+): string | null {
+  if (!entry.isRewatching) return null;
+  const count = Math.max(0, entry.numTimesRewatched ?? 0) + 1;
+  return `Rewatch #${count}`;
+}
+
+export interface LocalBroadcastSchedule {
+  localDayIdx: number;
+  shortWeekday: string;
+  fullWeekday: string;
+  localTime: string | null;
+  daysUntil: number;
+  badgeLabel: string;
+  isToday: boolean;
+  isTomorrow: boolean;
+}
+
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const WEEKDAY_FULL = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const MAL_WEEKDAY_TO_INDEX: Record<string, number> = {
+  sunday: 0,
+  sundays: 0,
+  sun: 0,
+  monday: 1,
+  mondays: 1,
+  mon: 1,
+  tuesday: 2,
+  tuesdays: 2,
+  tue: 2,
+  wednesday: 3,
+  wednesdays: 3,
+  wed: 3,
+  thursday: 4,
+  thursdays: 4,
+  thu: 4,
+  friday: 5,
+  fridays: 5,
+  fri: 5,
+  saturday: 6,
+  saturdays: 6,
+  sat: 6,
+};
+
+const BROADCAST_TIME_RE = /^(\d{1,2}):(\d{2})$/;
+
+function formatLocal24h(date: Date): string {
+  const h = String(date.getHours()).padStart(2, "0");
+  const m = String(date.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+/**
+ * Converts MAL broadcast metadata (JST weekday + start_time) or AniList `nextAiringAt`
+ * into the user's local timezone weekday, time, and relative badge label.
+ */
+export function getLocalBroadcastSchedule(
+  entry: Pick<
+    AnimeEntry,
+    "airingStatus" | "broadcastDay" | "broadcastTime" | "nextAiringAt"
+  >,
+  nowMs: number = Date.now(),
+): LocalBroadcastSchedule | null {
+  if (entry.airingStatus === "finishedAiring") {
+    return null;
+  }
+
+  const todayLocal = new Date(nowMs).getDay();
+
+  const buildResult = (
+    localDayIdx: number,
+    localTime: string | null,
+  ): LocalBroadcastSchedule => {
+    const daysUntil = (localDayIdx - todayLocal + 7) % 7;
+    const isToday = daysUntil === 0;
+    const isTomorrow = daysUntil === 1;
+    const shortWeekday = WEEKDAY_SHORT[localDayIdx];
+    const fullWeekday = WEEKDAY_FULL[localDayIdx];
+    const dayPrefix = isToday ? "Today" : isTomorrow ? "Tomorrow" : shortWeekday;
+    const badgeLabel = localTime ? `${dayPrefix} · ${localTime}` : dayPrefix;
+
+    return {
+      localDayIdx,
+      shortWeekday,
+      fullWeekday,
+      localTime,
+      daysUntil,
+      badgeLabel,
+      isToday,
+      isTomorrow,
+    };
+  };
+
+  if (entry.broadcastDay) {
+    const normalizedDay = entry.broadcastDay.trim().toLowerCase();
+    const jstDayIdx = MAL_WEEKDAY_TO_INDEX[normalizedDay];
+    if (jstDayIdx !== undefined) {
+      const timeMatch = entry.broadcastTime
+        ? BROADCAST_TIME_RE.exec(entry.broadcastTime.trim())
+        : null;
+      const hasTime = timeMatch !== null;
+      const jstHour = timeMatch ? Number.parseInt(timeMatch[1], 10) : 12;
+      const jstMinute = timeMatch ? Number.parseInt(timeMatch[2], 10) : 0;
+
+      if (jstHour >= 0 && jstHour <= 23 && jstMinute >= 0 && jstMinute <= 59) {
+        const jstOffsetMs = 9 * 60 * 60 * 1000;
+        const jstNow = new Date(nowMs + jstOffsetMs);
+        const dayDelta = (jstDayIdx - jstNow.getUTCDay() + 7) % 7;
+        const slotUtcMs =
+          Date.UTC(
+            jstNow.getUTCFullYear(),
+            jstNow.getUTCMonth(),
+            jstNow.getUTCDate() + dayDelta,
+            jstHour,
+            jstMinute,
+          ) - jstOffsetMs;
+        const localDate = new Date(slotUtcMs);
+        return buildResult(
+          localDate.getDay(),
+          hasTime ? formatLocal24h(localDate) : null,
+        );
+      }
+    }
+  }
+
+  if (entry.nextAiringAt && entry.nextAiringAt > 0) {
+    const localDate = new Date(entry.nextAiringAt * 1000);
+    return buildResult(localDate.getDay(), formatLocal24h(localDate));
+  }
+
+  return null;
+}
+
 export function formatMalDateRange(
   startDate: string | null | undefined,
   endDate: string | null | undefined,

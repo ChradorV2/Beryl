@@ -27,6 +27,7 @@ export function matchesMangaSearch(entry: MangaEntry, query: string): boolean {
   if (entry.synonyms.some((syn) => syn.toLowerCase().includes(q))) return true;
   if (entry.authors.some((a) => a.toLowerCase().includes(q))) return true;
   if (entry.genres.some((g) => g.toLowerCase().includes(q))) return true;
+  if (entry.customTags?.some((t) => t.toLowerCase().includes(q))) return true;
   return false;
 }
 
@@ -96,6 +97,16 @@ export function formatMediaType(raw: string | null): string | null {
     .split(/\s+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(" ");
+}
+
+export function formatRemainingChapters(
+  chaptersRead: number,
+  chaptersTotal: number | null,
+): string | null {
+  if (chaptersTotal === null || chaptersTotal <= 0) return null;
+  const remaining = chaptersTotal - chaptersRead;
+  if (remaining <= 0) return null;
+  return `${remaining} ch left`;
 }
 
 export type PlanToReadSectionId = PublishingStatus | "unknown";

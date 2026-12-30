@@ -94,6 +94,7 @@ export interface MangaEntry {
   userStartDate?: string | null;
   userFinishDate?: string | null;
   readUrl?: string | null;
+  customTags?: string[];
 }
 
 export interface CatalogManga {
@@ -126,6 +127,7 @@ export interface MangaPatch {
   readUrl?: string | null;
   userStartDate?: string | null;
   userFinishDate?: string | null;
+  customTags?: string[] | null;
 }
 
 export interface AnimeEntry {
@@ -162,6 +164,9 @@ export interface AnimeEntry {
   userStartDate?: string | null;
   userFinishDate?: string | null;
   mediaType?: string | null;
+  broadcastDay?: string | null;
+  broadcastTime?: string | null;
+  customTags?: string[];
 }
 
 export interface CatalogAnime {
@@ -217,6 +222,7 @@ export interface AnimePatch {
   userStartDate?: string | null;
   userFinishDate?: string | null;
   mediaType?: string | null;
+  customTags?: string[] | null;
 }
 
 export interface RelatedMediaItem {
@@ -297,11 +303,20 @@ export interface PlaybackState {
   episode: number;
   playerName: string;
   rawTitle: string;
+  parsedTitle?: string | null;
   isPaused: boolean;
   remainingSecs: number;
   totalDelaySecs: number;
   committed: boolean;
   isRewatch: boolean;
+}
+
+export interface UnmatchedPlayback {
+  rawTitle: string;
+  parsedTitle: string;
+  parsedEpisode: number | null;
+  playerName: string;
+  isPaused: boolean;
 }
 
 export interface TorrentItem {

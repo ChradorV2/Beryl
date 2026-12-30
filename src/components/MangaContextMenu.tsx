@@ -2,16 +2,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BookOpen,
+  Check,
   Download,
   ExternalLink,
   Info,
   Plus,
   RotateCcw,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { tauriApi } from "../lib/tauri";
 import type { MangaEntry } from "../lib/types";
 import { useAppStore } from "../store/appStore";
+import {
+  MANGA_TAG_SUGGESTIONS,
+  normalizeCustomTags,
+  toggleCustomTag,
+} from "./CustomTagEditor";
 
 export interface MangaContextMenuProps {
   entry: MangaEntry;
@@ -22,6 +29,7 @@ export interface MangaContextMenuProps {
 
 export function MangaContextMenu({ entry, x, y, onClose }: MangaContextMenuProps) {
   const setSelectedMangaId = useAppStore((s) => s.setSelectedMangaId);
+  const mangaList = useAppStore((s) => s.mangaList);
   const openTorrentsSearch = useAppStore((s) => s.openTorrentsSearch);
   const updateMangaProgress = useAppStore((s) => s.updateMangaProgress);
   const removeMangaEntry = useAppStore((s) => s.removeMangaEntry);
@@ -126,6 +134,25 @@ export function MangaContextMenu({ entry, x, y, onClose }: MangaContextMenuProps
     } catch (err) {
       addToast({
         title: "Failed to start reread",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    }
+  };
+
+  const quickTags = normalizeCustomTags([
+    ...(entry.customTags ?? []),
+    ...MANGA_TAG_SUGGESTIONS,
+    ...mangaList.flatMap((m) => m.customTags ?? []),
+  ]).slice(0, 6);
+
+  const handleToggleTag = async (tag: string) => {
+    const nextTags = toggleCustomTag(entry.customTags ?? [], tag);
+    try {
+      await updateMangaProgress(entry.id, { customTags: nextTags });
+    } catch (err) {
+      addToast({
+        title: "Failed to update tags",
         description: err instanceof Error ? err.message : String(err),
         variant: "error",
       });
@@ -252,6 +279,39 @@ export function MangaContextMenu({ entry, x, y, onClose }: MangaContextMenuProps
         <RotateCcw strokeWidth={1.5} className="h-3.5 w-3.5 text-[#5CC2D6]" />
         <span>Start new reread</span>
       </button>
+
+      <div className="my-1 border-t border-[#76C6D8]/[0.12]" />
+
+      <div className="px-3 py-1.5" data-testid="context-menu-tags">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#758D9D]">
+          <Tag strokeWidth={1.5} className="h-3 w-3 text-[#67D0E4]" />
+          <span>Tags</span>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {quickTags.map((tag) => {
+            const active = (entry.customTags ?? []).some(
+              (t) => t.toLowerCase() === tag.toLowerCase(),
+            );
+            return (
+              <button
+                key={tag}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={active}
+                onClick={() => void handleToggleTag(tag)}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors ${
+                  active
+                    ? "border-[#38A3B8]/50 bg-[#143641] text-[#8CE6F7]"
+                    : "border-[#76C6D8]/16 bg-[#0F181F] text-[#9BB0BE] hover:border-[#67D0E4]/40 hover:text-[#EDF4F7]"
+                }`}
+              >
+                {active && <Check strokeWidth={2} className="h-2.5 w-2.5" />}
+                <span>{tag}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="my-1 border-t border-[#76C6D8]/[0.12]" />
 

@@ -265,3 +265,167 @@ export function computeTimeframeMangaStats(
     topGenres: buildTopGenres(matched),
   };
 }
+
+export interface ActivityHeatmapDay {
+  dateKey: string;
+  label: string;
+  episodes: number;
+  chapters: number;
+  total: number;
+  level: 0 | 1 | 2 | 3 | 4;
+  inRange: boolean;
+}
+
+export interface ActivityHeatmapMonthLabel {
+  weekIndex: number;
+  label: string;
+}
+
+export interface ActivityHeatmapData {
+  weeks: ActivityHeatmapDay[][];
+  monthLabels: ActivityHeatmapMonthLabel[];
+  totalEpisodes: number;
+  totalChapters: number;
+  activeDays: number;
+  longestStreak: number;
+}
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function activityLevel(total: number): 0 | 1 | 2 | 3 | 4 {
+  if (total <= 0) return 0;
+  if (total <= 2) return 1;
+  if (total <= 5) return 2;
+  if (total <= 9) return 3;
+  return 4;
+}
+
+export function buildActivityHeatmap(
+  historyEvents: HistoryEvent[],
+  now: Date = new Date(),
+): ActivityHeatmapData {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const rangeStart = new Date(today);
+  rangeStart.setDate(today.getDate() - 364);
+
+  // Align grid start to the Sunday on or before rangeStart
+  const gridStart = new Date(rangeStart);
+  gridStart.setDate(rangeStart.getDate() - rangeStart.getDay());
+
+  const countsByDay = new Map<string, { episodes: number; chapters: number }>();
+
+  for (const ev of historyEvents) {
+    if (!Number.isFinite(ev.timestamp) || ev.timestamp <= 0) continue;
+    const evDate = new Date(ev.timestamp * 1000);
+    const evDay = new Date(evDate.getFullYear(), evDate.getMonth(), evDate.getDate());
+    if (evDay < rangeStart || evDay > today) continue;
+
+    const kind = ev.kind.toLowerCase();
+    const details = ev.details;
+    let epAdd = 0;
+    let chAdd = 0;
+
+    if (kind.startsWith("manga_")) {
+      if (kind === "manga_chapter" || details.includes("Chapter")) {
+        const delta = parseHistoryDelta(details);
+        chAdd = delta !== null ? delta : 1;
+      }
+    } else if (
+      kind === "episode" ||
+      kind === "progress" ||
+      kind.includes("playback") ||
+      details.includes("Episode")
+    ) {
+      const delta = parseHistoryDelta(details);
+      epAdd = delta !== null ? delta : kind === "episode" ? 1 : 0;
+    }
+
+    if (epAdd <= 0 && chAdd <= 0) continue;
+    const key = toLocalDateKey(evDay);
+    const prev = countsByDay.get(key) ?? { episodes: 0, chapters: 0 };
+    prev.episodes += epAdd;
+    prev.chapters += chAdd;
+    countsByDay.set(key, prev);
+  }
+
+  const labelFormatter = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short" });
+
+  const weeks: ActivityHeatmapDay[][] = [];
+  const monthLabels: ActivityHeatmapMonthLabel[] = [];
+  let totalEpisodes = 0;
+  let totalChapters = 0;
+  let activeDays = 0;
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let lastMonthSeen = -1;
+
+  const cursor = new Date(gridStart);
+  let weekIndex = 0;
+
+  while (cursor <= today) {
+    const week: ActivityHeatmapDay[] = [];
+    for (let dow = 0; dow < 7; dow += 1) {
+      const cellDate = new Date(cursor);
+      const inRange = cellDate >= rangeStart && cellDate <= today;
+      const dateKey = toLocalDateKey(cellDate);
+      const counts = inRange ? countsByDay.get(dateKey) : undefined;
+      const episodes = counts?.episodes ?? 0;
+      const chapters = counts?.chapters ?? 0;
+      const total = episodes + chapters;
+
+      if (inRange) {
+        totalEpisodes += episodes;
+        totalChapters += chapters;
+        if (total > 0) {
+          activeDays += 1;
+          currentStreak += 1;
+          if (currentStreak > longestStreak) longestStreak = currentStreak;
+        } else {
+          currentStreak = 0;
+        }
+
+        const month = cellDate.getMonth();
+        if (month !== lastMonthSeen && (dow === 0 || cellDate.getDate() <= 7)) {
+          const prevLabel = monthLabels[monthLabels.length - 1];
+          if (!prevLabel || weekIndex - prevLabel.weekIndex >= 3) {
+            monthLabels.push({ weekIndex, label: monthFormatter.format(cellDate) });
+          }
+          lastMonthSeen = month;
+        }
+      }
+
+      week.push({
+        dateKey,
+        label: labelFormatter.format(cellDate),
+        episodes,
+        chapters,
+        total,
+        level: inRange ? activityLevel(total) : 0,
+        inRange,
+      });
+
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    weeks.push(week);
+    weekIndex += 1;
+  }
+
+  return {
+    weeks,
+    monthLabels,
+    totalEpisodes,
+    totalChapters,
+    activeDays,
+    longestStreak,
+  };
+}

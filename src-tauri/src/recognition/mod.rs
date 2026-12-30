@@ -10,6 +10,7 @@ use chrono::Utc;
 use crate::db::Database;
 use crate::models::{
     AnimeEntry, AnimeStatus, HistoryEvent, PendingSyncOp, PlaybackState, ServiceKind,
+    UnmatchedPlayback,
 };
 use crate::recognition::relations::RelationTable;
 
@@ -49,6 +50,9 @@ struct ActiveSession {
 struct UnmatchedMediaCache {
     player_name: String,
     raw_title: String,
+    parsed_title: String,
+    parsed_episode: Option<u32>,
+    is_paused: bool,
     checked_at_secs: u64,
 }
 
@@ -58,7 +62,9 @@ pub struct PlaybackTracker {
     active: Option<ActiveSession>,
     dismissed: Option<(i64, u32)>,
     dismissed_media: Option<(String, String)>,
+    dismissed_unmatched: Option<(String, String)>,
     last_unmatched: Option<UnmatchedMediaCache>,
+    last_tick_now_secs: u64,
 }
 
 impl PlaybackTracker {
@@ -72,10 +78,33 @@ impl PlaybackTracker {
         self.active.as_ref().map(|s| s.state.clone())
     }
 
+    /// Returns the currently detected unmatched media if active and not dismissed.
+    pub fn current_unmatched(&self) -> Option<UnmatchedPlayback> {
+        if self.active.is_some() {
+            return None;
+        }
+        let u = self.last_unmatched.as_ref()?;
+        if self
+            .dismissed_unmatched
+            .as_ref()
+            .is_some_and(|(p, t)| p == &u.player_name && t == &u.raw_title)
+        {
+            return None;
+        }
+        Some(UnmatchedPlayback {
+            raw_title: u.raw_title.clone(),
+            parsed_title: u.parsed_title.clone(),
+            parsed_episode: u.parsed_episode,
+            player_name: u.player_name.clone(),
+            is_paused: u.is_paused,
+        })
+    }
+
     /// Clears cached unmatched/dismissed title lookups (e.g. after library or override edits).
     pub fn invalidate_cache(&mut self) {
         self.last_unmatched = None;
         self.dismissed_media = None;
+        self.dismissed_unmatched = None;
     }
 
     /// Advances or initializes the active playback session from a detector snapshot at `now_secs`.
@@ -86,6 +115,7 @@ impl PlaybackTracker {
         db: &Database,
         relations: &RelationTable,
     ) -> TrackerAction {
+        self.last_tick_now_secs = now_secs;
         let Some(media) = detected else {
             return self.clear_all();
         };
@@ -131,18 +161,22 @@ impl PlaybackTracker {
         }
 
         // Fast path: recently unmatched (player, title) stays cached until TTL expires or invalidated.
-        if self.last_unmatched.as_ref().is_some_and(|u| {
-            u.player_name == media.player_name
+        if let Some(u) = self.last_unmatched.as_mut() {
+            if u.player_name == media.player_name
                 && u.raw_title == media.raw_title
                 && now_secs.saturating_sub(u.checked_at_secs) < UNMATCHED_CACHE_TTL_SECS
-        }) {
-            return self.clear_active_and_dismissed();
+            {
+                u.is_paused = media.is_paused;
+                return self.clear_active_and_dismissed();
+            }
         }
 
         let parsed = parser::parse_media_title_with_extensions(
             &media.raw_title,
             &settings.video_extensions,
         );
+        let parsed_title = parsed.title.clone();
+        let parsed_episode = parsed.episode;
         let Ok(entries) = db.list_anime(settings.active_service, None) else {
             return TrackerAction::None;
         };
@@ -153,6 +187,9 @@ impl PlaybackTracker {
             self.last_unmatched = Some(UnmatchedMediaCache {
                 player_name: media.player_name,
                 raw_title: media.raw_title,
+                parsed_title,
+                parsed_episode,
+                is_paused: media.is_paused,
                 checked_at_secs: now_secs,
             });
             return self.clear_active_and_dismissed();
@@ -161,12 +198,16 @@ impl PlaybackTracker {
             self.last_unmatched = Some(UnmatchedMediaCache {
                 player_name: media.player_name,
                 raw_title: media.raw_title,
+                parsed_title,
+                parsed_episode,
+                is_paused: media.is_paused,
                 checked_at_secs: now_secs,
             });
             return self.clear_active_and_dismissed();
         };
 
         self.last_unmatched = None;
+        self.dismissed_unmatched = None;
 
         let session_key = (entry.id, matched.episode);
         if self.dismissed == Some(session_key) {
@@ -201,6 +242,7 @@ impl PlaybackTracker {
                 episode: matched.episode,
                 player_name: media.player_name,
                 raw_title: media.raw_title,
+                parsed_title: Some(parsed_title),
                 is_paused: media.is_paused,
                 remaining_secs: delay,
                 total_delay_secs: delay,
@@ -314,6 +356,68 @@ impl PlaybackTracker {
         }
     }
 
+    /// Hides the current unmatched playback title until the player switches titles or stops.
+    pub fn dismiss_unmatched(&mut self) {
+        if let Some(u) = self.last_unmatched.as_ref() {
+            self.dismissed_unmatched = Some((u.player_name.clone(), u.raw_title.clone()));
+        }
+    }
+
+    /// Manually binds the currently playing (active or unmatched) media to a chosen anime & episode.
+    pub fn manual_match(
+        &mut self,
+        entry: &AnimeEntry,
+        episode: u32,
+        db: &Database,
+    ) -> Result<Option<PlaybackState>> {
+        let (player_name, raw_title, parsed_title, is_paused) =
+            if let Some(active) = self.active.as_ref() {
+                (
+                    active.state.player_name.clone(),
+                    active.state.raw_title.clone(),
+                    active.state.parsed_title.clone(),
+                    active.state.is_paused,
+                )
+            } else if let Some(u) = self.last_unmatched.as_ref() {
+                (
+                    u.player_name.clone(),
+                    u.raw_title.clone(),
+                    Some(u.parsed_title.clone()),
+                    u.is_paused,
+                )
+            } else {
+                return Ok(None);
+            };
+
+        let delay = db.load_settings()?.recognition_delay_secs;
+        let ep = episode.max(1);
+        let state = PlaybackState {
+            anime_id: entry.id,
+            anime_title: entry.title.clone(),
+            cover_url: entry.cover_url.clone(),
+            episode: ep,
+            player_name,
+            raw_title,
+            parsed_title,
+            is_paused,
+            remaining_secs: delay,
+            total_delay_secs: delay,
+            committed: false,
+            is_rewatch: ep <= entry.episodes_watched,
+        };
+
+        self.last_unmatched = None;
+        self.dismissed = None;
+        self.dismissed_media = None;
+        self.dismissed_unmatched = None;
+        self.active = Some(ActiveSession {
+            state: state.clone(),
+            elapsed_secs: 0,
+            last_tick_secs: self.last_tick_now_secs,
+        });
+        Ok(Some(state))
+    }
+
     fn clear_active_and_dismissed(&mut self) -> TrackerAction {
         self.dismissed = None;
         self.dismissed_media = None;
@@ -326,6 +430,7 @@ impl PlaybackTracker {
 
     pub fn clear_all(&mut self) -> TrackerAction {
         self.last_unmatched = None;
+        self.dismissed_unmatched = None;
         self.clear_active_and_dismissed()
     }
 }
@@ -435,6 +540,9 @@ mod tests {
             user_start_date: None,
             user_finish_date: None,
             media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: Vec::new(),
         })
         .unwrap()
     }
@@ -849,6 +957,9 @@ mod tests {
                 user_start_date: None,
             user_finish_date: None,
             media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: Vec::new(),
             })
             .unwrap();
 
@@ -941,5 +1052,56 @@ mod tests {
             tracker.tick(Some(media(other, false)), 45, &db, &relations),
             TrackerAction::Updated(st) if st.anime_id == bocchi_id && st.episode == 1
         ));
+    }
+
+    #[test]
+    fn manual_match_binds_unmatched_playback_and_continues_countdown() {
+        let db = Database::open_in_memory().unwrap();
+        let mut settings = db.load_settings().unwrap();
+        settings.recognition_delay_secs = 60;
+        db.save_settings(&settings).unwrap();
+
+        let id = seed_anime(
+            &db,
+            "52991",
+            Some(52991),
+            "Sousou no Frieren",
+            AnimeStatus::Watching,
+            5,
+            Some(28),
+        );
+        let relations = RelationTable::bundled();
+        let mut tracker = PlaybackTracker::new();
+
+        let mystery = "[SubsPlease] Completely Unrelated Alias - 06.mkv";
+        assert_eq!(
+            tracker.tick(Some(media(mystery, false)), 10, &db, &relations),
+            TrackerAction::None
+        );
+
+        let unmatched = tracker
+            .current_unmatched()
+            .expect("unmatched media should be reported");
+        assert_eq!(unmatched.parsed_episode, Some(6));
+        assert_eq!(unmatched.raw_title, mystery);
+
+        let entry = db.get_anime(id).unwrap().unwrap();
+        let bound = tracker
+            .manual_match(&entry, 6, &db)
+            .unwrap()
+            .expect("manual_match should bind session");
+        assert_eq!(bound.anime_id, id);
+        assert_eq!(bound.episode, 6);
+        assert_eq!(bound.remaining_secs, 60);
+        assert!(tracker.current_unmatched().is_none());
+
+        // Subsequent poll with the same raw title advances the manually bound session.
+        match tracker.tick(Some(media(mystery, false)), 25, &db, &relations) {
+            TrackerAction::Updated(st) => {
+                assert_eq!(st.anime_id, id);
+                assert_eq!(st.remaining_secs, 45);
+            }
+            other => panic!("expected Updated advancing manual session, got {other:?}"),
+        }
     }
 }

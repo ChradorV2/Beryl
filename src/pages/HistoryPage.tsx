@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
+import { ReliablePoster } from "../components/ReliablePoster";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { tauriApi } from "../lib/tauri";
-import type { HistoryEvent } from "../lib/types";
+import type { AnimeEntry, HistoryEvent, MangaEntry } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 
 type HistorySection = "media" | "activity";
@@ -124,6 +125,20 @@ export function HistoryPage() {
   }, [loadHistory, animeList, mangaList]);
 
   const activeSourceList = section === "media" ? mediaEvents : activityEvents;
+
+  const { animeById, animeByTitle, mangaByTitle } = useMemo(() => {
+    const byId = new Map<number, AnimeEntry>();
+    const byTitle = new Map<string, AnimeEntry>();
+    for (const entry of animeList) {
+      byId.set(entry.id, entry);
+      byTitle.set(entry.title.toLowerCase(), entry);
+    }
+    const mByTitle = new Map<string, MangaEntry>();
+    for (const entry of mangaList) {
+      mByTitle.set(entry.title.toLowerCase(), entry);
+    }
+    return { animeById: byId, animeByTitle: byTitle, mangaByTitle: mByTitle };
+  }, [animeList, mangaList]);
 
   const filteredEvents = useMemo(() => {
     const localNeedle = searchQuery.trim().toLowerCase();
@@ -304,6 +319,31 @@ export function HistoryPage() {
             const actionLabel = normalizeKindLabel(event.kind);
             const sourceLabel = event.source.trim().toLowerCase() || "manual";
             const dotClass = SOURCE_DOT_CLASSES[sourceLabel] ?? "bg-[#758D9D]";
+            const isMangaEvent = event.animeId === null && event.kind.startsWith("manga_");
+            const matchedAnime =
+              !isMangaEvent && !isSystemActivityEvent(event)
+                ? (event.animeId !== null ? animeById.get(event.animeId) : undefined) ??
+                  animeByTitle.get(event.animeTitle.toLowerCase()) ??
+                  null
+                : null;
+            const matchedManga = isMangaEvent
+              ? mangaByTitle.get(event.animeTitle.toLowerCase()) ?? null
+              : null;
+            const targetAnimeId = event.animeId ?? matchedAnime?.id ?? null;
+            const coverTarget =
+              matchedAnime !== null
+                ? {
+                    coverUrl: matchedAnime.coverUrl,
+                    title: matchedAnime.title,
+                    onClick: () => setSelectedAnimeId(matchedAnime.id),
+                  }
+                : matchedManga !== null
+                  ? {
+                      coverUrl: matchedManga.coverUrl,
+                      title: matchedManga.title,
+                      onClick: () => setSelectedMangaId(matchedManga.id),
+                    }
+                  : null;
 
             return (
               <div
@@ -312,54 +352,57 @@ export function HistoryPage() {
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute top-5 -left-[17px] h-2 w-2 rotate-45 ring-2 ring-[#0F171D] ${dotClass}`}
+                  className={`absolute top-1/2 -left-[17px] h-2 w-2 -translate-y-1/2 rotate-45 ring-2 ring-[#0F171D] ${dotClass}`}
                 />
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    {(() => {
-                      const matchedManga =
-                        event.animeId === null && event.kind.startsWith("manga_")
-                          ? mangaList.find(
-                              (m) =>
-                                m.title.toLowerCase() === event.animeTitle.toLowerCase(),
-                            ) ?? null
-                          : null;
-                      if (event.animeId !== null) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedAnimeId(event.animeId)}
-                            className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
-                          >
-                            {event.animeTitle}
-                          </button>
-                        );
-                      }
-                      if (matchedManga !== null) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMangaId(matchedManga.id)}
-                            className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
-                          >
-                            {event.animeTitle}
-                          </button>
-                        );
-                      }
-                      return (
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {coverTarget && (
+                    <button
+                      type="button"
+                      onClick={coverTarget.onClick}
+                      aria-label={`Open ${coverTarget.title} details`}
+                      data-testid={`history-cover-${event.id}`}
+                      className="relative h-12 w-8 shrink-0 overflow-hidden rounded border border-[#76C6D8]/20 bg-[#0A1014] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67D0E4]/65"
+                    >
+                      <ReliablePoster
+                        coverUrl={coverTarget.coverUrl}
+                        title={coverTarget.title}
+                        className="h-full w-full"
+                      />
+                    </button>
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      {targetAnimeId !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAnimeId(targetAnimeId)}
+                          className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+                        >
+                          {event.animeTitle}
+                        </button>
+                      ) : matchedManga !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMangaId(matchedManga.id)}
+                          className="font-display truncate text-left text-[15px] font-semibold text-[#EDF4F7] transition-colors duration-150 hover:text-[#67D0E4]"
+                        >
+                          {event.animeTitle}
+                        </button>
+                      ) : (
                         <span className="font-display truncate text-[15px] font-semibold text-[#EDF4F7]">
                           {event.animeTitle}
                         </span>
-                      );
-                    })()}
+                      )}
 
-                    <span className="font-mono text-xs text-[#758D9D]">
-                      {actionLabel} · {sourceLabel}
-                    </span>
+                      <span className="font-mono text-xs text-[#758D9D]">
+                        {actionLabel} · {sourceLabel}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#9BB0BE]">{event.details}</p>
                   </div>
-
-                  <p className="text-xs text-[#9BB0BE]">{event.details}</p>
                 </div>
 
                 <div

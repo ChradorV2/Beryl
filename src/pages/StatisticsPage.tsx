@@ -3,7 +3,9 @@ import { RefreshCw } from "lucide-react";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import {
+  type ActivityHeatmapDay,
   type StatisticsTimeframe,
+  buildActivityHeatmap,
   computeTimeframeAnimeStats,
   computeTimeframeMangaStats,
 } from "../lib/statsHelpers";
@@ -96,6 +98,7 @@ export function StatisticsPage() {
     cached?.mangaStats ?? null,
   );
   const [historyEvents, setHistoryEvents] = useState<HistoryEvent[]>([]);
+  const [hoveredDay, setHoveredDay] = useState<ActivityHeatmapDay | null>(null);
   const [isLoading, setIsLoading] = useState(!cached?.stats);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
@@ -114,7 +117,7 @@ export function StatisticsPage() {
       const [animeNext, mangaRes, historyRes] = await Promise.all([
         tauriApi.getStatistics(),
         tauriApi.getMangaStatistics().catch(() => EMPTY_MANGA_STATS),
-        tauriApi.getHistory(1000, "media").catch(() => []),
+        tauriApi.getHistory(2500, "media").catch(() => []),
       ]);
       if (seq !== requestSeqRef.current) return;
       setAllTimeStats(animeNext);
@@ -178,6 +181,28 @@ export function StatisticsPage() {
   );
 
   const hoursWatched = stats ? stats.estimatedDaysWatched * 24 : 0;
+
+  const heatmap = useMemo(() => buildActivityHeatmap(historyEvents), [historyEvents]);
+
+  const HEATMAP_LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
+    0: "bg-[#111B22] border-[#76C6D8]/[0.09]",
+    1: "bg-[#16424E] border-[#38A3B8]/30",
+    2: "bg-[#1F6A7B] border-[#4DB7CC]/40",
+    3: "bg-[#2F99AE] border-[#67D0E4]/50",
+    4: "bg-[#67D0E4] border-[#A5F0FF]/70",
+  };
+
+  const formatHeatmapDayTooltip = (day: ActivityHeatmapDay): string => {
+    if (day.total === 0) return `${day.label} · No episodes or chapters logged`;
+    const parts: string[] = [];
+    if (day.episodes > 0) {
+      parts.push(`${day.episodes} ${day.episodes === 1 ? "episode" : "episodes"} watched`);
+    }
+    if (day.chapters > 0) {
+      parts.push(`${day.chapters} ${day.chapters === 1 ? "chapter" : "chapters"} read`);
+    }
+    return `${day.label} · ${parts.join(" · ")}`;
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -258,6 +283,126 @@ export function StatisticsPage() {
         </div>
       ) : stats ? (
         <>
+          {/* --- DAILY WATCH/READ ACTIVITY HEATMAP --- */}
+          <section
+            aria-label="Daily watch and read activity"
+            data-testid="activity-heatmap"
+            className="mineral-panel flex flex-col gap-4 p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
+                  Watch &amp; Read Activity
+                </h2>
+                <p className="mt-0.5 text-xs text-[#758D9D]">
+                  Last 12 months from local history
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
+                <span className="mineral-clasp bg-[#0B1217] px-2.5 py-1 text-[#8CE6F7]">
+                  {heatmap.totalEpisodes} ep
+                </span>
+                <span className="mineral-clasp bg-[#0B1217] px-2.5 py-1 text-[#B7C7FA]">
+                  {heatmap.totalChapters} ch
+                </span>
+                <span className="mineral-clasp bg-[#0B1217] px-2.5 py-1 text-[#9BB0BE]">
+                  {heatmap.activeDays} active {heatmap.activeDays === 1 ? "day" : "days"}
+                </span>
+                {heatmap.longestStreak > 1 && (
+                  <span className="mineral-clasp bg-[#0B1217] px-2.5 py-1 text-[#7BE8B4]">
+                    {heatmap.longestStreak}d best streak
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto pb-1">
+              <div className="inline-flex flex-col gap-1.5">
+                <div className="relative ml-8 h-4 text-[10px] font-mono text-[#758D9D]">
+                  {heatmap.monthLabels.map((m) => (
+                    <span
+                      key={`${m.weekIndex}-${m.label}`}
+                      style={{ left: `${m.weekIndex * 15}px` }}
+                      className="absolute top-0 whitespace-nowrap"
+                    >
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <div className="grid grid-rows-7 gap-[3px] pt-[1px] font-mono text-[10px] leading-3 text-[#758D9D]">
+                    <span className="h-3" />
+                    <span className="h-3">Mon</span>
+                    <span className="h-3" />
+                    <span className="h-3">Wed</span>
+                    <span className="h-3" />
+                    <span className="h-3">Fri</span>
+                    <span className="h-3" />
+                  </div>
+
+                  <div
+                    className="flex gap-[3px]"
+                    onMouseLeave={() => setHoveredDay(null)}
+                  >
+                    {heatmap.weeks.map((week, wIdx) => (
+                      <div key={wIdx} className="grid grid-rows-7 gap-[3px]">
+                        {week.map((day) => {
+                          if (!day.inRange) {
+                            return (
+                              <span
+                                key={day.dateKey}
+                                aria-hidden="true"
+                                className="h-3 w-3 rounded-[2px] opacity-0"
+                              />
+                            );
+                          }
+                          const tooltip = formatHeatmapDayTooltip(day);
+                          return (
+                            <button
+                              key={day.dateKey}
+                              type="button"
+                              data-testid={`heatmap-cell-${day.dateKey}`}
+                              data-level={day.level}
+                              title={tooltip}
+                              aria-label={tooltip}
+                              onMouseEnter={() => setHoveredDay(day)}
+                              onFocus={() => setHoveredDay(day)}
+                              onBlur={() => setHoveredDay(null)}
+                              className={`h-3 w-3 rounded-[2px] border transition-transform duration-100 hover:scale-125 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#67D0E4] ${HEATMAP_LEVEL_CLASSES[day.level]}`}
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#76C6D8]/[0.08] pt-3 text-xs">
+              <span
+                data-testid="heatmap-hover-readout"
+                className="font-mono text-[11px] text-[#9BB0BE]"
+              >
+                {hoveredDay
+                  ? formatHeatmapDayTooltip(hoveredDay)
+                  : "Hover or focus a day to see episodes watched and chapters read"}
+              </span>
+              <div className="flex items-center gap-1.5 font-mono text-[10px] text-[#758D9D]">
+                <span>Less</span>
+                {([0, 1, 2, 3, 4] as const).map((lvl) => (
+                  <span
+                    key={lvl}
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 rounded-[2px] border ${HEATMAP_LEVEL_CLASSES[lvl]}`}
+                  />
+                ))}
+                <span>More</span>
+              </div>
+            </div>
+          </section>
+
           {/* --- ANIME STATISTICS --- */}
           <section aria-label="Anime statistics" className="flex flex-col gap-5">
             <div className="flex items-baseline justify-between border-b border-[#76C6D8]/[0.1] pb-2">

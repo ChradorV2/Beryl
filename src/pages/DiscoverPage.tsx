@@ -363,12 +363,16 @@ export function DiscoverPage() {
         seasonYear: number;
         seasonPage?: number;
         hideAlreadyOnList?: boolean;
+        mySeasonLineupOnly?: boolean;
       }>("discover"),
     [],
   );
 
   const [hideAlreadyOnList, setHideAlreadyOnList] = useState<boolean>(
     cached?.hideAlreadyOnList ?? false,
+  );
+  const [mySeasonLineupOnly, setMySeasonLineupOnly] = useState<boolean>(
+    cached?.mySeasonLineupOnly ?? false,
   );
 
   const trackedAnimeLookup = useMemo(() => {
@@ -746,6 +750,7 @@ export function DiscoverPage() {
       seasonYear,
       seasonPage,
       hideAlreadyOnList,
+      mySeasonLineupOnly,
     }),
     [
       keywordDraft,
@@ -772,6 +777,7 @@ export function DiscoverPage() {
       seasonYear,
       seasonPage,
       hideAlreadyOnList,
+      mySeasonLineupOnly,
     ],
   );
   usePersistTabState("discover", tabSnapshot);
@@ -853,10 +859,17 @@ export function DiscoverPage() {
     [topMangaItems, topMangaPage, topMangaPageMeta.perPage, hideAlreadyOnList, isMangaTracked],
   );
 
-  const visibleSeasonItems = useMemo(
-    () => (hideAlreadyOnList ? seasonItems.filter((item) => !isAnimeTracked(item)) : seasonItems),
-    [hideAlreadyOnList, seasonItems, isAnimeTracked],
+  const mySeasonLineupCount = useMemo(
+    () => seasonItems.filter((item) => isAnimeTracked(item)).length,
+    [seasonItems, isAnimeTracked],
   );
+
+  const visibleSeasonItems = useMemo(() => {
+    if (mySeasonLineupOnly) {
+      return seasonItems.filter((item) => isAnimeTracked(item));
+    }
+    return hideAlreadyOnList ? seasonItems.filter((item) => !isAnimeTracked(item)) : seasonItems;
+  }, [mySeasonLineupOnly, hideAlreadyOnList, seasonItems, isAnimeTracked]);
 
   const hiddenCountForActiveTab = useMemo(() => {
     if (!hideAlreadyOnList) return 0;
@@ -941,7 +954,15 @@ export function DiscoverPage() {
           <button
             type="button"
             aria-pressed={hideAlreadyOnList}
-            onClick={() => setHideAlreadyOnList((v) => !v)}
+            onClick={() =>
+              setHideAlreadyOnList((v) => {
+                const next = !v;
+                if (next && mySeasonLineupOnly) {
+                  setMySeasonLineupOnly(false);
+                }
+                return next;
+              })
+            }
             title="Hide anime and manga already in your list"
             className={`gem-btn gem-btn-sm h-10 gap-1.5 px-3 text-xs whitespace-nowrap ${
               hideAlreadyOnList ? "gem-btn-beryl" : ""
@@ -1657,6 +1678,31 @@ export function DiscoverPage() {
                     >
                       Upcoming
                     </button>
+                    <button
+                      type="button"
+                      data-testid="my-season-lineup-toggle"
+                      aria-pressed={mySeasonLineupOnly}
+                      title="Show only seasonal titles already on your list"
+                      onClick={() => {
+                        setMySeasonLineupOnly((prev) => {
+                          const next = !prev;
+                          if (next && hideAlreadyOnList) {
+                            setHideAlreadyOnList(false);
+                          }
+                          return next;
+                        });
+                      }}
+                      className={`gem-btn gem-btn-sm h-9 gap-1.5 px-3 text-xs ${
+                        mySeasonLineupOnly ? "gem-btn-emerald" : ""
+                      }`}
+                    >
+                      <span>My Season Lineup</span>
+                      {seasonItems.length > 0 && (
+                        <span className="font-mono text-[11px] tabular-nums opacity-85">
+                          ({mySeasonLineupCount})
+                        </span>
+                      )}
+                    </button>
                   </div>
                 );
               })()}
@@ -1701,21 +1747,39 @@ export function DiscoverPage() {
           ) : (
             <>
               {visibleSeasonItems.length === 0 ? (
-                <div className="mineral-panel flex flex-col items-start p-8">
-                  <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
-                    All titles on this page are already in your list
-                  </h2>
-                  <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
-                    Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setHideAlreadyOnList(false)}
-                    className="gem-btn mt-4 h-8 px-3 text-xs"
-                  >
-                    Show tracked titles
-                  </button>
-                </div>
+                mySeasonLineupOnly ? (
+                  <div className="mineral-panel flex flex-col items-start p-8">
+                    <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                      None of the shows on this page are in your lineup
+                    </h2>
+                    <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                      Turn off &ldquo;My Season Lineup&rdquo; or check another page to browse the full seasonal chart
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setMySeasonLineupOnly(false)}
+                      className="gem-btn mt-4 h-8 px-3 text-xs"
+                    >
+                      Show full season
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mineral-panel flex flex-col items-start p-8">
+                    <h2 className="font-display text-base font-semibold text-[#EDF4F7]">
+                      All titles on this page are already in your list
+                    </h2>
+                    <p className="mt-1 max-w-md text-sm text-[#9BB0BE]">
+                      Turn off &ldquo;Hide on list&rdquo; or continue to the next page to see more titles
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setHideAlreadyOnList(false)}
+                      className="gem-btn mt-4 h-8 px-3 text-xs"
+                    >
+                      Show tracked titles
+                    </button>
+                  </div>
+                )
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
                   {visibleSeasonItems.map((item) => (

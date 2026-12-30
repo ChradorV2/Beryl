@@ -43,6 +43,7 @@ import {
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
 import { CopyTitleButton } from "./CopyTitleButton";
+import { ANIME_TAG_SUGGESTIONS, CustomTagEditor } from "./CustomTagEditor";
 import { DualProgressBar } from "./DualProgressBar";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
@@ -79,6 +80,7 @@ export function AnimeDetailModal() {
   const [numTimesRewatched, setNumTimesRewatched] = useState(0);
   const [userStartDate, setUserStartDate] = useState("");
   const [userFinishDate, setUserFinishDate] = useState("");
+  const [customTags, setCustomTags] = useState<string[]>([]);
   const [trackingSaveStatus, setTrackingSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   const [assignedFolder, setAssignedFolder] = useState("");
@@ -168,6 +170,7 @@ export function AnimeDetailModal() {
         setNumTimesRewatched(payload.entry.numTimesRewatched ?? 0);
         setUserStartDate(payload.entry.userStartDate ?? "");
         setUserFinishDate(payload.entry.userFinishDate ?? "");
+        setCustomTags(payload.entry.customTags ?? []);
         const initialFolder = payload.override?.assignedFolder ?? "";
         setAssignedFolder(initialFolder);
         lastSavedFolderRef.current = initialFolder.trim();
@@ -381,6 +384,9 @@ export function AnimeDetailModal() {
       }
       if (patch.notes !== undefined) {
         lastSavedNotesRef.current = (updated.notes ?? "").trim();
+      }
+      if (patch.customTags !== undefined) {
+        setCustomTags(updated.customTags ?? []);
       }
       setTrackingSaveStatus("saved");
       if (trackingSavedTimerRef.current !== null) {
@@ -1204,6 +1210,19 @@ export function AnimeDetailModal() {
                     className="mineral-input w-full px-3 py-2 text-sm"
                   />
                 </label>
+
+                <CustomTagEditor
+                  tags={customTags}
+                  suggestions={[
+                    ...ANIME_TAG_SUGGESTIONS,
+                    ...animeList.flatMap((a) => a.customTags ?? []),
+                  ]}
+                  ariaLabelPrefix="Anime custom tags"
+                  onChange={(nextTags) => {
+                    setCustomTags(nextTags);
+                    void persistTrackingPatch({ customTags: nextTags });
+                  }}
+                />
               </section>
 
               {entry.malId && (

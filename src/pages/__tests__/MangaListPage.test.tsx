@@ -298,6 +298,10 @@ describe("MangaListPage & MangaDetailModal", () => {
 
     expect(meanScore.parentElement).toBe(nyaaBtn.parentElement);
     expect(meanScore.parentElement).not.toBe(decBtn.parentElement);
+    expect(
+      meanScore.parentElement!.compareDocumentPosition(decBtn.parentElement!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(nyaaBtn).not.toHaveClass("w-full");
 
     expect(readBtn).toHaveClass("w-full");
