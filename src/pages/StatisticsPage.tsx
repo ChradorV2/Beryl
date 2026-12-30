@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Calendar, Flame, RefreshCw, Trophy } from "lucide-react";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import {
@@ -8,6 +8,8 @@ import {
   buildActivityHeatmap,
   computeTimeframeAnimeStats,
   computeTimeframeMangaStats,
+  computeYearInReview,
+  getAvailableReviewYears,
 } from "../lib/statsHelpers";
 import { tauriApi } from "../lib/tauri";
 import type { HistoryEvent, LibraryStats, MangaStats } from "../lib/types";
@@ -184,6 +186,24 @@ export function StatisticsPage() {
 
   const heatmap = useMemo(() => buildActivityHeatmap(historyEvents), [historyEvents]);
 
+  const reviewYears = useMemo(
+    () => getAvailableReviewYears(animeList, mangaList, historyEvents),
+    [animeList, mangaList, historyEvents],
+  );
+  const [selectedReviewYear, setSelectedReviewYear] = useState<number>(
+    () => new Date().getFullYear(),
+  );
+  useEffect(() => {
+    if (reviewYears.length > 0 && !reviewYears.includes(selectedReviewYear)) {
+      setSelectedReviewYear(reviewYears[0]);
+    }
+  }, [reviewYears, selectedReviewYear]);
+
+  const yearReview = useMemo(
+    () => computeYearInReview(selectedReviewYear, animeList, mangaList, historyEvents),
+    [selectedReviewYear, animeList, mangaList, historyEvents],
+  );
+
   const HEATMAP_LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
     0: "bg-[#111B22] border-[#76C6D8]/[0.09]",
     1: "bg-[#16424E] border-[#38A3B8]/30",
@@ -283,6 +303,167 @@ export function StatisticsPage() {
         </div>
       ) : stats ? (
         <>
+          {/* --- YEAR IN REVIEW RECAP --- */}
+          <section
+            aria-label="Year in Review"
+            data-testid="year-in-review"
+            className="mineral-panel flex flex-col gap-5 p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Calendar strokeWidth={1.5} className="h-4 w-4 text-[#67D0E4]" />
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[#EDF4F7]">
+                    Year in Review · {yearReview.year}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#758D9D]">
+                    Annual recap of finished titles, watch hours, chapters read, and top picks
+                  </p>
+                </div>
+              </div>
+              <select
+                aria-label="Select Year in Review"
+                value={selectedReviewYear}
+                onChange={(e) => setSelectedReviewYear(Number.parseInt(e.target.value, 10))}
+                className="mineral-input h-8 px-3 font-mono text-xs font-medium tabular-nums"
+              >
+                {reviewYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="mineral-slab p-3.5">
+                <p className="text-[11px] text-[#758D9D]">Titles Finished</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#EDF4F7]">
+                  {yearReview.animeFinished.length + yearReview.mangaFinished.length}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#9BB0BE]">
+                  {yearReview.animeFinished.length} anime · {yearReview.mangaFinished.length} manga
+                </p>
+              </div>
+              <div className="mineral-slab p-3.5">
+                <p className="text-[11px] text-[#758D9D]">Hours Watched</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#8CE6F7]">
+                  {yearReview.hoursWatched.toFixed(1)}h
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#9BB0BE]">
+                  {yearReview.episodesWatched} episodes
+                </p>
+              </div>
+              <div className="mineral-slab p-3.5">
+                <p className="text-[11px] text-[#758D9D]">Chapters Read</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#B7C7FA]">
+                  {yearReview.chaptersRead}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#9BB0BE]">
+                  {yearReview.mangaFinished.length} completed manga
+                </p>
+              </div>
+              <div className="mineral-slab p-3.5">
+                <p className="flex items-center gap-1 text-[11px] text-[#758D9D]">
+                  <Flame strokeWidth={1.5} className="h-3 w-3 text-[#ECC06D]" />
+                  <span>Busiest Day</span>
+                </p>
+                {yearReview.busiestDay ? (
+                  <>
+                    <p className="mt-1 font-mono text-sm font-semibold text-[#ECC06D]">
+                      {yearReview.busiestDay.label}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#9BB0BE]">
+                      {yearReview.busiestDay.episodes} ep · {yearReview.busiestDay.chapters} ch
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs text-[#758D9D]">No daily history</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="mineral-well space-y-2 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#C7D7E0]">
+                  <Trophy strokeWidth={1.5} className="h-3.5 w-3.5 text-[#ECC06D]" />
+                  <span>Top-Rated Picks</span>
+                </p>
+                {yearReview.topAnimePicks.length === 0 && yearReview.topMangaPicks.length === 0 ? (
+                  <p className="text-xs text-[#758D9D]">No scored titles in {yearReview.year}</p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs">
+                    {[
+                      ...yearReview.topAnimePicks.map((a) => ({
+                        key: `a-${a.id}`,
+                        title: a.title,
+                        score: a.score,
+                        kind: "Anime",
+                      })),
+                      ...yearReview.topMangaPicks.map((m) => ({
+                        key: `m-${m.id}`,
+                        title: m.title,
+                        score: m.score,
+                        kind: "Manga",
+                      })),
+                    ]
+                      .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+                      .slice(0, 5)
+                      .map((pick) => (
+                        <li
+                          key={pick.key}
+                          className="flex items-center justify-between gap-2 text-[#E5EFF4]"
+                        >
+                          <span className="truncate">{pick.title}</span>
+                          <span
+                            className={`shrink-0 font-mono font-semibold tabular-nums ${getScoreColorClass(pick.score)}`}
+                          >
+                            {pick.score.toFixed(0)}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="mineral-well space-y-2 p-3.5">
+                <p className="text-xs font-medium text-[#C7D7E0]">Top Genres</p>
+                {yearReview.topGenres.length === 0 ? (
+                  <p className="text-xs text-[#758D9D]">No genre data for {yearReview.year}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {yearReview.topGenres.map((g) => (
+                      <span
+                        key={g.genre}
+                        className="mineral-clasp bg-[#0B1217] px-2 py-0.5 text-xs text-[#C7D7E0]"
+                      >
+                        {g.genre} <span className="font-mono text-[#758D9D]">{g.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="mineral-well space-y-2 p-3.5">
+                <p className="text-xs font-medium text-[#C7D7E0]">Top Studios</p>
+                {yearReview.topStudios.length === 0 ? (
+                  <p className="text-xs text-[#758D9D]">No studio data for {yearReview.year}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {yearReview.topStudios.map((s) => (
+                      <span
+                        key={s.studio}
+                        className="mineral-clasp bg-[#0B1217] px-2 py-0.5 text-xs text-[#8CE6F7]"
+                      >
+                        {s.studio} <span className="font-mono text-[#758D9D]">{s.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
           {/* --- DAILY WATCH/READ ACTIVITY HEATMAP --- */}
           <section
             aria-label="Daily watch and read activity"

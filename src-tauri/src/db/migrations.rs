@@ -191,6 +191,17 @@ ALTER TABLE anime_entries ADD COLUMN custom_tags_json TEXT NOT NULL DEFAULT '[]'
 ALTER TABLE manga_entries ADD COLUMN custom_tags_json TEXT NOT NULL DEFAULT '[]';
 "#;
 
+const SCHEMA_V12: &str = r#"
+CREATE TABLE IF NOT EXISTS anime_overrides (
+    anime_id INTEGER PRIMARY KEY,
+    assigned_folder TEXT,
+    custom_aliases_json TEXT NOT NULL DEFAULT '[]',
+    FOREIGN KEY(anime_id) REFERENCES anime_entries(id) ON DELETE CASCADE
+);
+ALTER TABLE anime_overrides ADD COLUMN episode_offset INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE anime_overrides ADD COLUMN ignore_patterns_json TEXT NOT NULL DEFAULT '[]';
+"#;
+
 /// Applies pending SQLite schema migrations to `conn`.
 pub fn run(conn: &Connection) -> Result<()> {
     const MIGRATIONS: &[(u32, &str)] = &[
@@ -205,6 +216,7 @@ pub fn run(conn: &Connection) -> Result<()> {
         (9, SCHEMA_V9),
         (10, SCHEMA_V10),
         (11, SCHEMA_V11),
+        (12, SCHEMA_V12),
     ];
 
     let current_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;

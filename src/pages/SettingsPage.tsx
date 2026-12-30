@@ -74,6 +74,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   libraryFolders: [],
   liveWatchEnabled: true,
   videoExtensions: [".mkv", ".mp4", ".avi", ".webm", ".mov"],
+  libraryIgnorePatterns: ["PV", "CM", "Menu", "Trailer"],
   recognitionEnabled: true,
   recognitionDelaySecs: 120,
   recognitionSilentUpdate: true,
@@ -87,6 +88,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   qbittorrentUsername: null,
   qbittorrentPassword: null,
   qbittorrentSavePath: null,
+  qbittorrentAnimeCategory: null,
+  qbittorrentMangaCategory: null,
+  qbittorrentAnimeTag: null,
+  qbittorrentMangaTag: null,
   minimizeToTray: true,
   launchOnStartup: false,
   startMinimized: false,
@@ -281,6 +286,21 @@ export function SettingsPage() {
   const [qbitSavePath, setQbitSavePath] = useState(
     storeSettings?.qbittorrentSavePath ?? "",
   );
+  const [libraryIgnorePatternsText, setLibraryIgnorePatternsText] = useState(
+    (storeSettings?.libraryIgnorePatterns ?? DEFAULT_SETTINGS.libraryIgnorePatterns ?? []).join(", "),
+  );
+  const [qbitAnimeCategory, setQbitAnimeCategory] = useState(
+    storeSettings?.qbittorrentAnimeCategory ?? "",
+  );
+  const [qbitMangaCategory, setQbitMangaCategory] = useState(
+    storeSettings?.qbittorrentMangaCategory ?? "",
+  );
+  const [qbitAnimeTag, setQbitAnimeTag] = useState(
+    storeSettings?.qbittorrentAnimeTag ?? "",
+  );
+  const [qbitMangaTag, setQbitMangaTag] = useState(
+    storeSettings?.qbittorrentMangaTag ?? "",
+  );
 
   // Application cache & updater state
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
@@ -296,6 +316,9 @@ export function SettingsPage() {
     setDraft(next);
     setAnilistClientId(next.anilistClientId ?? "");
     setVideoExtensionsText(next.videoExtensions.join(", "));
+    setLibraryIgnorePatternsText(
+      (next.libraryIgnorePatterns ?? DEFAULT_SETTINGS.libraryIgnorePatterns ?? []).join(", "),
+    );
     setAllowedPlayersText(next.allowedPlayers.join(", "));
     setBlockedProcessesText(next.blockedProcesses.join(", "));
     setNyaaBaseUrl(next.nyaaBaseUrl);
@@ -303,6 +326,10 @@ export function SettingsPage() {
     setQbitUsername(next.qbittorrentUsername ?? "");
     setQbitPassword(next.qbittorrentPassword ?? "");
     setQbitSavePath(next.qbittorrentSavePath ?? "");
+    setQbitAnimeCategory(next.qbittorrentAnimeCategory ?? "");
+    setQbitMangaCategory(next.qbittorrentMangaCategory ?? "");
+    setQbitAnimeTag(next.qbittorrentAnimeTag ?? "");
+    setQbitMangaTag(next.qbittorrentMangaTag ?? "");
   }, []);
 
   const lastPersistedRef = useRef<AppSettings | null>(storeSettings);
@@ -434,6 +461,7 @@ export function SettingsPage() {
     ...draft,
     anilistClientId: anilistClientId.trim() || null,
     videoExtensions: parseCsvList(videoExtensionsText),
+    libraryIgnorePatterns: parseCsvList(libraryIgnorePatternsText),
     allowedPlayers: parseCsvList(allowedPlayersText),
     blockedProcesses: parseCsvList(blockedProcessesText),
     nyaaBaseUrl: nyaaBaseUrl.trim() || "https://nyaa.si",
@@ -441,6 +469,10 @@ export function SettingsPage() {
     qbittorrentUsername: qbitUsername.trim() || null,
     qbittorrentPassword: qbitPassword || null,
     qbittorrentSavePath: qbitSavePath.trim() || null,
+    qbittorrentAnimeCategory: qbitAnimeCategory.trim() || null,
+    qbittorrentMangaCategory: qbitMangaCategory.trim() || null,
+    qbittorrentAnimeTag: qbitAnimeTag.trim() || null,
+    qbittorrentMangaTag: qbitMangaTag.trim() || null,
     ...overrides,
   });
 
@@ -1208,6 +1240,32 @@ export function SettingsPage() {
             className={`${inputClass} font-mono`}
           />
         </label>
+
+        <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
+          <span>Ignore filename patterns (comma-separated, skips extras during scan)</span>
+          <input
+            type="text"
+            aria-label="Global filename ignore patterns"
+            value={libraryIgnorePatternsText}
+            onChange={(e) => {
+              const value = e.target.value;
+              setLibraryIgnorePatternsText(value);
+              scheduleAutoSave(
+                buildCurrentSettings({ libraryIgnorePatterns: parseCsvList(value) }),
+              );
+            }}
+            onBlur={(e) =>
+              persistIfChanged(
+                buildCurrentSettings({ libraryIgnorePatterns: parseCsvList(e.target.value) }),
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+            placeholder="PV, CM, Menu, Trailer"
+            className={`${inputClass} font-mono`}
+          />
+        </label>
       </div>
     </div>
   );
@@ -1799,6 +1857,98 @@ export function SettingsPage() {
               )}
             </div>
           </div>
+
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
+            <span>Anime Category (optional)</span>
+            <input
+              type="text"
+              aria-label="qBittorrent Anime Category"
+              value={qbitAnimeCategory}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitAnimeCategory(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentAnimeCategory: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({ qbittorrentAnimeCategory: e.target.value.trim() || null }),
+                )
+              }
+              placeholder="beryl-anime"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
+            <span>Manga Category (optional)</span>
+            <input
+              type="text"
+              aria-label="qBittorrent Manga Category"
+              value={qbitMangaCategory}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitMangaCategory(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentMangaCategory: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({ qbittorrentMangaCategory: e.target.value.trim() || null }),
+                )
+              }
+              placeholder="beryl-manga"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
+            <span>Anime Tag (optional, added alongside beryl)</span>
+            <input
+              type="text"
+              aria-label="qBittorrent Anime Tag"
+              value={qbitAnimeTag}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitAnimeTag(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentAnimeTag: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({ qbittorrentAnimeTag: e.target.value.trim() || null }),
+                )
+              }
+              placeholder="beryl-anime"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-2 text-xs text-[#9BB0BE]">
+            <span>Manga Tag (optional, added alongside beryl)</span>
+            <input
+              type="text"
+              aria-label="qBittorrent Manga Tag"
+              value={qbitMangaTag}
+              onChange={(e) => {
+                const value = e.target.value;
+                setQbitMangaTag(value);
+                scheduleAutoSave(
+                  buildCurrentSettings({ qbittorrentMangaTag: value.trim() || null }),
+                );
+              }}
+              onBlur={(e) =>
+                persistIfChanged(
+                  buildCurrentSettings({ qbittorrentMangaTag: e.target.value.trim() || null }),
+                )
+              }
+              placeholder="beryl-manga"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
         </div>
       )}
     </div>

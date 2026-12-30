@@ -712,3 +712,69 @@ export function normalizeDroppedFolderPath(rawPath: string): string | null {
   }
   return cleaned.trim() || null;
 }
+
+export type EpisodeRangeFilter = "all" | "short" | "medium" | "long" | "movie";
+
+export const EPISODE_RANGE_OPTIONS: Array<{
+  id: EpisodeRangeFilter;
+  label: string;
+}> = [
+  { id: "all", label: "All Lengths" },
+  { id: "short", label: "≤ 13 eps" },
+  { id: "medium", label: "14–26 eps" },
+  { id: "long", label: "27+ eps" },
+  { id: "movie", label: "Movie" },
+];
+
+export function matchesEpisodeRange(
+  entry: { episodesTotal?: number | null; mediaType?: string | null },
+  range: EpisodeRangeFilter,
+): boolean {
+  if (range === "all") return true;
+  const format = normalizeAnimeFormat(entry.mediaType);
+  const total = entry.episodesTotal ?? null;
+
+  if (range === "movie") {
+    return format === "movie" || (format === null && total === 1);
+  }
+  if (total === null || total <= 0) return false;
+  if (range === "short") {
+    return format !== "movie" && total <= 13;
+  }
+  if (range === "medium") {
+    return total >= 14 && total <= 26;
+  }
+  return total >= 27;
+}
+
+export interface ScoreTierGroup<T> {
+  tier: number;
+  label: string;
+  entries: T[];
+}
+
+export function groupByScoreTier<T extends { score: number; title: string }>(
+  entries: T[],
+): ScoreTierGroup<T>[] {
+  const buckets = new Map<number, T[]>();
+  for (const entry of entries) {
+    const tier =
+      entry.score > 0 ? Math.min(10, Math.max(1, Math.round(entry.score))) : 0;
+    const list = buckets.get(tier) ?? [];
+    list.push(entry);
+    buckets.set(tier, list);
+  }
+
+  const orderedTiers = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+  const groups: ScoreTierGroup<T>[] = [];
+  for (const tier of orderedTiers) {
+    const items = buckets.get(tier);
+    if (!items || items.length === 0) continue;
+    groups.push({
+      tier,
+      label: tier === 0 ? "Unscored" : `${tier} / 10`,
+      entries: items,
+    });
+  }
+  return groups;
+}

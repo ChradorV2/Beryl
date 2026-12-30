@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { Play, Search, Shuffle, Tag, X } from "lucide-react";
+import { Layers, Play, Search, Shuffle, Sparkles, Tag, X } from "lucide-react";
 import { AnimeCard } from "../components/AnimeCard";
 import { AnimeCompactTable } from "../components/AnimeCompactTable";
+import { MissingSequelsDrawer } from "../components/MissingSequelsDrawer";
 import { ReliablePoster } from "../components/ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
 import {
+  EPISODE_RANGE_OPTIONS,
   type AnimeFormatFilter,
   type AnimeSortKey,
+  type EpisodeRangeFilter,
   type PlanToWatchSectionId,
   formatSeasonLabel,
+  groupByScoreTier,
   groupPlanToWatchByAiring,
   matchesAnimeSearch,
+  matchesEpisodeRange,
   normalizeAnimeFormat,
   sortAnimeEntries,
 } from "../lib/animeHelpers";
@@ -53,6 +58,8 @@ export function AnimeListPage() {
         activeBucket: ListBucket;
         ptwAiringFilter: PlanToWatchSectionId | "all";
         formatFilter?: AnimeFormatFilter;
+        episodeRangeFilter?: EpisodeRangeFilter;
+        groupByScore?: boolean;
         yearFilter?: string;
         seasonFilter?: string;
         tagFilter?: string;
@@ -70,6 +77,11 @@ export function AnimeListPage() {
   const [formatFilter, setFormatFilter] = useState<AnimeFormatFilter>(
     cached?.formatFilter ?? "all",
   );
+  const [episodeRangeFilter, setEpisodeRangeFilter] = useState<EpisodeRangeFilter>(
+    cached?.episodeRangeFilter ?? "all",
+  );
+  const [groupByScore, setGroupByScore] = useState<boolean>(cached?.groupByScore ?? false);
+  const [showMissingSequels, setShowMissingSequels] = useState(false);
   const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
   const [seasonFilter, setSeasonFilter] = useState<string>(cached?.seasonFilter ?? "all");
   const [tagFilter, setTagFilter] = useState<string>(cached?.tagFilter ?? "all");
@@ -84,6 +96,8 @@ export function AnimeListPage() {
       activeBucket,
       ptwAiringFilter,
       formatFilter,
+      episodeRangeFilter,
+      groupByScore,
       yearFilter,
       seasonFilter,
       tagFilter,
@@ -95,6 +109,8 @@ export function AnimeListPage() {
       activeBucket,
       ptwAiringFilter,
       formatFilter,
+      episodeRangeFilter,
+      groupByScore,
       yearFilter,
       seasonFilter,
       tagFilter,
@@ -181,6 +197,9 @@ export function AnimeListPage() {
           return false;
         }
       }
+      if (!matchesEpisodeRange(entry, episodeRangeFilter)) {
+        return false;
+      }
       if (supportsYearSeasonFilter) {
         if (yearFilter !== "all") {
           const entryYear =
@@ -210,6 +229,7 @@ export function AnimeListPage() {
     activeBucket,
     tagFilter,
     formatFilter,
+    episodeRangeFilter,
     supportsYearSeasonFilter,
     yearFilter,
     seasonFilter,
@@ -217,6 +237,11 @@ export function AnimeListPage() {
     localFilter,
     sortBy,
   ]);
+
+  const completedScoreTiers = useMemo(
+    () => (activeBucket === "completed" && groupByScore ? groupByScoreTier(visibleEntries) : []),
+    [activeBucket, groupByScore, visibleEntries],
+  );
 
   const planToWatchSections = useMemo(
     () => (activeBucket === "planToWatch" ? groupPlanToWatchByAiring(visibleEntries) : []),
@@ -297,6 +322,7 @@ export function AnimeListPage() {
     globalSearch.trim() ||
       localFilter.trim() ||
       formatFilter !== "all" ||
+      episodeRangeFilter !== "all" ||
       (supportsYearSeasonFilter && (yearFilter !== "all" || seasonFilter !== "all")),
   );
 
@@ -310,9 +336,20 @@ export function AnimeListPage() {
           </p>
         </div>
 
-        <span className="font-mono text-xs tabular-nums text-[#758D9D]">
-          Showing {visibleEntries.length} of {bucketCounts[activeBucket]}
-        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            data-testid="open-missing-sequels-btn"
+            onClick={() => setShowMissingSequels(true)}
+            className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+          >
+            <Sparkles strokeWidth={1.5} className="h-3.5 w-3.5 text-[#67D0E4]" />
+            <span>Missing Sequels</span>
+          </button>
+          <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+            Showing {visibleEntries.length} of {bucketCounts[activeBucket]}
+          </span>
+        </div>
       </div>
 
       <div className="mineral-well overflow-hidden p-px">
@@ -400,6 +437,34 @@ export function AnimeListPage() {
             <option value="ona">ONA</option>
             <option value="special">Special</option>
           </select>
+
+          <select
+            aria-label="Filter by episode length"
+            value={episodeRangeFilter}
+            onChange={(e) => setEpisodeRangeFilter(e.target.value as EpisodeRangeFilter)}
+            className="mineral-input h-9 px-3 text-xs font-medium"
+          >
+            {EPISODE_RANGE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          {activeBucket === "completed" && (
+            <button
+              type="button"
+              data-testid="anime-score-tier-toggle"
+              aria-pressed={groupByScore}
+              onClick={() => setGroupByScore((prev) => !prev)}
+              className={`gem-btn gem-btn-sm h-9 gap-1.5 px-3 text-xs ${
+                groupByScore ? "gem-btn-beryl" : ""
+              }`}
+            >
+              <Layers strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Group by score</span>
+            </button>
+          )}
 
           {supportsYearSeasonFilter && (
             <>
@@ -652,6 +717,7 @@ export function AnimeListPage() {
               onClick={() => {
                 setLocalFilter("");
                 setFormatFilter("all");
+                setEpisodeRangeFilter("all");
                 setYearFilter("all");
                 setSeasonFilter("all");
                 if (globalSearch) setGlobalSearch("");
@@ -714,6 +780,49 @@ export function AnimeListPage() {
           ))}
         </div>
         )
+      ) : activeBucket === "completed" && groupByScore ? (
+        <div className="flex flex-col gap-8" data-testid="anime-score-tier-view">
+          {completedScoreTiers.map((group) => (
+            <section
+              key={group.tier}
+              aria-label={`Score ${group.label}`}
+              data-testid={`anime-score-tier-${group.tier}`}
+              className="flex flex-col gap-4"
+            >
+              <div className="flex items-center gap-2 border-b border-[#76C6D8]/[0.12] pb-2">
+                {group.tier > 0 && (
+                  <ScoreIcon score={group.tier} className="h-4 w-4 shrink-0" />
+                )}
+                <h2
+                  className={`font-display text-sm font-semibold ${
+                    group.tier > 0 ? getScoreColorClass(group.tier) : "text-[#9BB0BE]"
+                  }`}
+                >
+                  {group.label}
+                </h2>
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+                  {group.entries.length}
+                </span>
+              </div>
+
+              {viewMode === "grid" ? (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {group.entries.map((entry) => (
+                    <AnimeCard key={entry.id} entry={entry} variant="grid" />
+                  ))}
+                </div>
+              ) : viewMode === "table" ? (
+                <AnimeCompactTable entries={group.entries} showStatusBadge={false} />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {group.entries.map((entry) => (
+                    <AnimeCard key={entry.id} entry={entry} variant="list" showStatusBadge={false} />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
           {visibleEntries.map((entry) => (
@@ -737,6 +846,11 @@ export function AnimeListPage() {
           ))}
         </div>
       )}
+
+      <MissingSequelsDrawer
+        open={showMissingSequels}
+        onClose={() => setShowMissingSequels(false)}
+      />
     </div>
   );
 }

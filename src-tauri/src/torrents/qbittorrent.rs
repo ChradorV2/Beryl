@@ -184,27 +184,62 @@ impl QBittorrentHandler {
     }
 
     async fn add_torrent_urls(&self, url: &str, save_path: Option<&str>) -> Result<()> {
-        match self.add_torrent_urls_once(url, save_path).await {
+        self.add_torrent_with_metadata(url, save_path, None, &[])
+            .await
+    }
+
+    /// Adds a magnet or `.torrent` URL to qBittorrent with optional save path, category, and tags.
+    pub async fn add_torrent_with_metadata(
+        &self,
+        url: &str,
+        save_path: Option<&str>,
+        category: Option<&str>,
+        extra_tags: &[String],
+    ) -> Result<()> {
+        match self
+            .add_torrent_urls_once(url, save_path, category, extra_tags)
+            .await
+        {
             Ok(()) => Ok(()),
             Err(err) if self.should_attempt_autolaunch(&err) => {
                 self.ensure_local_webui_started().await?;
-                self.add_torrent_urls_once(url, save_path).await
+                self.add_torrent_urls_once(url, save_path, category, extra_tags)
+                    .await
             }
             Err(err) => Err(err),
         }
     }
 
-    async fn add_torrent_urls_once(&self, url: &str, save_path: Option<&str>) -> Result<()> {
+    async fn add_torrent_urls_once(
+        &self,
+        url: &str,
+        save_path: Option<&str>,
+        category: Option<&str>,
+        extra_tags: &[String],
+    ) -> Result<()> {
         if self.base_url.is_empty() {
             bail!("qBittorrent base URL is not configured");
         }
         self.authenticate().await?;
 
+        let mut tags = vec![QBIT_TRACKER_TAG.to_string()];
+        for raw in extra_tags {
+            for part in raw.split(',') {
+                let clean = part.trim();
+                if !clean.is_empty() && !tags.iter().any(|t| t.eq_ignore_ascii_case(clean)) {
+                    tags.push(clean.to_string());
+                }
+            }
+        }
+
         let mut form = Form::new()
             .text("urls", url.to_string())
-            .text("tags", QBIT_TRACKER_TAG.to_string());
+            .text("tags", tags.join(","));
         if let Some(path) = save_path.map(str::trim).filter(|s| !s.is_empty()) {
             form = form.text("savepath", path.to_string());
+        }
+        if let Some(cat) = category.map(str::trim).filter(|s| !s.is_empty()) {
+            form = form.text("category", cat.to_string());
         }
 
         let add_url = format!("{}/api/v2/torrents/add", self.base_url);
@@ -232,15 +267,46 @@ impl QBittorrentHandler {
 
     /// Lists all qBittorrent torrents tagged with `beryl`.
     pub async fn list_tracked_torrents(&self) -> Result<Vec<QBitTorrentInfo>> {
+        self.fetch_torrents_internal(
+            &format!("{}/api/v2/torrents/info?tag={QBIT_TRACKER_TAG}", self.base_url),
+            false,
+            &[],
+            &[],
+        )
+        .await
+    }
+
+    /// Lists qBittorrent torrents, optionally scoped to Beryl-managed categories/tags.
+    pub async fn list_torrents(
+        &self,
+        beryl_only: bool,
+        managed_categories: &[String],
+        managed_tags: &[String],
+    ) -> Result<Vec<QBitTorrentInfo>> {
+        self.fetch_torrents_internal(
+            &format!("{}/api/v2/torrents/info", self.base_url),
+            beryl_only,
+            managed_categories,
+            managed_tags,
+        )
+        .await
+    }
+
+    async fn fetch_torrents_internal(
+        &self,
+        url: &str,
+        beryl_only: bool,
+        managed_categories: &[String],
+        managed_tags: &[String],
+    ) -> Result<Vec<QBitTorrentInfo>> {
         if self.base_url.is_empty() {
             bail!("qBittorrent base URL is not configured");
         }
         self.authenticate().await?;
 
-        let url = format!("{}/api/v2/torrents/info?tag={QBIT_TRACKER_TAG}", self.base_url);
         let resp = self
             .client
-            .get(&url)
+            .get(url)
             .send()
             .await
             .context("qBittorrent torrents/info request failed")?;
@@ -261,19 +327,37 @@ impl QBittorrentHandler {
 
         Ok(raw
             .into_iter()
-            .map(|t| QBitTorrentInfo {
-                hash: t.hash,
-                name: t.name,
-                size: t.size.max(0) as u64,
-                progress: t.progress.clamp(0.0, 1.0),
-                dlspeed: t.dlspeed.max(0) as u64,
-                upspeed: t.upspeed.max(0) as u64,
-                eta: t.eta,
-                state: t.state,
-                num_seeds: t.num_seeds,
-                num_leechs: t.num_leechs,
-                save_path: t.save_path,
+            .map(|t| {
+                let parsed_tags: Vec<String> = t
+                    .tags
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                let is_managed = is_beryl_managed_torrent(
+                    &t.category,
+                    &parsed_tags,
+                    managed_categories,
+                    managed_tags,
+                );
+                QBitTorrentInfo {
+                    hash: t.hash,
+                    name: t.name,
+                    size: t.size.max(0) as u64,
+                    progress: t.progress.clamp(0.0, 1.0),
+                    dlspeed: t.dlspeed.max(0) as u64,
+                    upspeed: t.upspeed.max(0) as u64,
+                    eta: t.eta,
+                    state: t.state,
+                    num_seeds: t.num_seeds,
+                    num_leechs: t.num_leechs,
+                    save_path: t.save_path,
+                    category: t.category,
+                    tags: parsed_tags,
+                    is_beryl_managed: is_managed,
+                }
             })
+            .filter(|t| !beryl_only || t.is_beryl_managed)
             .collect())
     }
 
@@ -412,6 +496,35 @@ struct RawQBitTorrent {
     num_leechs: i64,
     #[serde(default)]
     save_path: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    tags: String,
+}
+
+/// Returns `true` if a torrent belongs to Beryl via the `beryl` tag or any configured category/tag.
+pub fn is_beryl_managed_torrent(
+    category: &str,
+    tags: &[String],
+    managed_categories: &[String],
+    managed_tags: &[String],
+) -> bool {
+    if tags.iter().any(|t| t.eq_ignore_ascii_case(QBIT_TRACKER_TAG)) {
+        return true;
+    }
+    let cat = category.trim();
+    if !cat.is_empty()
+        && managed_categories
+            .iter()
+            .map(|c| c.trim())
+            .any(|c| !c.is_empty() && c.eq_ignore_ascii_case(cat))
+    {
+        return true;
+    }
+    managed_tags.iter().any(|mt| {
+        let trimmed = mt.trim();
+        !trimmed.is_empty() && tags.iter().any(|t| t.eq_ignore_ascii_case(trimmed))
+    })
 }
 
 #[async_trait]
@@ -997,5 +1110,28 @@ mod tests {
 
         assert!(handler.list_tracked_torrents().await.is_err());
         assert_eq!(launches.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn is_beryl_managed_torrent_checks_default_tag_custom_categories_and_tags() {
+        assert!(is_beryl_managed_torrent("", &["beryl".into()], &[], &[]));
+        assert!(is_beryl_managed_torrent(
+            "beryl-anime",
+            &[],
+            &["beryl-anime".into()],
+            &[]
+        ));
+        assert!(is_beryl_managed_torrent(
+            "",
+            &["beryl-manga".into()],
+            &[],
+            &["beryl-manga".into()]
+        ));
+        assert!(!is_beryl_managed_torrent(
+            "linux-isos",
+            &["other".into()],
+            &["beryl-anime".into()],
+            &["beryl-manga".into()]
+        ));
     }
 }

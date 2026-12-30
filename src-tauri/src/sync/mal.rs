@@ -13,9 +13,9 @@ use url::Url;
 
 use crate::db::Database;
 use crate::models::{
-    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, CatalogPage, HistoryEvent,
-    MangaEntry, MangaStatus, PendingMangaSyncOp, PendingSyncOp, PublishingStatus, RelatedMediaItem,
-    SeasonQuery, ServiceKind,
+    AiringStatus, AnimeCharacterItem, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga,
+    CatalogPage, HistoryEvent, MangaEntry, MangaStatus, PendingMangaSyncOp, PendingSyncOp,
+    PublishingStatus, RelatedMediaItem, SeasonQuery, ServiceKind,
 };
 use crate::sync::{
     anilist, build_http_client, derive_season_from_iso_date, ensure_success, non_empty,
@@ -1708,6 +1708,110 @@ pub fn parse_jikan_relations_json(body: &serde_json::Value) -> Vec<RelatedMediaI
     items
 }
 
+/// Fetches main and top supporting characters with their Japanese voice actors (Seiyuu) via Jikan v4.
+pub async fn fetch_jikan_anime_characters(mal_id: i64) -> Result<Vec<AnimeCharacterItem>> {
+    let client = build_http_client();
+    let url = format!("https://api.jikan.moe/v4/anime/{mal_id}/characters");
+    let resp = client
+        .get(&url)
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .context("failed to reach Jikan characters endpoint")?;
+    let resp = ensure_success(resp, "Jikan characters fetch").await?;
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .context("failed to parse Jikan characters JSON")?;
+    Ok(parse_jikan_characters_json(&body))
+}
+
+pub fn parse_jikan_characters_json(body: &serde_json::Value) -> Vec<AnimeCharacterItem> {
+    let Some(rows) = body.get("data").and_then(|d| d.as_array()) else {
+        return Vec::new();
+    };
+
+    let mut main_chars = Vec::new();
+    let mut supporting_chars = Vec::new();
+
+    for row in rows {
+        let Some(ch) = row.get("character") else {
+            continue;
+        };
+        let Some(character_mal_id) = ch.get("mal_id").and_then(|v| v.as_i64()) else {
+            continue;
+        };
+        let Some(name) = ch
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let role = row
+            .get("role")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Supporting")
+            .to_string();
+        let image_url = ch
+            .pointer("/images/webp/image_url")
+            .and_then(|v| v.as_str())
+            .or_else(|| ch.pointer("/images/jpg/image_url").and_then(|v| v.as_str()))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+
+        let jp_va = row
+            .get("voice_actors")
+            .and_then(|v| v.as_array())
+            .and_then(|vas| {
+                vas.iter().find(|va| {
+                    va.get("language")
+                        .and_then(|l| l.as_str())
+                        .is_some_and(|l| l.eq_ignore_ascii_case("Japanese"))
+                })
+            });
+
+        let voice_actor_name = jp_va
+            .and_then(|va| va.pointer("/person/name"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let voice_actor_image_url = jp_va
+            .and_then(|va| va.pointer("/person/images/jpg/image_url"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let voice_actor_mal_id = jp_va
+            .and_then(|va| va.pointer("/person/mal_id"))
+            .and_then(|v| v.as_i64());
+
+        let item = AnimeCharacterItem {
+            character_mal_id,
+            name: name.to_string(),
+            role: role.clone(),
+            image_url,
+            voice_actor_name,
+            voice_actor_image_url,
+            voice_actor_mal_id,
+        };
+        if role.eq_ignore_ascii_case("Main") {
+            main_chars.push(item);
+        } else {
+            supporting_chars.push(item);
+        }
+    }
+
+    main_chars.extend(supporting_chars);
+    main_chars.truncate(20);
+    main_chars
+}
+
 #[derive(Debug, Deserialize)]
 struct MalTokenResponse {
     access_token: String,
@@ -2881,5 +2985,44 @@ mod tests {
         assert!(captured
             .iter()
             .any(|r| r.target.contains("limit=30") && r.target.contains("offset=30")));
+    }
+
+    #[test]
+    fn parse_jikan_characters_json_sorts_main_first_and_picks_japanese_seiyuu() {
+        let payload = serde_json::json!({
+            "data": [
+                {
+                    "character": {
+                        "mal_id": 200,
+                        "name": "Stark",
+                        "images": { "jpg": { "image_url": "https://img/stark.jpg" } }
+                    },
+                    "role": "Supporting",
+                    "voice_actors": [
+                        { "language": "English", "person": { "mal_id": 9, "name": "English VA" } },
+                        { "language": "Japanese", "person": { "mal_id": 10, "name": "Kobayashi, Chiaki", "images": { "jpg": { "image_url": "https://img/va10.jpg" } } } }
+                    ]
+                },
+                {
+                    "character": {
+                        "mal_id": 100,
+                        "name": "Frieren",
+                        "images": { "webp": { "image_url": "https://img/frieren.webp" } }
+                    },
+                    "role": "Main",
+                    "voice_actors": [
+                        { "language": "Japanese", "person": { "mal_id": 11, "name": "Tanezaki, Atsumi", "images": { "jpg": { "image_url": "https://img/va11.jpg" } } } }
+                    ]
+                }
+            ]
+        });
+
+        let chars = parse_jikan_characters_json(&payload);
+        assert_eq!(chars.len(), 2);
+        assert_eq!(chars[0].name, "Frieren");
+        assert_eq!(chars[0].role, "Main");
+        assert_eq!(chars[0].voice_actor_name.as_deref(), Some("Tanezaki, Atsumi"));
+        assert_eq!(chars[1].name, "Stark");
+        assert_eq!(chars[1].voice_actor_name.as_deref(), Some("Kobayashi, Chiaki"));
     }
 }

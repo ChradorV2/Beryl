@@ -12,12 +12,12 @@ use crate::db::Database;
 use crate::library::{self, LibraryWatcher, ScanReport};
 use crate::media_cache::{CacheStats, MediaCache};
 use crate::models::{
-    AnimeEntry, AnimeOverride, AnimeStatus, AppSettings, CatalogAnime, CatalogManga, CatalogPage,
-    DiscoverMangaQuery, DiscoverQuery, HistoryEvent, LocalEpisode, MangaEntry, MangaPatch,
-    MangaStatus, PendingMangaSyncOp, PendingSyncOp, PlaybackState, QBitTorrentInfo,
-    RecommendedAnime, RecommendedManga, RelatedMediaItem, SeasonQuery, ServiceKind,
-    TopAnimeCategory, TopMangaCategory, TorrentDetail, TorrentItem, TorrentQuery,
-    TorrentSearchResponse, UnmatchedPlayback, UpdateCheckResult, UpdateInstallResult,
+    AnimeCharacterItem, AnimeEntry, AnimeOverride, AnimeStatus, AppSettings, CatalogAnime,
+    CatalogManga, CatalogPage, DiscoverMangaQuery, DiscoverQuery, HistoryEvent, LocalEpisode,
+    MangaEntry, MangaPatch, MangaStatus, MissingSequelItem, PendingMangaSyncOp, PendingSyncOp,
+    PlaybackState, QBitTorrentInfo, RecommendedAnime, RecommendedManga, RelatedMediaItem,
+    SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory, TorrentDetail, TorrentItem,
+    TorrentQuery, TorrentSearchResponse, UnmatchedPlayback, UpdateCheckResult, UpdateInstallResult,
 };
 use crate::recognition::relations::RelationTable;
 use crate::recognition::PlaybackTracker;
@@ -52,6 +52,7 @@ pub struct RecommendationCache {
     manga_profiles_by_mal: HashMap<(ServiceKind, i64), (i64, RichMangaProfile)>,
     manga_candidates_by_key: HashMap<String, (i64, Vec<RichMangaProfile>)>,
     relations_by_key: HashMap<String, (i64, Vec<RelatedMediaItem>)>,
+    characters_by_mal_id: HashMap<i64, (i64, Vec<AnimeCharacterItem>)>,
 }
 
 /// Shared application state managed by Tauri and passed to IPC handlers and background tasks.
@@ -505,6 +506,140 @@ pub async fn get_related_titles(
 }
 
 #[tauri::command]
+pub async fn get_anime_characters(
+    state: State<'_, AppState>,
+    mal_id: i64,
+) -> Result<Vec<AnimeCharacterItem>, String> {
+    let now = Utc::now().timestamp();
+    if let Ok(guard) = state.rec_cache.lock() {
+        if let Some((ts, cached)) = guard.characters_by_mal_id.get(&mal_id) {
+            if now - *ts <= REC_CACHE_TTL_SECS {
+                return Ok(cached.clone());
+            }
+        }
+    }
+    let items = mal::fetch_jikan_anime_characters(mal_id)
+        .await
+        .map_err(err_str)?;
+    if let Ok(mut guard) = state.rec_cache.lock() {
+        guard.characters_by_mal_id.insert(mal_id, (now, items.clone()));
+    }
+    Ok(items)
+}
+
+/// Scans `Completed` entries against `relations_by_mal` and returns direct anime sequels
+/// not yet tracked anywhere in the user's anime list.
+pub fn collect_missing_sequels(
+    all_entries: &[AnimeEntry],
+    relations_by_mal: &HashMap<i64, Vec<RelatedMediaItem>>,
+) -> Vec<MissingSequelItem> {
+    let tracked_mal_ids: HashSet<i64> = all_entries.iter().filter_map(|e| e.mal_id).collect();
+    let mut seen_sequel_ids = HashSet::new();
+    let mut missing = Vec::new();
+
+    for entry in all_entries {
+        if entry.status != AnimeStatus::Completed {
+            continue;
+        }
+        let Some(mal_id) = entry.mal_id else {
+            continue;
+        };
+        let Some(relations) = relations_by_mal.get(&mal_id) else {
+            continue;
+        };
+        for rel in relations {
+            if !rel.media_type.eq_ignore_ascii_case("anime") {
+                continue;
+            }
+            if !rel.relation.eq_ignore_ascii_case("Sequel") {
+                continue;
+            }
+            if rel.mal_id <= 0
+                || tracked_mal_ids.contains(&rel.mal_id)
+                || !seen_sequel_ids.insert(rel.mal_id)
+            {
+                continue;
+            }
+            missing.push(MissingSequelItem {
+                source_anime_id: entry.id,
+                source_title: entry.title.clone(),
+                sequel_mal_id: rel.mal_id,
+                sequel_title: rel.title.clone(),
+                relation: rel.relation.clone(),
+                format: rel.format.clone(),
+                cover_url: rel.cover_url.clone(),
+                url: rel.url.clone(),
+            });
+        }
+    }
+
+    missing.sort_by(|a, b| {
+        a.source_title
+            .to_ascii_lowercase()
+            .cmp(&b.source_title.to_ascii_lowercase())
+            .then_with(|| a.sequel_title.cmp(&b.sequel_title))
+    });
+    missing
+}
+
+#[tauri::command]
+pub async fn audit_missing_sequels(
+    state: State<'_, AppState>,
+) -> Result<Vec<MissingSequelItem>, String> {
+    let settings = state.db.load_settings().map_err(err_str)?;
+    let all_entries = state
+        .db
+        .list_anime(settings.active_service, None)
+        .map_err(err_str)?;
+    let completed_mal_ids: Vec<i64> = all_entries
+        .iter()
+        .filter(|e| e.status == AnimeStatus::Completed)
+        .filter_map(|e| e.mal_id)
+        .collect();
+
+    let now = Utc::now().timestamp();
+    let mut relations_by_mal: HashMap<i64, Vec<RelatedMediaItem>> = HashMap::new();
+    let mut to_fetch = Vec::new();
+    {
+        if let Ok(guard) = state.rec_cache.lock() {
+            for &mid in &completed_mal_ids {
+                let key = format!("anime:{mid}");
+                if let Some((ts, cached)) = guard.relations_by_key.get(&key) {
+                    if now - *ts <= REC_CACHE_TTL_SECS {
+                        relations_by_mal.insert(mid, cached.clone());
+                        continue;
+                    }
+                }
+                to_fetch.push(mid);
+            }
+        } else {
+            to_fetch.extend(completed_mal_ids.iter().copied());
+        }
+    }
+
+    if !to_fetch.is_empty() {
+        let client = build_http_client();
+        let fetched = anilist::fetch_public_relations_batch_by_mal_ids(
+            &client,
+            anilist::ANILIST_GRAPHQL_URL,
+            &to_fetch,
+        )
+        .await
+        .map_err(err_str)?;
+        if let Ok(mut guard) = state.rec_cache.lock() {
+            for (mid, rels) in &fetched {
+                guard
+                    .relations_by_key
+                    .insert(format!("anime:{mid}"), (now, rels.clone()));
+            }
+        }
+        relations_by_mal.extend(fetched);
+    }
+
+    Ok(collect_missing_sequels(&all_entries, &relations_by_mal))
+}
+
+#[tauri::command]
 pub async fn resolve_catalog_synopsis(
     state: State<'_, AppState>,
     media_type: String,
@@ -553,6 +688,30 @@ pub async fn set_anime_override(
     let _ = restart_library_watcher_async(&app_clone, &state_clone).await;
     let _ = run_library_scan_with_events(&app, &state).await;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn create_and_assign_anime_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    anime_id: i64,
+) -> Result<AnimeOverride, String> {
+    let db = Arc::clone(&state.db);
+    let updated = tokio::task::spawn_blocking(move || {
+        create_and_assign_anime_folder_in_db(&db, anime_id)
+    })
+    .await
+    .map_err(err_str)?
+    .map_err(err_str)?;
+
+    if let Ok(mut tracker) = state.tracker.lock() {
+        tracker.invalidate_cache();
+    }
+    let state_clone = state.inner().clone();
+    let app_clone = app.clone();
+    let _ = restart_library_watcher_async(&app_clone, &state_clone).await;
+    let _ = run_library_scan_with_events(&app, &state).await;
+    Ok(updated)
 }
 
 #[tauri::command]
@@ -666,6 +825,8 @@ pub async fn manual_match_playback(
     episode: u32,
     save_alias: bool,
     alias: Option<String>,
+    save_episode_offset: Option<bool>,
+    episode_offset: Option<i32>,
 ) -> Result<Option<PlaybackState>, String> {
     let entry = state
         .db
@@ -673,26 +834,37 @@ pub async fn manual_match_playback(
         .map_err(err_str)?
         .ok_or_else(|| format!("anime entry {anime_id} not found"))?;
 
-    if save_alias {
-        let trimmed_alias = alias.as_deref().map(str::trim).unwrap_or("");
-        if !trimmed_alias.is_empty() {
-            let mut override_data = state
-                .db
-                .get_override(anime_id)
-                .map_err(err_str)?
-                .unwrap_or(AnimeOverride {
-                    anime_id,
-                    assigned_folder: None,
-                    custom_aliases: Vec::new(),
-                });
+    let mut override_changed = false;
+    let should_save_offset = save_episode_offset.unwrap_or(false);
+    let trimmed_alias = alias.as_deref().map(str::trim).unwrap_or("");
+    if (save_alias && !trimmed_alias.is_empty()) || should_save_offset {
+        let mut override_data = state
+            .db
+            .get_override(anime_id)
+            .map_err(err_str)?
+            .unwrap_or(AnimeOverride {
+                anime_id,
+                ..Default::default()
+            });
+        if save_alias && !trimmed_alias.is_empty() {
             let exists = override_data
                 .custom_aliases
                 .iter()
                 .any(|existing| existing.eq_ignore_ascii_case(trimmed_alias));
             if !exists {
                 override_data.custom_aliases.push(trimmed_alias.to_string());
-                state.db.set_override(&override_data).map_err(err_str)?;
+                override_changed = true;
             }
+        }
+        if should_save_offset {
+            let next_offset = episode_offset.unwrap_or(0);
+            if override_data.episode_offset != next_offset {
+                override_data.episode_offset = next_offset;
+                override_changed = true;
+            }
+        }
+        if override_changed {
+            state.db.set_override(&override_data).map_err(err_str)?;
         }
     }
 
@@ -701,6 +873,9 @@ pub async fn manual_match_playback(
             .tracker
             .lock()
             .map_err(|_| "playback tracker lock poisoned".to_string())?;
+        if override_changed {
+            tracker.invalidate_cache();
+        }
         tracker
             .manual_match(&entry, episode, &state.db)
             .map_err(err_str)?
@@ -713,6 +888,15 @@ pub async fn manual_match_playback(
             Option::<UnmatchedPlayback>::None,
         );
     }
+
+    if override_changed {
+        let app_clone = app.clone();
+        let state_clone = state.inner().clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = run_library_scan_with_events(&app_clone, &state_clone).await;
+        });
+    }
+
     Ok(matched)
 }
 
@@ -1797,15 +1981,51 @@ pub async fn handoff_torrent(
     state: State<'_, AppState>,
     kind: String,
     target: String,
+    media_kind: Option<String>,
 ) -> Result<(), String> {
     let settings = state.db.load_settings().map_err(err_str)?;
-    let handler = resolve_torrent_handler(&settings).map_err(err_str)?;
     let save_path = settings
         .qbittorrent_save_path
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
+    if settings
+        .torrent_handoff_mode
+        .trim()
+        .eq_ignore_ascii_case("qbittorrent")
+    {
+        let qbit = resolve_qbittorrent_handler(&settings)
+            .map_err(err_str)?
+            .with_auto_launch(true);
+        let is_manga = media_kind
+            .as_deref()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("manga"));
+        let category = if is_manga {
+            settings.qbittorrent_manga_category.as_deref()
+        } else {
+            settings.qbittorrent_anime_category.as_deref()
+        };
+        let extra_tags: Vec<String> = if is_manga {
+            settings.qbittorrent_manga_tag.into_iter().collect()
+        } else {
+            settings.qbittorrent_anime_tag.into_iter().collect()
+        };
+
+        let validated = match kind.trim().to_ascii_lowercase().as_str() {
+            "magnet" => crate::torrents::system::validate_magnet_uri(&target).map_err(err_str)?,
+            "torrent" | "torrent_file" | "url" => {
+                crate::torrents::system::validate_torrent_url(&target).map_err(err_str)?
+            }
+            other => return Err(format!("unsupported torrent handoff kind: {other}")),
+        };
+        return qbit
+            .add_torrent_with_metadata(&validated, save_path, category, &extra_tags)
+            .await
+            .map_err(err_str);
+    }
+
+    let handler = resolve_torrent_handler(&settings).map_err(err_str)?;
     match kind.trim().to_ascii_lowercase().as_str() {
         "magnet" => handler
             .handoff_magnet(&target, save_path)
@@ -1822,10 +2042,32 @@ pub async fn handoff_torrent(
 #[tauri::command]
 pub async fn get_qbittorrent_downloads(
     state: State<'_, AppState>,
+    beryl_only: Option<bool>,
 ) -> Result<Vec<QBitTorrentInfo>, String> {
     let settings = state.db.load_settings().map_err(err_str)?;
     let handler = resolve_qbittorrent_handler(&settings).map_err(err_str)?;
-    handler.list_tracked_torrents().await.map_err(err_str)
+    let managed_categories: Vec<String> = [
+        settings.qbittorrent_anime_category.clone(),
+        settings.qbittorrent_manga_category.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let managed_tags: Vec<String> = [
+        settings.qbittorrent_anime_tag.clone(),
+        settings.qbittorrent_manga_tag.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    handler
+        .list_torrents(
+            beryl_only.unwrap_or(true),
+            &managed_categories,
+            &managed_tags,
+        )
+        .await
+        .map_err(err_str)
 }
 
 #[tauri::command]
@@ -1855,6 +2097,27 @@ pub async fn get_history(
     state
         .db
         .list_history_by_category(settings.active_service, limit, category.as_deref())
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn get_entity_history(
+    state: State<'_, AppState>,
+    media_type: String,
+    anime_id: Option<i64>,
+    title: String,
+    limit: Option<usize>,
+) -> Result<Vec<HistoryEvent>, String> {
+    let settings = state.db.load_settings().map_err(err_str)?;
+    state
+        .db
+        .list_entity_history(
+            settings.active_service,
+            &media_type,
+            anime_id,
+            &title,
+            limit,
+        )
         .map_err(err_str)
 }
 
@@ -3035,11 +3298,12 @@ pub async fn run_library_scan_with_events(app: &AppHandle, state: &AppState) -> 
     let join_res = tokio::task::spawn_blocking(move || {
         let _reset = AtomicBoolResetGuard(scan_flag);
         let settings = db.load_settings()?;
-        let report = library::scan_folders(
+        let report = library::scan_folders_with_ignore(
             &db,
             settings.active_service,
             &settings.library_folders,
             &settings.video_extensions,
+            &settings.library_ignore_patterns,
             &relations,
         )?;
         Ok::<(ServiceKind, ScanReport), anyhow::Error>((settings.active_service, report))
@@ -3241,6 +3505,10 @@ pub fn normalize_settings(mut settings: AppSettings) -> AppSettings {
     settings.qbittorrent_username = clean_opt(settings.qbittorrent_username);
     settings.qbittorrent_password = clean_opt(settings.qbittorrent_password);
     settings.qbittorrent_save_path = clean_opt(settings.qbittorrent_save_path);
+    settings.qbittorrent_anime_category = clean_opt(settings.qbittorrent_anime_category);
+    settings.qbittorrent_manga_category = clean_opt(settings.qbittorrent_manga_category);
+    settings.qbittorrent_anime_tag = clean_opt(settings.qbittorrent_anime_tag);
+    settings.qbittorrent_manga_tag = clean_opt(settings.qbittorrent_manga_tag);
 
     let trimmed_nyaa = settings.nyaa_base_url.trim().trim_end_matches('/').to_string();
     settings.nyaa_base_url = if trimmed_nyaa.is_empty() {
@@ -3260,6 +3528,12 @@ pub fn normalize_settings(mut settings: AppSettings) -> AppSettings {
         .into_iter()
         .map(|e| e.trim().to_string())
         .filter(|e| !e.is_empty())
+        .collect();
+    settings.library_ignore_patterns = settings
+        .library_ignore_patterns
+        .into_iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
         .collect();
     settings.allowed_players = settings
         .allowed_players
@@ -3702,8 +3976,102 @@ pub fn set_anime_override_in_db(db: &Database, override_data: AnimeOverride) -> 
             .map(|a| a.trim().to_string())
             .filter(|a| !a.is_empty())
             .collect(),
+        episode_offset: override_data.episode_offset.clamp(-5000, 5000),
+        ignore_patterns: override_data
+            .ignore_patterns
+            .into_iter()
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect(),
     };
     db.set_override(&normalized)
+}
+
+/// Sanitizes an anime title into a safe single-segment Windows folder name.
+pub fn sanitize_windows_folder_name(title: &str) -> String {
+    let replaced: String = title
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => ' ',
+            c if c.is_control() => ' ',
+            other => other,
+        })
+        .collect();
+    let collapsed = replaced
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut trimmed = collapsed
+        .trim_matches(|c: char| c == '.' || c.is_whitespace())
+        .chars()
+        .take(120)
+        .collect::<String>()
+        .trim_matches(|c: char| c == '.' || c.is_whitespace())
+        .to_string();
+
+    if trimmed.is_empty() {
+        return "Anime".to_string();
+    }
+
+    let upper = trimmed.to_ascii_uppercase();
+    let reserved = matches!(
+        upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    );
+    if reserved {
+        trimmed.push_str(" (Anime)");
+    }
+    trimmed
+}
+
+/// Creates `<PrimaryLibraryFolder>/<Sanitized Title>` on disk and binds it as `assigned_folder`.
+pub fn create_and_assign_anime_folder_in_db(db: &Database, anime_id: i64) -> Result<AnimeOverride> {
+    let entry = db
+        .get_anime(anime_id)?
+        .ok_or_else(|| anyhow!("anime entry {anime_id} not found"))?;
+    let settings = db.load_settings()?;
+    let primary_root = settings
+        .library_folders
+        .iter()
+        .map(|s| s.trim())
+        .find(|s| !s.is_empty())
+        .ok_or_else(|| {
+            anyhow!("No library folder configured. Add a primary library folder in Settings first.")
+        })?;
+
+    let folder_name = sanitize_windows_folder_name(&entry.title);
+    let target_dir = PathBuf::from(primary_root).join(folder_name);
+    std::fs::create_dir_all(&target_dir)
+        .with_context(|| format!("failed to create folder {}", target_dir.display()))?;
+
+    let mut override_data = db.get_override(anime_id)?.unwrap_or(AnimeOverride {
+        anime_id,
+        ..Default::default()
+    });
+    override_data.assigned_folder = Some(target_dir.to_string_lossy().into_owned());
+    db.set_override(&override_data)?;
+    Ok(override_data)
 }
 
 pub fn compute_statistics(entries: &[AnimeEntry]) -> LibraryStats {
@@ -3872,6 +4240,7 @@ fn emit_anime_list_updated(app: &AppHandle, service: ServiceKind, reason: &str) 
     );
     if let Some(state) = app.try_state::<AppState>() {
         crate::refresh_tray_menu(app, state.inner());
+        crate::jump_list::refresh_jump_list_async(state.db.clone());
     }
 }
 
@@ -4979,6 +5348,7 @@ mod tests {
                 anime_id: entry.id,
                 assigned_folder: Some(assigned.to_string_lossy().into_owned()),
                 custom_aliases: vec![],
+                ..Default::default()
             },
         )
         .unwrap();
@@ -5420,6 +5790,7 @@ mod tests {
             anime_id: anime.id,
             assigned_folder: Some(r"D:\Anime\Frieren".into()),
             custom_aliases: vec!["Sousou".into()],
+            ..Default::default()
         })
         .unwrap();
 
@@ -5568,5 +5939,243 @@ mod tests {
         )
         .unwrap();
         assert_eq!(tagged_manga.custom_tags, vec!["Read next", "Comfort"]);
+    }
+
+    #[test]
+    fn create_and_assign_anime_folder_sanitizes_title_and_persists_override() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open_in_memory().unwrap();
+        let settings = AppSettings {
+            active_service: ServiceKind::MyAnimeList,
+            library_folders: vec![dir.path().to_string_lossy().into_owned()],
+            ..Default::default()
+        };
+        db.save_settings(&settings).unwrap();
+
+        let entry = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogAnime {
+                service: ServiceKind::MyAnimeList,
+                service_id: "52991".into(),
+                mal_id: Some(52991),
+                title: "Re:Zero / Starting: Life?".into(),
+                title_english: None,
+                synopsis: None,
+                episodes_total: Some(25),
+                score: None,
+                genres: vec![],
+                studio: None,
+                season: None,
+                season_year: None,
+                cover_url: None,
+                banner_url: None,
+                airing_status: None,
+                start_date: None,
+                end_date: None,
+                next_airing_episode: None,
+                next_airing_at: None,
+                media_type: Some("tv".into()),
+            },
+            AnimeStatus::Watching,
+        )
+        .unwrap();
+
+        assert_eq!(
+            sanitize_windows_folder_name("Re:Zero / Starting: Life?"),
+            "Re Zero Starting Life"
+        );
+        assert_eq!(sanitize_windows_folder_name("CON"), "CON (Anime)");
+
+        let ov = create_and_assign_anime_folder_in_db(&db, entry.id).unwrap();
+        let expected_path = dir.path().join("Re Zero Starting Life");
+        assert!(expected_path.is_dir());
+        assert_eq!(
+            ov.assigned_folder.as_deref(),
+            Some(expected_path.to_string_lossy().as_ref())
+        );
+    }
+
+    #[test]
+    fn collect_missing_sequels_filters_completed_and_excludes_tracked_titles() {
+        let mut s1 = AnimeEntry {
+            id: 1,
+            service: ServiceKind::MyAnimeList,
+            service_id: "100".into(),
+            mal_id: Some(100),
+            title: "Completed Show S1".into(),
+            title_english: None,
+            title_native: None,
+            synonyms: vec![],
+            status: AnimeStatus::Completed,
+            episodes_watched: 12,
+            episodes_total: Some(12),
+            score: 9.0,
+            mean_score: None,
+            synopsis: None,
+            genres: vec![],
+            studio: None,
+            season: None,
+            season_year: None,
+            cover_url: None,
+            banner_url: None,
+            local_episodes: vec![],
+            notes: None,
+            updated_at: 100,
+            airing_status: None,
+            start_date: None,
+            end_date: None,
+            next_airing_episode: None,
+            next_airing_at: None,
+            is_rewatching: false,
+            num_times_rewatched: 0,
+            user_start_date: None,
+            user_finish_date: None,
+            media_type: None,
+            broadcast_day: None,
+            broadcast_time: None,
+            custom_tags: vec![],
+        };
+        let mut s2_tracked = s1.clone();
+        s2_tracked.id = 2;
+        s2_tracked.service_id = "200".into();
+        s2_tracked.mal_id = Some(200);
+        s2_tracked.title = "Tracked Show S1".into();
+
+        let mut s2_sequel = s1.clone();
+        s2_sequel.id = 3;
+        s2_sequel.service_id = "201".into();
+        s2_sequel.mal_id = Some(201);
+        s2_sequel.title = "Tracked Show S2".into();
+        s2_sequel.status = AnimeStatus::PlanToWatch;
+
+        let mut watching_only = s1.clone();
+        watching_only.id = 4;
+        watching_only.service_id = "300".into();
+        watching_only.mal_id = Some(300);
+        watching_only.status = AnimeStatus::Watching;
+        s1.title = "Completed Show S1".into();
+
+        let mut rels: HashMap<i64, Vec<RelatedMediaItem>> = HashMap::new();
+        rels.insert(
+            100,
+            vec![
+                RelatedMediaItem {
+                    mal_id: 101,
+                    media_type: "anime".into(),
+                    title: "Completed Show S2".into(),
+                    url: "https://myanimelist.net/anime/101".into(),
+                    relation: "Sequel".into(),
+                    format: Some("TV".into()),
+                    cover_url: None,
+                },
+                RelatedMediaItem {
+                    mal_id: 102,
+                    media_type: "manga".into(),
+                    title: "Completed Show Manga".into(),
+                    url: "https://myanimelist.net/manga/102".into(),
+                    relation: "Adaptation".into(),
+                    format: None,
+                    cover_url: None,
+                },
+            ],
+        );
+        rels.insert(
+            200,
+            vec![RelatedMediaItem {
+                mal_id: 201,
+                media_type: "anime".into(),
+                title: "Tracked Show S2".into(),
+                url: "https://myanimelist.net/anime/201".into(),
+                relation: "Sequel".into(),
+                format: Some("TV".into()),
+                cover_url: None,
+            }],
+        );
+        rels.insert(
+            300,
+            vec![RelatedMediaItem {
+                mal_id: 301,
+                media_type: "anime".into(),
+                title: "Watching Show S2".into(),
+                url: "https://myanimelist.net/anime/301".into(),
+                relation: "Sequel".into(),
+                format: Some("TV".into()),
+                cover_url: None,
+            }],
+        );
+
+        let missing = collect_missing_sequels(&[s1, s2_tracked, s2_sequel, watching_only], &rels);
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].sequel_mal_id, 101);
+        assert_eq!(missing[0].sequel_title, "Completed Show S2");
+    }
+
+    #[test]
+    fn entity_history_separates_anime_and_manga_events_cleanly() {
+        let db = Database::open_in_memory().unwrap();
+        let anime = add_anime_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogAnime {
+                service: ServiceKind::MyAnimeList,
+                service_id: "1".into(),
+                mal_id: Some(1),
+                title: "Frieren".into(),
+                title_english: None,
+                synopsis: None,
+                episodes_total: Some(28),
+                score: None,
+                genres: vec![],
+                studio: None,
+                season: None,
+                season_year: None,
+                cover_url: None,
+                banner_url: None,
+                airing_status: None,
+                start_date: None,
+                end_date: None,
+                next_airing_episode: None,
+                next_airing_at: None,
+                media_type: None,
+            },
+            AnimeStatus::Watching,
+        )
+        .unwrap();
+        let _manga = add_manga_to_list_in_db(
+            &db,
+            ServiceKind::MyAnimeList,
+            CatalogManga {
+                service: ServiceKind::MyAnimeList,
+                service_id: "10".into(),
+                mal_id: Some(10),
+                title: "Frieren".into(),
+                title_english: None,
+                synopsis: None,
+                chapters_total: None,
+                volumes_total: None,
+                score: None,
+                genres: vec![],
+                authors: vec![],
+                media_type: None,
+                publishing_status: None,
+                start_date: None,
+                end_date: None,
+                cover_url: None,
+            },
+            MangaStatus::Reading,
+        )
+        .unwrap();
+
+        let anime_events = db
+            .list_entity_history(ServiceKind::MyAnimeList, "anime", Some(anime.id), "Frieren", Some(50))
+            .unwrap();
+        let manga_events = db
+            .list_entity_history(ServiceKind::MyAnimeList, "manga", None, "Frieren", Some(50))
+            .unwrap();
+        assert_eq!(anime_events.len(), 1);
+        assert_eq!(anime_events[0].kind, "added");
+        assert_eq!(manga_events.len(), 1);
+        assert_eq!(manga_events[0].kind, "manga_added");
     }
 }

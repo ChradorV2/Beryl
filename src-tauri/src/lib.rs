@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod db;
+pub mod jump_list;
 pub mod library;
 pub mod media_cache;
 pub mod models;
@@ -269,6 +270,15 @@ pub fn run() {
             let startup_args: Vec<String> = std::env::args().collect();
             let pending_update_focus =
                 consume_pending_update_focus_marker(&data_root, chrono::Utc::now().timestamp());
+            if let Some((anime_id, episode)) = jump_list::parse_play_episode_arg(&startup_args) {
+                let db_for_play = state.db.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if let Err(err) = jump_list::play_episode_by_id(&db_for_play, anime_id, episode)
+                    {
+                        eprintln!("jump list play failed: {err}");
+                    }
+                });
+            }
             if should_show_window_on_startup(
                 initial_settings.start_minimized,
                 &startup_args,
@@ -277,6 +287,7 @@ pub fn run() {
                 show_main_window(app_handle);
             }
 
+            jump_list::refresh_jump_list_async(state.db.clone());
             spawn_playback_poller(app_handle.clone(), state.clone());
             spawn_pending_sync_retry_loop(app_handle.clone(), state.clone());
             spawn_startup_tasks(app_handle.clone(), state);
@@ -324,8 +335,11 @@ pub fn run() {
             commands::delete_anime_entry,
             commands::open_anime_folder,
             commands::get_related_titles,
+            commands::get_anime_characters,
+            commands::audit_missing_sequels,
             commands::resolve_catalog_synopsis,
             commands::set_anime_override,
+            commands::create_and_assign_anime_folder,
             commands::play_local_episode,
             commands::get_playback_state,
             commands::commit_playback_now,
@@ -355,6 +369,7 @@ pub fn run() {
             commands::get_qbittorrent_downloads,
             commands::control_qbittorrent_torrent,
             commands::get_history,
+            commands::get_entity_history,
             commands::get_statistics,
             commands::get_manga_statistics,
             commands::get_settings,
@@ -442,6 +457,9 @@ pub(crate) fn should_show_window_on_startup(
     args: &[String],
     pending_update_focus: bool,
 ) -> bool {
+    if jump_list::parse_play_episode_arg(args).is_some() {
+        return false;
+    }
     if pending_update_focus || args.iter().any(|arg| arg == "--focus") {
         return true;
     }
@@ -454,8 +472,20 @@ fn acquire_single_instance(app: &AppHandle) -> bool {
         let app_handle = app.clone();
         let rt_handle = tauri::async_runtime::handle();
         let _guard = rt_handle.inner().enter();
-        acquire_single_instance_on_pipe(SINGLE_INSTANCE_PIPE_NAME, move || {
-            show_main_window(&app_handle);
+        acquire_single_instance_on_pipe(SINGLE_INSTANCE_PIPE_NAME, move |payload| {
+            if let Some((anime_id, episode)) = jump_list::parse_pipe_play_episode_payload(&payload)
+            {
+                if let Some(state) = app_handle.try_state::<AppState>() {
+                    let db = state.db.clone();
+                    tauri::async_runtime::spawn_blocking(move || {
+                        if let Err(err) = jump_list::play_episode_by_id(&db, anime_id, episode) {
+                            eprintln!("jump list play failed: {err}");
+                        }
+                    });
+                }
+            } else {
+                show_main_window(&app_handle);
+            }
         })
     }
     #[cfg(not(target_os = "windows"))]
@@ -466,11 +496,12 @@ fn acquire_single_instance(app: &AppHandle) -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn acquire_single_instance_on_pipe<F>(pipe_name: &str, on_activate: F) -> bool
+fn acquire_single_instance_on_pipe<F>(pipe_name: &str, on_message: F) -> bool
 where
-    F: Fn() + Send + Sync + 'static,
+    F: Fn(String) + Send + Sync + 'static,
 {
     use std::io::Write;
+    use tokio::io::AsyncReadExt;
     use tokio::net::windows::named_pipe::ServerOptions;
     use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
 
@@ -488,7 +519,17 @@ where
                     // Create the replacement pipe instance BEFORE dropping the connected one
                     // so there is never an unprotected gap where a second instance could win.
                     let next = ServerOptions::new().create(&owned_pipe_name);
-                    on_activate();
+                    let mut buf = [0u8; 256];
+                    let payload = match tokio::time::timeout(
+                        Duration::from_millis(250),
+                        server.read(&mut buf),
+                    )
+                    .await
+                    {
+                        Ok(Ok(n)) if n > 0 => String::from_utf8_lossy(&buf[..n]).into_owned(),
+                        _ => String::from("ACTIVATE"),
+                    };
+                    on_message(payload);
                     match next {
                         Ok(next_server) => server = next_server,
                         Err(_) => break,
@@ -498,12 +539,20 @@ where
             true
         }
         Err(_) => {
-            unsafe {
-                let _ = AllowSetForegroundWindow(ASFW_ANY);
-            }
+            let args: Vec<String> = std::env::args().collect();
+            let outbound = if let Some((anime_id, episode)) =
+                jump_list::parse_play_episode_arg(&args)
+            {
+                jump_list::format_pipe_play_episode_payload(anime_id, episode)
+            } else {
+                unsafe {
+                    let _ = AllowSetForegroundWindow(ASFW_ANY);
+                }
+                "ACTIVATE".to_string()
+            };
             for _ in 0..10 {
                 if let Ok(mut client) = std::fs::OpenOptions::new().write(true).open(pipe_name) {
-                    let _ = client.write_all(b"ACTIVATE");
+                    let _ = client.write_all(outbound.as_bytes());
                     let _ = client.flush();
                     break;
                 }
@@ -937,12 +986,12 @@ mod tests {
         let activations = Arc::new(AtomicUsize::new(0));
         let counter = activations.clone();
 
-        let is_primary = acquire_single_instance_on_pipe(&pipe_name, move || {
+        let is_primary = acquire_single_instance_on_pipe(&pipe_name, move |_payload| {
             counter.fetch_add(1, Ordering::SeqCst);
         });
         assert!(is_primary);
 
-        let second_is_primary = acquire_single_instance_on_pipe(&pipe_name, || {});
+        let second_is_primary = acquire_single_instance_on_pipe(&pipe_name, |_payload| {});
         assert!(!second_is_primary);
 
         tokio::time::sleep(Duration::from_millis(80)).await;

@@ -676,14 +676,97 @@ pub(crate) async fn fetch_public_relations_by_mal_id(
     Ok(parse_anilist_relations_data(&data))
 }
 
+pub(crate) async fn fetch_public_relations_batch_by_mal_ids(
+    client: &reqwest::Client,
+    graphql_url: &str,
+    mal_ids: &[i64],
+) -> Result<std::collections::HashMap<i64, Vec<RelatedMediaItem>>> {
+    let mut result = std::collections::HashMap::new();
+    if mal_ids.is_empty() {
+        return Ok(result);
+    }
+
+    const BATCH_QUERY: &str = r#"
+        query ($idMals: [Int], $page: Int) {
+            Page(page: $page, perPage: 50) {
+                media(idMal_in: $idMals, type: ANIME) {
+                    idMal
+                    relations {
+                        edges {
+                            relationType(version: 2)
+                            node {
+                                id
+                                idMal
+                                type
+                                format
+                                siteUrl
+                                coverImage {
+                                    large
+                                    medium
+                                }
+                                title {
+                                    romaji
+                                    english
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    "#;
+
+    for chunk in mal_ids.chunks(50) {
+        let data = execute_graphql(
+            client,
+            graphql_url,
+            None,
+            BATCH_QUERY,
+            serde_json::json!({ "idMals": chunk, "page": 1 }),
+        )
+        .await?;
+        for (mid, rels) in parse_anilist_batch_relations_data(&data) {
+            result.insert(mid, rels);
+        }
+    }
+
+    Ok(result)
+}
+
+pub(crate) fn parse_anilist_batch_relations_data(
+    data: &serde_json::Value,
+) -> std::collections::HashMap<i64, Vec<RelatedMediaItem>> {
+    let mut out = std::collections::HashMap::new();
+    let Some(media_list) = data.pointer("/Page/media").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for media in media_list {
+        let Some(mal_id) = media.get("idMal").and_then(|v| v.as_i64()) else {
+            continue;
+        };
+        let edges = media
+            .pointer("/relations/edges")
+            .and_then(|v| v.as_array());
+        let items = edges
+            .map(|e| parse_anilist_relation_edges(e))
+            .unwrap_or_default();
+        out.insert(mal_id, items);
+    }
+    out
+}
+
 pub(crate) fn parse_anilist_relations_data(data: &serde_json::Value) -> Vec<RelatedMediaItem> {
-    let mut items = Vec::new();
     let Some(edges) = data
         .pointer("/Media/relations/edges")
         .and_then(|v| v.as_array())
     else {
-        return items;
+        return Vec::new();
     };
+    parse_anilist_relation_edges(edges)
+}
+
+fn parse_anilist_relation_edges(edges: &[serde_json::Value]) -> Vec<RelatedMediaItem> {
+    let mut items = Vec::new();
 
     for edge in edges {
         let Some(raw_rel) = edge.get("relationType").and_then(|v| v.as_str()) else {

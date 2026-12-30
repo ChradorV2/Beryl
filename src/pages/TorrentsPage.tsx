@@ -212,6 +212,15 @@ export function TorrentsPage() {
   const isQBitConfigured =
     settings?.torrentHandoffMode === "qbittorrent" &&
     Boolean(settings.qbittorrentUrl?.trim());
+  const [berylManagedOnly, setBerylManagedOnly] = useState(true);
+
+  const inferMediaKind = (itemCategory?: string): "anime" | "manga" => {
+    const raw = (itemCategory ?? category ?? "").toLowerCase();
+    if (raw.startsWith("3_") || raw.includes("literature") || raw.includes("manga")) {
+      return "manga";
+    }
+    return "anime";
+  };
 
   const fetchNyaaPageWithTotal = useCallback(async (q: TorrentQuery) => {
     try {
@@ -402,7 +411,7 @@ export function TorrentsPage() {
       }
       setDownloadsError(null);
       try {
-        const items = await tauriApi.getQbittorrentDownloads();
+        const items = await tauriApi.getQbittorrentDownloads(berylManagedOnly);
         if (!downloadsActiveRef.current || seq !== downloadsSeqRef.current) return;
         setDownloads(items);
         setQbitDownloads(items);
@@ -456,7 +465,7 @@ export function TorrentsPage() {
         }
       }
     },
-    [addToast, isQBitConfigured, refreshAnimeList, setLastScanReport, setQbitDownloads],
+    [addToast, berylManagedOnly, isQBitConfigured, refreshAnimeList, setLastScanReport, setQbitDownloads],
   );
 
   useEffect(() => {
@@ -597,7 +606,7 @@ export function TorrentsPage() {
           continue;
         }
         try {
-          await tauriApi.handoffTorrent(kind, target);
+          await tauriApi.handoffTorrent(kind, target, inferMediaKind(item.category));
           sent += 1;
         } catch {
           failed += 1;
@@ -821,12 +830,13 @@ export function TorrentsPage() {
     target: string,
     title: string,
     index: number,
+    itemCategory?: string,
   ) => {
     if (!target || busyHandoffKey !== null) return;
     const key = `${index}:${kind}`;
     setBusyHandoffKey(key);
     try {
-      await tauriApi.handoffTorrent(kind, target);
+      await tauriApi.handoffTorrent(kind, target, inferMediaKind(itemCategory));
       addToast({
         title: kind === "magnet" ? "Magnet handed off" : ".torrent handed off",
         description: title,
@@ -995,10 +1005,23 @@ export function TorrentsPage() {
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-mono text-xs tabular-nums text-[#758D9D]">
-                {downloads.length} tracked {downloads.length === 1 ? "torrent" : "torrents"} (tag:
-                beryl)
-              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+                  {downloads.length}{" "}
+                  {berylManagedOnly ? "Beryl-managed" : "total"}{" "}
+                  {downloads.length === 1 ? "torrent" : "torrents"}
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#9BB0BE]">
+                  <input
+                    type="checkbox"
+                    data-testid="qbit-beryl-only-toggle"
+                    checked={berylManagedOnly}
+                    onChange={(e) => setBerylManagedOnly(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#67D0E4]"
+                  />
+                  <span>Beryl-managed only</span>
+                </label>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1095,6 +1118,21 @@ export function TorrentsPage() {
                           >
                             {stateLabel}
                           </span>
+                          {torrent.category && (
+                            <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-2 py-0.5 font-mono text-[11px] text-[#B7C7FA]">
+                              {torrent.category}
+                            </span>
+                          )}
+                          {(torrent.tags ?? [])
+                            .filter((t) => t.toLowerCase() !== "beryl")
+                            .map((tag) => (
+                              <span
+                                key={tag}
+                                className="mineral-clasp border border-[#76C6D8]/25 bg-[#0B1217] px-2 py-0.5 font-mono text-[11px] text-[#9BB0BE]"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -1751,7 +1789,13 @@ export function TorrentsPage() {
                           type="button"
                           disabled={!item.magnetUrl || busyHandoffKey !== null}
                           onClick={() =>
-                            void handleHandoff("magnet", item.magnetUrl, item.title, idx)
+                            void handleHandoff(
+                              "magnet",
+                              item.magnetUrl,
+                              item.title,
+                              idx,
+                              item.category,
+                            )
                           }
                           className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-2.5 text-xs"
                         >
@@ -1763,7 +1807,13 @@ export function TorrentsPage() {
                           type="button"
                           disabled={!item.torrentUrl || busyHandoffKey !== null}
                           onClick={() =>
-                            void handleHandoff("torrent", item.torrentUrl, item.title, idx)
+                            void handleHandoff(
+                              "torrent",
+                              item.torrentUrl,
+                              item.title,
+                              idx,
+                              item.category,
+                            )
                           }
                           className="gem-btn gem-btn-sm h-8 gap-1.5 px-2.5 text-xs"
                         >

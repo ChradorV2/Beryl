@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { CatalogAnimeCard } from "../components/CatalogAnimeCard";
 import { CatalogMangaCard } from "../components/CatalogMangaCard";
+import {
+  EPISODE_RANGE_OPTIONS,
+  type EpisodeRangeFilter,
+  matchesEpisodeRange,
+} from "../lib/animeHelpers";
 import { readTabState, usePersistTabState } from "../lib/tabStateCache";
 import { tauriApi } from "../lib/tauri";
 import type {
@@ -343,6 +348,7 @@ export function DiscoverPage() {
         committedKeyword: string;
         selectedGenres: string[];
         formatFilter: string;
+        episodeRangeFilter?: EpisodeRangeFilter;
         seasonFilter: string;
         yearFilter: string;
         airingStatusFilter: string;
@@ -414,6 +420,9 @@ export function DiscoverPage() {
   const [committedKeyword, setCommittedKeyword] = useState(cached?.committedKeyword ?? "");
   const [selectedGenres, setSelectedGenres] = useState<string[]>(cached?.selectedGenres ?? []);
   const [formatFilter, setFormatFilter] = useState<string>(cached?.formatFilter ?? "");
+  const [episodeRangeFilter, setEpisodeRangeFilter] = useState<EpisodeRangeFilter>(
+    cached?.episodeRangeFilter ?? "all",
+  );
   const [seasonFilter, setSeasonFilter] = useState<string>(cached?.seasonFilter ?? "");
   const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "");
   const [airingStatusFilter, setAiringStatusFilter] = useState<string>(
@@ -432,6 +441,7 @@ export function DiscoverPage() {
     keywordDraft.trim().length > 0 ||
     selectedGenres.length > 0 ||
     formatFilter !== "" ||
+    episodeRangeFilter !== "all" ||
     seasonFilter !== "" ||
     yearFilter !== "" ||
     airingStatusFilter !== "" ||
@@ -512,6 +522,7 @@ export function DiscoverPage() {
     setCommittedKeyword("");
     setSelectedGenres([]);
     setFormatFilter("");
+    setEpisodeRangeFilter("all");
     setSeasonFilter("");
     setYearFilter("");
     setAiringStatusFilter("");
@@ -730,6 +741,7 @@ export function DiscoverPage() {
       committedKeyword,
       selectedGenres,
       formatFilter,
+      episodeRangeFilter,
       seasonFilter,
       yearFilter,
       airingStatusFilter,
@@ -757,6 +769,7 @@ export function DiscoverPage() {
       committedKeyword,
       selectedGenres,
       formatFilter,
+      episodeRangeFilter,
       seasonFilter,
       yearFilter,
       airingStatusFilter,
@@ -825,8 +838,13 @@ export function DiscoverPage() {
   }, [subTab, loadSeason, activeService]);
 
   const visibleSearchResults = useMemo(
-    () => (hideAlreadyOnList ? searchResults.filter((item) => !isAnimeTracked(item)) : searchResults),
-    [hideAlreadyOnList, searchResults, isAnimeTracked],
+    () =>
+      searchResults.filter((item) => {
+        if (hideAlreadyOnList && isAnimeTracked(item)) return false;
+        if (!matchesEpisodeRange(item, episodeRangeFilter)) return false;
+        return true;
+      }),
+    [hideAlreadyOnList, searchResults, isAnimeTracked, episodeRangeFilter],
   );
 
   const rankedTopItems = useMemo(
@@ -1040,6 +1058,21 @@ export function DiscoverPage() {
                 <option value="MOVIE">Movie</option>
                 <option value="OVA">OVA</option>
                 <option value="ONA">ONA</option>
+              </select>
+
+              <select
+                aria-label="Episode length filter"
+                value={episodeRangeFilter}
+                onChange={(e) =>
+                  setEpisodeRangeFilter(e.target.value as EpisodeRangeFilter)
+                }
+                className="mineral-input h-9 px-3 text-xs font-medium"
+              >
+                {EPISODE_RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
 
               <select

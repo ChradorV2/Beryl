@@ -346,18 +346,25 @@ impl Database {
     pub fn set_override(&self, override_data: &AnimeOverride) -> Result<()> {
         let conn = self.lock_conn()?;
         let aliases_json = serde_json::to_string(&override_data.custom_aliases)?;
+        let ignore_json = serde_json::to_string(&override_data.ignore_patterns)?;
         conn.execute(
             r#"
-            INSERT INTO anime_overrides (anime_id, assigned_folder, custom_aliases_json)
-            VALUES (?1, ?2, ?3)
+            INSERT INTO anime_overrides (
+                anime_id, assigned_folder, custom_aliases_json, episode_offset, ignore_patterns_json
+            )
+            VALUES (?1, ?2, ?3, ?4, ?5)
             ON CONFLICT(anime_id) DO UPDATE SET
                 assigned_folder = excluded.assigned_folder,
-                custom_aliases_json = excluded.custom_aliases_json
+                custom_aliases_json = excluded.custom_aliases_json,
+                episode_offset = excluded.episode_offset,
+                ignore_patterns_json = excluded.ignore_patterns_json
             "#,
             params![
                 override_data.anime_id,
                 override_data.assigned_folder,
                 aliases_json,
+                override_data.episode_offset,
+                ignore_json,
             ],
         )?;
         Ok(())
@@ -367,7 +374,7 @@ impl Database {
         let conn = self.lock_conn()?;
         let ov = conn
             .query_row(
-                "SELECT anime_id, assigned_folder, custom_aliases_json FROM anime_overrides WHERE anime_id = ?1",
+                "SELECT anime_id, assigned_folder, custom_aliases_json, episode_offset, ignore_patterns_json FROM anime_overrides WHERE anime_id = ?1",
                 params![anime_id],
                 row_to_override,
             )
@@ -379,7 +386,7 @@ impl Database {
         let conn = self.lock_conn()?;
         let mut stmt = conn.prepare(
             r#"
-            SELECT ao.anime_id, ao.assigned_folder, ao.custom_aliases_json
+            SELECT ao.anime_id, ao.assigned_folder, ao.custom_aliases_json, ao.episode_offset, ao.ignore_patterns_json
             FROM anime_overrides ao
             INNER JOIN anime_entries ae ON ae.id = ao.anime_id
             WHERE ae.service = ?1
@@ -546,6 +553,48 @@ impl Database {
             }
         };
         Ok(events)
+    }
+
+    pub fn list_entity_history(
+        &self,
+        service: ServiceKind,
+        media_type: &str,
+        anime_id: Option<i64>,
+        title: &str,
+        limit: Option<usize>,
+    ) -> Result<Vec<HistoryEvent>> {
+        let conn = self.lock_conn()?;
+        let lim_i64 = i64::try_from(limit.unwrap_or(200)).unwrap_or(200);
+        let normalized_kind = media_type.trim().to_ascii_lowercase();
+        if normalized_kind == "manga" {
+            let mut stmt = conn.prepare(
+                "SELECT id, service, anime_id, anime_title, kind, source, details, timestamp \
+                 FROM history_events \
+                 WHERE service = ?1 \
+                   AND (LOWER(kind) LIKE 'manga_%' OR (LOWER(kind) = 'deleted' AND LOWER(details) LIKE '%manga%')) \
+                   AND LOWER(anime_title) = LOWER(?2) \
+                 ORDER BY timestamp DESC, id DESC \
+                 LIMIT ?3",
+            )?;
+            let rows = stmt.query_map(params![service.as_str(), title.trim(), lim_i64], row_to_history)?;
+            return Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?);
+        }
+
+        let mut stmt = conn.prepare(
+            "SELECT id, service, anime_id, anime_title, kind, source, details, timestamp \
+             FROM history_events \
+             WHERE service = ?1 \
+               AND NOT (LOWER(kind) = 'sync' OR LOWER(source) IN ('sync', 'import', 'system')) \
+               AND NOT LOWER(kind) LIKE 'manga_%' \
+               AND ((?2 IS NOT NULL AND anime_id = ?2) OR LOWER(anime_title) = LOWER(?3)) \
+             ORDER BY timestamp DESC, id DESC \
+             LIMIT ?4",
+        )?;
+        let rows = stmt.query_map(
+            params![service.as_str(), anime_id, title.trim(), lim_i64],
+            row_to_history,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     pub fn enqueue_sync_op(&self, op: &PendingSyncOp) -> Result<i64> {
@@ -1166,10 +1215,13 @@ fn row_to_anime_entry(row: &Row<'_>) -> rusqlite::Result<AnimeEntry> {
 
 fn row_to_override(row: &Row<'_>) -> rusqlite::Result<AnimeOverride> {
     let aliases_raw: String = row.get(2)?;
+    let ignore_raw: String = row.get(4)?;
     Ok(AnimeOverride {
         anime_id: row.get(0)?,
         assigned_folder: row.get(1)?,
         custom_aliases: parse_json_vec(&aliases_raw, 2)?,
+        episode_offset: row.get(3)?,
+        ignore_patterns: parse_json_vec(&ignore_raw, 4)?,
     })
 }
 
@@ -1300,6 +1352,7 @@ mod tests {
             player_name: "MPC-HC".into(),
             raw_title: "Frieren - 06.mkv".into(),
             parsed_title: Some("Frieren".into()),
+            parsed_episode: Some(6),
             is_paused: false,
             remaining_secs: 120,
             total_delay_secs: 120,
@@ -1394,6 +1447,7 @@ mod tests {
             anime_id: id,
             assigned_folder: Some("D:\\Anime\\Frieren".into()),
             custom_aliases: vec!["Sousou no Frieren".into()],
+            ..Default::default()
         })
         .unwrap();
 
@@ -1436,6 +1490,7 @@ mod tests {
             anime_id: id1,
             assigned_folder: Some("D:\\Frieren".into()),
             custom_aliases: vec!["Frieren".into()],
+            ..Default::default()
         })
         .unwrap();
 

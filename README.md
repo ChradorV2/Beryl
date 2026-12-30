@@ -14,7 +14,7 @@
 
 Keep your anime and manga library organized in one quiet desktop workspace — **automatic episode detection in desktop media players, live local folder tracking, MyAnimeList two-way sync, seasonal discovery, and built-in nyaa.si torrent handoff with live qBittorrent progress.**
 
-[**⬇ Download Installer (`v1.1.11`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable ZIP**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
+[**⬇ Download Installer (`v1.1.12`)**](https://github.com/ChradorV2/Beryl/releases/latest) · [**📦 Portable ZIP**](https://github.com/ChradorV2/Beryl/releases/latest) · [**✨ Features**](#features) · [**🛠️ Build from Source**](#building-from-source)
 
 </div>
 

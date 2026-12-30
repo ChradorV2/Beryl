@@ -185,12 +185,14 @@ pub struct LocalEpisode {
     pub file_size: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AnimeOverride {
     pub anime_id: i64,
     pub assigned_folder: Option<String>,
     pub custom_aliases: Vec<String>,
+    pub episode_offset: i32,
+    pub ignore_patterns: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -233,6 +235,7 @@ pub struct AppSettings {
     pub library_folders: Vec<String>,
     pub live_watch_enabled: bool,
     pub video_extensions: Vec<String>,
+    pub library_ignore_patterns: Vec<String>,
     pub recognition_enabled: bool,
     pub recognition_delay_secs: u64,
     pub recognition_silent_update: bool,
@@ -246,6 +249,10 @@ pub struct AppSettings {
     pub qbittorrent_username: Option<String>,
     pub qbittorrent_password: Option<String>,
     pub qbittorrent_save_path: Option<String>,
+    pub qbittorrent_anime_category: Option<String>,
+    pub qbittorrent_manga_category: Option<String>,
+    pub qbittorrent_anime_tag: Option<String>,
+    pub qbittorrent_manga_tag: Option<String>,
     pub minimize_to_tray: bool,
     pub launch_on_startup: bool,
     pub start_minimized: bool,
@@ -269,6 +276,12 @@ impl Default for AppSettings {
                 ".webm".into(),
                 ".mov".into(),
             ],
+            library_ignore_patterns: vec![
+                "PV".into(),
+                "CM".into(),
+                "Menu".into(),
+                "Trailer".into(),
+            ],
             recognition_enabled: true,
             recognition_delay_secs: 120,
             recognition_silent_update: true,
@@ -282,6 +295,10 @@ impl Default for AppSettings {
             qbittorrent_username: None,
             qbittorrent_password: None,
             qbittorrent_save_path: None,
+            qbittorrent_anime_category: None,
+            qbittorrent_manga_category: None,
+            qbittorrent_anime_tag: None,
+            qbittorrent_manga_tag: None,
             minimize_to_tray: true,
             launch_on_startup: false,
             start_minimized: false,
@@ -326,6 +343,8 @@ pub struct PlaybackState {
     pub raw_title: String,
     #[serde(default)]
     pub parsed_title: Option<String>,
+    #[serde(default)]
+    pub parsed_episode: Option<u32>,
     pub is_paused: bool,
     pub remaining_secs: u64,
     pub total_delay_secs: u64,
@@ -446,6 +465,12 @@ pub struct QBitTorrentInfo {
     pub num_seeds: i64,
     pub num_leechs: i64,
     pub save_path: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub is_beryl_managed: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -683,4 +708,29 @@ pub struct RelatedMediaItem {
     pub format: Option<String>,
     #[serde(default)]
     pub cover_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AnimeCharacterItem {
+    pub character_mal_id: i64,
+    pub name: String,
+    pub role: String,
+    pub image_url: Option<String>,
+    pub voice_actor_name: Option<String>,
+    pub voice_actor_image_url: Option<String>,
+    pub voice_actor_mal_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MissingSequelItem {
+    pub source_anime_id: i64,
+    pub source_title: String,
+    pub sequel_mal_id: i64,
+    pub sequel_title: String,
+    pub relation: String,
+    pub format: Option<String>,
+    pub cover_url: Option<String>,
+    pub url: String,
 }

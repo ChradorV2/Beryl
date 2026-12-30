@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
+  FolderPlus,
   HardDrive,
   Play,
   Plus,
@@ -42,9 +43,11 @@ import {
   type RelatedMediaItem,
 } from "../lib/types";
 import { useAppStore } from "../store/appStore";
+import { AnimeCharactersSection } from "./AnimeCharactersSection";
 import { CopyTitleButton } from "./CopyTitleButton";
 import { ANIME_TAG_SUGGESTIONS, CustomTagEditor } from "./CustomTagEditor";
 import { DualProgressBar } from "./DualProgressBar";
+import { EntityHistorySection } from "./EntityHistorySection";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
@@ -86,6 +89,10 @@ export function AnimeDetailModal() {
   const [assignedFolder, setAssignedFolder] = useState("");
   const [customAliases, setCustomAliases] = useState<string[]>([]);
   const [aliasDraft, setAliasDraft] = useState("");
+  const [episodeOffset, setEpisodeOffset] = useState<number>(0);
+  const [ignorePatterns, setIgnorePatterns] = useState<string[]>([]);
+  const [ignorePatternDraft, setIgnorePatternDraft] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [overrideSaveStatus, setOverrideSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const notesDebounceRef = useRef<number | null>(null);
   const folderDebounceRef = useRef<number | null>(null);
@@ -175,7 +182,10 @@ export function AnimeDetailModal() {
         setAssignedFolder(initialFolder);
         lastSavedFolderRef.current = initialFolder.trim();
         setCustomAliases(payload.override?.customAliases ?? []);
+        setEpisodeOffset(payload.override?.episodeOffset ?? 0);
+        setIgnorePatterns(payload.override?.ignorePatterns ?? []);
         setAliasDraft("");
+        setIgnorePatternDraft("");
 
         if (payload.entry.malId) {
           setIsLoadingRelated(true);
@@ -335,6 +345,8 @@ export function AnimeDetailModal() {
         setAssignedFolder(nextFolder);
         lastSavedFolderRef.current = nextFolder.trim();
         setCustomAliases(refreshed.override?.customAliases ?? []);
+        setEpisodeOffset(refreshed.override?.episodeOffset ?? 0);
+        setIgnorePatterns(refreshed.override?.ignorePatterns ?? []);
       })
       .catch(() => {});
     return () => {
@@ -412,17 +424,38 @@ export function AnimeDetailModal() {
     openRelatedMediaInApp(rel);
   };
 
-  const persistOverrides = async (nextFolder: string, nextAliases: string[]) => {
+  const persistOverrides = async (
+    nextFolder: string,
+    nextAliases: string[],
+    nextOffset: number = episodeOffset,
+    nextIgnorePatterns: string[] = ignorePatterns,
+  ) => {
     if (!entry) return;
     const targetId = entry.id;
     const trimmedFolder = nextFolder.trim();
     lastSavedFolderRef.current = trimmedFolder;
     setOverrideSaveStatus("saving");
-    const overridePayload = {
+    const cleanOffset = Number.isFinite(nextOffset) ? Math.trunc(nextOffset) : 0;
+    const overridePayload: {
+      animeId: number;
+      assignedFolder: string | null;
+      customAliases: string[];
+      episodeOffset?: number;
+      ignorePatterns?: string[];
+    } = {
       animeId: targetId,
       assignedFolder: trimmedFolder ? trimmedFolder : null,
       customAliases: nextAliases,
     };
+    if (cleanOffset !== 0 || (detail?.override?.episodeOffset ?? 0) !== 0) {
+      overridePayload.episodeOffset = cleanOffset;
+    }
+    if (
+      nextIgnorePatterns.length > 0 ||
+      (detail?.override?.ignorePatterns?.length ?? 0) > 0
+    ) {
+      overridePayload.ignorePatterns = nextIgnorePatterns;
+    }
 
     try {
       await tauriApi.setAnimeOverride(overridePayload);
@@ -512,6 +545,49 @@ export function AnimeDetailModal() {
         description: "Type or paste the folder path directly into Assigned Folder.",
         variant: "info",
       });
+    }
+  };
+
+  const handleAddIgnorePattern = () => {
+    const trimmed = ignorePatternDraft.trim();
+    if (!trimmed) return;
+    const exists = ignorePatterns.some((p) => p.toLowerCase() === trimmed.toLowerCase());
+    if (!exists) {
+      const nextPatterns = [...ignorePatterns, trimmed];
+      setIgnorePatterns(nextPatterns);
+      void persistOverrides(assignedFolder, customAliases, episodeOffset, nextPatterns);
+    }
+    setIgnorePatternDraft("");
+  };
+
+  const handleRemoveIgnorePattern = (patternToRemove: string) => {
+    const nextPatterns = ignorePatterns.filter((p) => p !== patternToRemove);
+    setIgnorePatterns(nextPatterns);
+    void persistOverrides(assignedFolder, customAliases, episodeOffset, nextPatterns);
+  };
+
+  const handleCreateAndAssignFolder = async () => {
+    if (!entry || isCreatingFolder) return;
+    setIsCreatingFolder(true);
+    try {
+      const created = await tauriApi.createAndAssignAnimeFolder(entry.id);
+      const nextFolder = created.assignedFolder ?? "";
+      setAssignedFolder(nextFolder);
+      lastSavedFolderRef.current = nextFolder.trim();
+      setDetail((prev) => (prev ? { ...prev, override: created } : prev));
+      addToast({
+        title: "Created & assigned folder",
+        description: nextFolder,
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Could not create folder",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "error",
+      });
+    } finally {
+      setIsCreatingFolder(false);
     }
   };
 
@@ -627,6 +703,8 @@ export function AnimeDetailModal() {
         setAssignedFolder(nextFolder);
         lastSavedFolderRef.current = nextFolder.trim();
         setCustomAliases(refreshed.override?.customAliases ?? []);
+        setEpisodeOffset(refreshed.override?.episodeOffset ?? 0);
+        setIgnorePatterns(refreshed.override?.ignorePatterns ?? []);
       }
     } catch {
       // Ignore refresh error after drop
@@ -1235,27 +1313,52 @@ export function AnimeDetailModal() {
                 />
               )}
 
+              {entry.malId && <AnimeCharactersSection malId={entry.malId} />}
+
+              <EntityHistorySection
+                mediaType="anime"
+                animeId={entry.id}
+                title={entry.title}
+                userStartDate={entry.userStartDate}
+                userFinishDate={entry.userFinishDate}
+                rewatchCount={entry.numTimesRewatched ?? 0}
+              />
+
               <section className="mineral-well">
-                <button
-                  type="button"
-                  aria-expanded={showOverrides}
-                  onClick={() => setShowOverrides((prev) => !prev)}
-                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition-colors duration-150 hover:bg-[#142029]/60"
-                >
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
-                      Manual Matching Overrides
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#758D9D]">
-                      Pin a local folder or custom title aliases for playback recognition
-                    </p>
-                  </div>
-                  {showOverrides ? (
-                    <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
-                  ) : (
-                    <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
+                <div className="flex w-full items-center justify-between gap-3 p-5">
+                  <button
+                    type="button"
+                    aria-expanded={showOverrides}
+                    onClick={() => setShowOverrides((prev) => !prev)}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-colors duration-150 hover:opacity-90"
+                  >
+                    <div>
+                      <h3 className="font-display text-sm font-semibold text-[#EDF4F7]">
+                        Manual Matching Overrides
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#758D9D]">
+                        Pin a local folder, episode offset, ignore patterns, or custom title aliases
+                      </p>
+                    </div>
+                    {showOverrides ? (
+                      <ChevronDown strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
+                    ) : (
+                      <ChevronRight strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#758D9D]" />
+                    )}
+                  </button>
+                  {!assignedFolder.trim() && (
+                    <button
+                      type="button"
+                      data-testid="create-assign-folder-btn"
+                      onClick={() => void handleCreateAndAssignFolder()}
+                      disabled={isCreatingFolder}
+                      className="gem-btn gem-btn-beryl gem-btn-sm shrink-0 gap-1.5 px-2.5 text-xs"
+                    >
+                      <FolderPlus strokeWidth={1.5} className="h-3.5 w-3.5" />
+                      <span>{isCreatingFolder ? "Creating..." : "Create & assign folder"}</span>
+                    </button>
                   )}
-                </button>
+                </div>
 
                 {showOverrides && (
                 <div className="space-y-4 border-t border-[#76C6D8]/[0.12] p-5">
@@ -1316,6 +1419,17 @@ export function AnimeDetailModal() {
                       <FolderOpen strokeWidth={1.5} className="h-4 w-4 text-[#9BB0BE]" />
                       Browse...
                     </button>
+                    {!assignedFolder.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCreateAndAssignFolder()}
+                        disabled={isCreatingFolder}
+                        className="gem-btn gem-btn-beryl h-9 gap-1.5 px-3 text-xs"
+                      >
+                        <FolderPlus strokeWidth={1.5} className="h-4 w-4" />
+                        <span>{isCreatingFolder ? "Creating..." : "Create & assign"}</span>
+                      </button>
+                    )}
                     {assignedFolder && (
                       <button
                         type="button"
@@ -1388,6 +1502,88 @@ export function AnimeDetailModal() {
                       ))}
                     </div>
                   )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="detail-episode-offset"
+                      className="block text-xs text-[#758D9D]"
+                    >
+                      Episode Number Offset
+                    </label>
+                    <input
+                      id="detail-episode-offset"
+                      aria-label="Episode Number Offset"
+                      type="number"
+                      value={episodeOffset}
+                      onChange={(e) => {
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        const nextOffset = Number.isFinite(parsed) ? parsed : 0;
+                        setEpisodeOffset(nextOffset);
+                        void persistOverrides(assignedFolder, customAliases, nextOffset, ignorePatterns);
+                      }}
+                      className="mineral-input h-9 w-32 px-3 font-mono text-sm tabular-nums"
+                    />
+                    <p className="text-[11px] text-[#758D9D]">
+                      Added to parsed file episodes (e.g. -12 maps Ep 13 → Ep 1).
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="detail-ignore-pattern"
+                      className="block text-xs text-[#758D9D]"
+                    >
+                      Per-Show Ignore Filename Patterns
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="detail-ignore-pattern"
+                        aria-label="Per-Show Ignore Filename Pattern"
+                        type="text"
+                        value={ignorePatternDraft}
+                        onChange={(e) => setIgnorePatternDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddIgnorePattern();
+                          }
+                        }}
+                        placeholder="e.g. NCOP, Recap, SP"
+                        className="mineral-input h-9 flex-1 px-3 text-sm"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Add ignore pattern"
+                        onClick={handleAddIgnorePattern}
+                        className="gem-btn h-9 gap-1 px-3 text-xs"
+                      >
+                        <Plus strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
+                        Add pattern
+                      </button>
+                    </div>
+                    {ignorePatterns.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {ignorePatterns.map((pat) => (
+                          <span
+                            key={pat}
+                            className="mineral-clasp inline-flex items-center gap-1 border border-[#D9A14A]/35 bg-[#362814] px-2 py-0.5 font-mono text-xs text-[#ECC06D]"
+                          >
+                            <span>{pat}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveIgnorePattern(pat)}
+                              aria-label={`Remove ignore pattern ${pat}`}
+                              className="rounded p-0.5 text-[#ECC06D]/80 hover:text-[#EDF4F7]"
+                            >
+                              <X strokeWidth={1.5} className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex justify-end">

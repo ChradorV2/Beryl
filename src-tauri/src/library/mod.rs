@@ -11,7 +11,7 @@ use walkdir::WalkDir;
 
 use crate::db::Database;
 use crate::models::{AnimeEntry, AnimeOverride, LocalEpisode, ServiceKind};
-use crate::recognition::matcher::match_media;
+use crate::recognition::matcher::{apply_episode_offset, match_media};
 use crate::recognition::parser::{
     parse_episode_token, parse_media_title, parse_media_title_with_extensions,
 };
@@ -29,6 +29,52 @@ pub struct ScanReport {
     pub anime_updated: usize,
 }
 
+/// Returns `true` when `filename` matches any global or per-show ignore pattern
+/// (such as `PV`, `CM`, `Menu`, `Trailer`) using case-insensitive alphabetic boundaries.
+pub fn should_ignore_filename(
+    filename: &str,
+    global_patterns: &[String],
+    per_show_patterns: &[String],
+) -> bool {
+    let stem = Path::new(filename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(filename);
+    let stem_lower = stem.to_ascii_lowercase();
+    if stem_lower.is_empty() {
+        return false;
+    }
+
+    global_patterns
+        .iter()
+        .chain(per_show_patterns.iter())
+        .any(|raw| pattern_matches_stem(&stem_lower, raw))
+}
+
+fn pattern_matches_stem(stem_lower: &str, raw_pattern: &str) -> bool {
+    let pattern = raw_pattern.trim().to_ascii_lowercase();
+    if pattern.is_empty() {
+        return false;
+    }
+    let bytes = stem_lower.as_bytes();
+    let pat_len = pattern.len();
+    let mut start = 0usize;
+    while let Some(rel) = stem_lower[start..].find(&pattern) {
+        let idx = start + rel;
+        let end = idx + pat_len;
+        let before_ok = idx == 0 || !bytes[idx - 1].is_ascii_alphabetic();
+        let after_ok = end == bytes.len() || !bytes[end].is_ascii_alphabetic();
+        if before_ok && after_ok {
+            return true;
+        }
+        start = idx + 1;
+        if start >= stem_lower.len() {
+            break;
+        }
+    }
+    false
+}
+
 /// Scans configured library folders and per-anime override folders for video files,
 /// maps them to anime entries in `service`, and syncs `local_episodes` in SQLite.
 pub fn scan_folders(
@@ -36,6 +82,18 @@ pub fn scan_folders(
     service: ServiceKind,
     folders: &[String],
     extensions: &[String],
+    relations: &RelationTable,
+) -> Result<ScanReport> {
+    scan_folders_with_ignore(db, service, folders, extensions, &[], relations)
+}
+
+/// Scans configured library folders while skipping filenames matching global or per-show ignore patterns.
+pub fn scan_folders_with_ignore(
+    db: &Database,
+    service: ServiceKind,
+    folders: &[String],
+    extensions: &[String],
+    ignore_patterns: &[String],
     relations: &RelationTable,
 ) -> Result<ScanReport> {
     let entries = db.list_anime(service, None)?;
@@ -59,13 +117,31 @@ pub fn scan_folders(
             continue;
         };
 
+        if should_ignore_filename(filename, ignore_patterns, &[]) {
+            unmatched_files += 1;
+            continue;
+        }
+
         let resolved = if let Some(anime_id) = find_assigned_anime(&file_path, &sorted_overrides) {
-            extract_episode_for_assigned(
-                filename,
-                entries_by_id.get(&anime_id).copied(),
-                extensions,
-            )
-            .map(|ep| (anime_id, ep))
+            let ov = overrides.get(&anime_id);
+            if ov.is_some_and(|o| should_ignore_filename(filename, &[], &o.ignore_patterns)) {
+                None
+            } else {
+                extract_episode_for_assigned(
+                    filename,
+                    entries_by_id.get(&anime_id).copied(),
+                    extensions,
+                )
+                .and_then(|ep| {
+                    let offset = ov.map_or(0, |o| o.episode_offset);
+                    if offset != 0 {
+                        apply_episode_offset(ep, offset)
+                    } else {
+                        Some(ep)
+                    }
+                })
+                .map(|ep| (anime_id, ep))
+            }
         } else {
             match_unassigned_file(
                 &file_path,
@@ -75,6 +151,11 @@ pub fn scan_folders(
                 relations,
                 extensions,
             )
+            .filter(|(anime_id, _)| {
+                !overrides
+                    .get(anime_id)
+                    .is_some_and(|o| should_ignore_filename(filename, &[], &o.ignore_patterns))
+            })
         };
 
         if let Some((anime_id, episode_number)) = resolved {
@@ -515,6 +596,7 @@ mod tests {
             anime_id: custom_id,
             assigned_folder: Some(custom_folder.to_string_lossy().into_owned()),
             custom_aliases: Vec::new(),
+            ..Default::default()
         })
         .unwrap();
 
@@ -694,6 +776,7 @@ mod tests {
             anime_id,
             assigned_folder: Some(stored_assigned),
             custom_aliases: Vec::new(),
+            ..Default::default()
         })
         .unwrap();
 
@@ -702,6 +785,7 @@ mod tests {
             anime_id: missing_anime_id,
             assigned_folder: Some(nonexistent_dir.to_string_lossy().into_owned()),
             custom_aliases: Vec::new(),
+            ..Default::default()
         })
         .unwrap();
 
@@ -782,6 +866,7 @@ mod tests {
             anime_id: assigned_id,
             assigned_folder: Some(assigned_dir.to_string_lossy().into_owned()),
             custom_aliases: Vec::new(),
+            ..Default::default()
         })
         .unwrap();
 
@@ -816,6 +901,61 @@ mod tests {
                 .map(|e| e.episode_number)
                 .collect::<Vec<_>>(),
             vec![8]
+        );
+    }
+
+    #[test]
+    fn ignore_patterns_and_persistent_episode_offset_apply_during_scan() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open_in_memory().unwrap();
+
+        let s2_id = db
+            .upsert_anime(&make_entry(
+                ServiceKind::MyAnimeList,
+                "55001",
+                Some(55001),
+                "Demo Show Season 2",
+            ))
+            .unwrap();
+
+        let show_dir = dir.path().join("Demo Show S2");
+        write_dummy_video(&show_dir.join("[Subs] Demo Show - 13.mkv"), b"ep13");
+        write_dummy_video(&show_dir.join("[Subs] Demo Show - 14.mkv"), b"ep14");
+        write_dummy_video(&show_dir.join("[Subs] Demo Show - PV01.mkv"), b"pv");
+        write_dummy_video(&show_dir.join("[Subs] Demo Show - CM 2.mkv"), b"cm");
+        write_dummy_video(&show_dir.join("[Subs] Demo Show - Recap 15.mkv"), b"recap");
+
+        // Ensure alphabetic boundary prevents false positives like PVC/Comment.
+        assert!(should_ignore_filename("Show - PV01.mkv", &["PV".into()], &[]));
+        assert!(!should_ignore_filename("Show PVC Figure - 01.mkv", &["PV".into()], &[]));
+        assert!(!should_ignore_filename("Show Comment - 01.mkv", &["CM".into()], &[]));
+
+        db.set_override(&AnimeOverride {
+            anime_id: s2_id,
+            assigned_folder: Some(show_dir.to_string_lossy().into_owned()),
+            custom_aliases: vec!["Demo Show".into()],
+            episode_offset: -12,
+            ignore_patterns: vec!["Recap".into()],
+        })
+        .unwrap();
+
+        let report = scan_folders_with_ignore(
+            &db,
+            ServiceKind::MyAnimeList,
+            &[dir.path().to_string_lossy().into_owned()],
+            &[".mkv".into()],
+            &["PV".into(), "CM".into(), "Menu".into(), "Trailer".into()],
+            &RelationTable::bundled(),
+        )
+        .unwrap();
+
+        assert_eq!(report.files_scanned, 5);
+        assert_eq!(report.matched_files, 2);
+        assert_eq!(report.unmatched_files, 3);
+        let eps = db.list_local_episodes(s2_id).unwrap();
+        assert_eq!(
+            eps.iter().map(|e| e.episode_number).collect::<Vec<_>>(),
+            vec![1, 2]
         );
     }
 }

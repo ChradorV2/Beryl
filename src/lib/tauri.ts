@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  AnimeCharacterItem,
   AnimeDetailPayload,
   AnimeEntry,
   AnimeListUpdatedPayload,
@@ -22,6 +23,7 @@ import type {
   MangaPatch,
   MangaStats,
   MangaStatus,
+  MissingSequelItem,
   PlaybackState,
   PublicMalImportSummary,
   QBitControlAction,
@@ -95,6 +97,14 @@ export const tauriApi = {
     return invoke<RelatedMediaItem[]>("get_related_titles", { mediaType, malId });
   },
 
+  getAnimeCharacters(malId: number): Promise<AnimeCharacterItem[]> {
+    return invoke<AnimeCharacterItem[]>("get_anime_characters", { malId });
+  },
+
+  auditMissingSequels(): Promise<MissingSequelItem[]> {
+    return invoke<MissingSequelItem[]>("audit_missing_sequels");
+  },
+
   resolveCatalogSynopsis(
     mediaType: "anime" | "manga",
     malId: number,
@@ -104,6 +114,10 @@ export const tauriApi = {
 
   setAnimeOverride(overrideData: AnimeOverride): Promise<void> {
     return invoke<void>("set_anime_override", { overrideData });
+  },
+
+  createAndAssignAnimeFolder(animeId: number): Promise<AnimeOverride> {
+    return invoke<AnimeOverride>("create_and_assign_anime_folder", { animeId });
   },
 
   playLocalEpisode(filePath: string): Promise<void> {
@@ -135,13 +149,20 @@ export const tauriApi = {
     episode: number;
     saveAlias: boolean;
     alias?: string | null;
+    saveEpisodeOffset?: boolean;
+    episodeOffset?: number | null;
   }): Promise<PlaybackState | null> {
-    return invoke<PlaybackState | null>("manual_match_playback", {
+    const payload: Record<string, unknown> = {
       animeId: params.animeId,
       episode: params.episode,
       saveAlias: params.saveAlias,
       alias: params.alias ?? null,
-    });
+    };
+    if (params.saveEpisodeOffset) {
+      payload.saveEpisodeOffset = true;
+      payload.episodeOffset = params.episodeOffset ?? 0;
+    }
+    return invoke<PlaybackState | null>("manual_match_playback", payload);
   },
 
   rescanLibrary(): Promise<ScanReport> {
@@ -222,12 +243,22 @@ export const tauriApi = {
     return invoke<TorrentSearchResponse>("search_nyaa_paged", { query });
   },
 
-  handoffTorrent(kind: string, target: string): Promise<void> {
-    return invoke<void>("handoff_torrent", { kind, target });
+  handoffTorrent(
+    kind: string,
+    target: string,
+    mediaKind?: "anime" | "manga",
+  ): Promise<void> {
+    return invoke<void>(
+      "handoff_torrent",
+      mediaKind === "manga" ? { kind, target, mediaKind } : { kind, target },
+    );
   },
 
-  getQbittorrentDownloads(): Promise<QBitTorrentInfo[]> {
-    return invoke<QBitTorrentInfo[]>("get_qbittorrent_downloads");
+  getQbittorrentDownloads(berylOnly?: boolean): Promise<QBitTorrentInfo[]> {
+    return invoke<QBitTorrentInfo[]>(
+      "get_qbittorrent_downloads",
+      typeof berylOnly === "boolean" ? { berylOnly } : {},
+    );
   },
 
   controlQbittorrentTorrent(
@@ -246,6 +277,20 @@ export const tauriApi = {
       "get_history",
       category ? { limit: limit ?? null, category } : { limit: limit ?? null },
     );
+  },
+
+  getEntityHistory(params: {
+    mediaType: "anime" | "manga";
+    animeId?: number | null;
+    title: string;
+    limit?: number | null;
+  }): Promise<HistoryEvent[]> {
+    return invoke<HistoryEvent[]>("get_entity_history", {
+      mediaType: params.mediaType,
+      animeId: params.animeId ?? null,
+      title: params.title,
+      limit: params.limit ?? 150,
+    });
   },
 
   getStatistics(): Promise<LibraryStats> {

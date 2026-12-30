@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Plus, RefreshCw, Search, Shuffle, Star, Tag, X } from "lucide-react";
+import { BookOpen, CheckCircle2, Layers, Plus, RefreshCw, Search, Shuffle, Star, Tag, X } from "lucide-react";
 import { MangaCard } from "../components/MangaCard";
 import { MangaCompactTable } from "../components/MangaCompactTable";
 import { ReliablePoster } from "../components/ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "../components/ScoreIcon";
 import { ViewModeToggle, type ViewMode } from "../components/ViewModeToggle";
+import { groupByScoreTier } from "../lib/animeHelpers";
 import {
   type MangaSortKey,
   type PlanToReadSectionId,
@@ -60,6 +61,7 @@ export function MangaListPage() {
         activeBucket: MangaListBucket;
         ptrPublishingFilter?: PlanToReadSectionId | "all";
         formatFilter?: string;
+        groupByScore?: boolean;
         yearFilter?: string;
         tagFilter?: string;
         localFilter: string;
@@ -76,6 +78,7 @@ export function MangaListPage() {
     cached?.ptrPublishingFilter ?? "all",
   );
   const [formatFilter, setFormatFilter] = useState<string>(cached?.formatFilter ?? "all");
+  const [groupByScore, setGroupByScore] = useState<boolean>(cached?.groupByScore ?? false);
   const [yearFilter, setYearFilter] = useState<string>(cached?.yearFilter ?? "all");
   const [tagFilter, setTagFilter] = useState<string>(cached?.tagFilter ?? "all");
   const [localFilter, setLocalFilter] = useState(cached?.localFilter ?? "");
@@ -89,13 +92,14 @@ export function MangaListPage() {
       activeBucket,
       ptrPublishingFilter,
       formatFilter,
+      groupByScore,
       yearFilter,
       tagFilter,
       localFilter,
       sortBy,
       viewMode,
     }),
-    [activeBucket, ptrPublishingFilter, formatFilter, yearFilter, tagFilter, localFilter, sortBy, viewMode],
+    [activeBucket, ptrPublishingFilter, formatFilter, groupByScore, yearFilter, tagFilter, localFilter, sortBy, viewMode],
   );
   usePersistTabState("mangaList", tabSnapshot);
   const [isSyncingManga, setIsSyncingManga] = useState(false);
@@ -654,6 +658,21 @@ export function MangaListPage() {
             </select>
           )}
 
+          {activeBucket === "completed" && (
+            <button
+              type="button"
+              data-testid="manga-score-tier-toggle"
+              aria-pressed={groupByScore}
+              onClick={() => setGroupByScore((prev) => !prev)}
+              className={`gem-btn gem-btn-sm h-9 gap-1.5 px-3 text-xs ${
+                groupByScore ? "gem-btn-beryl" : ""
+              }`}
+            >
+              <Layers strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span>Group by score</span>
+            </button>
+          )}
+
           <label className="flex items-center gap-2 text-xs text-[#758D9D]">
             <span className="hidden sm:inline">Sort</span>
             <select
@@ -940,6 +959,49 @@ export function MangaListPage() {
             ))}
           </div>
         )
+      ) : activeBucket === "completed" && groupByScore ? (
+        <div className="flex flex-col gap-8" data-testid="manga-score-tier-view">
+          {groupByScoreTier(visibleEntries).map((group) => (
+            <section
+              key={group.tier}
+              aria-label={`Score ${group.label}`}
+              data-testid={`manga-score-tier-${group.tier}`}
+              className="flex flex-col gap-4"
+            >
+              <div className="flex items-center gap-2 border-b border-[#76C6D8]/[0.12] pb-2">
+                {group.tier > 0 && (
+                  <ScoreIcon score={group.tier} className="h-4 w-4 shrink-0" />
+                )}
+                <h2
+                  className={`font-display text-sm font-semibold ${
+                    group.tier > 0 ? getScoreColorClass(group.tier) : "text-[#9BB0BE]"
+                  }`}
+                >
+                  {group.label}
+                </h2>
+                <span className="font-mono text-xs tabular-nums text-[#758D9D]">
+                  {group.entries.length}
+                </span>
+              </div>
+
+              {viewMode === "grid" ? (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
+                  {group.entries.map((entry) => (
+                    <MangaCard key={entry.id} entry={entry} variant="grid" />
+                  ))}
+                </div>
+              ) : viewMode === "table" ? (
+                <MangaCompactTable entries={group.entries} showStatusBadge={false} />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {group.entries.map((entry) => (
+                    <MangaCard key={entry.id} entry={entry} variant="list" />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4 sm:gap-5">
           {visibleEntries.map((entry) => (

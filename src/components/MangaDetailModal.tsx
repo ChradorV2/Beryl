@@ -31,6 +31,7 @@ import {
 import { useAppStore } from "../store/appStore";
 import { CopyTitleButton } from "./CopyTitleButton";
 import { CustomTagEditor, MANGA_TAG_SUGGESTIONS } from "./CustomTagEditor";
+import { EntityHistorySection } from "./EntityHistorySection";
 import { RelatedEntriesSection, openRelatedMediaInApp } from "./RelatedEntriesSection";
 import { ReliablePoster } from "./ReliablePoster";
 import { ScoreIcon, getScoreColorClass } from "./ScoreIcon";
@@ -970,6 +971,14 @@ export function MangaDetailModal() {
                 onSelect={handleOpenRelated}
               />
             )}
+
+            <EntityHistorySection
+              mediaType="manga"
+              title={entry.title}
+              userStartDate={entry.userStartDate}
+              userFinishDate={entry.userFinishDate}
+              rewatchCount={entry.numTimesReread ?? 0}
+            />
 
             <section
               aria-label="Similar by theme and synopsis"

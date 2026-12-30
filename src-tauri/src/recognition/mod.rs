@@ -243,6 +243,7 @@ impl PlaybackTracker {
                 player_name: media.player_name,
                 raw_title: media.raw_title,
                 parsed_title: Some(parsed_title),
+                parsed_episode,
                 is_paused: media.is_paused,
                 remaining_secs: delay,
                 total_delay_secs: delay,
@@ -370,12 +371,13 @@ impl PlaybackTracker {
         episode: u32,
         db: &Database,
     ) -> Result<Option<PlaybackState>> {
-        let (player_name, raw_title, parsed_title, is_paused) =
+        let (player_name, raw_title, parsed_title, parsed_episode, is_paused) =
             if let Some(active) = self.active.as_ref() {
                 (
                     active.state.player_name.clone(),
                     active.state.raw_title.clone(),
                     active.state.parsed_title.clone(),
+                    active.state.parsed_episode,
                     active.state.is_paused,
                 )
             } else if let Some(u) = self.last_unmatched.as_ref() {
@@ -383,6 +385,7 @@ impl PlaybackTracker {
                     u.player_name.clone(),
                     u.raw_title.clone(),
                     Some(u.parsed_title.clone()),
+                    u.parsed_episode,
                     u.is_paused,
                 )
             } else {
@@ -399,6 +402,7 @@ impl PlaybackTracker {
             player_name,
             raw_title,
             parsed_title,
+            parsed_episode,
             is_paused,
             remaining_secs: delay,
             total_delay_secs: delay,

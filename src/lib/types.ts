@@ -203,6 +203,8 @@ export interface AnimeOverride {
   animeId: number;
   assignedFolder: string | null;
   customAliases: string[];
+  episodeOffset?: number;
+  ignorePatterns?: string[];
 }
 
 export interface AnimeDetailPayload {
@@ -235,6 +237,27 @@ export interface RelatedMediaItem {
   coverUrl?: string | null;
 }
 
+export interface AnimeCharacterItem {
+  characterMalId: number;
+  name: string;
+  role: string;
+  imageUrl: string | null;
+  voiceActorName: string | null;
+  voiceActorImageUrl: string | null;
+  voiceActorMalId: number | null;
+}
+
+export interface MissingSequelItem {
+  sourceAnimeId: number;
+  sourceTitle: string;
+  sequelMalId: number;
+  sequelTitle: string;
+  relation: string;
+  format: string | null;
+  coverUrl: string | null;
+  url: string;
+}
+
 export interface HistoryEvent {
   id: number;
   service: ServiceKind;
@@ -254,6 +277,7 @@ export interface AppSettings {
   libraryFolders: string[];
   liveWatchEnabled: boolean;
   videoExtensions: string[];
+  libraryIgnorePatterns?: string[];
   recognitionEnabled: boolean;
   recognitionDelaySecs: number;
   recognitionSilentUpdate: boolean;
@@ -267,6 +291,10 @@ export interface AppSettings {
   qbittorrentUsername: string | null;
   qbittorrentPassword: string | null;
   qbittorrentSavePath: string | null;
+  qbittorrentAnimeCategory?: string | null;
+  qbittorrentMangaCategory?: string | null;
+  qbittorrentAnimeTag?: string | null;
+  qbittorrentMangaTag?: string | null;
   minimizeToTray: boolean;
   launchOnStartup: boolean;
   startMinimized?: boolean;
@@ -304,6 +332,7 @@ export interface PlaybackState {
   playerName: string;
   rawTitle: string;
   parsedTitle?: string | null;
+  parsedEpisode?: number | null;
   isPaused: boolean;
   remainingSecs: number;
   totalDelaySecs: number;
@@ -380,6 +409,9 @@ export interface QBitTorrentInfo {
   numSeeds: number;
   numLeechs: number;
   savePath: string;
+  category?: string;
+  tags?: string[];
+  isBerylManaged?: boolean;
 }
 
 export type QBitControlAction = "pause" | "resume" | "remove";

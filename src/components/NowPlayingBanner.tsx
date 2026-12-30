@@ -67,6 +67,7 @@ export function NowPlayingBanner() {
   const [matchEpisode, setMatchEpisode] = useState<string>("1");
   const [saveAlias, setSaveAlias] = useState(true);
   const [aliasDraft, setAliasDraft] = useState("");
+  const [saveEpisodeOffset, setSaveEpisodeOffset] = useState(false);
   const [isMatching, setIsMatching] = useState(false);
 
   const sessionSyncKey = playbackState
@@ -121,6 +122,17 @@ export function NowPlayingBanner() {
     );
   }, [sortedLibrary, matchQuery]);
 
+  const rawParsedEpisode = playbackState
+    ? (playbackState.parsedEpisode ?? playbackState.episode)
+    : (unmatchedPlayback?.parsedEpisode ?? null);
+
+  const computedOffset = useMemo(() => {
+    if (rawParsedEpisode === null || rawParsedEpisode < 1) return 0;
+    const ep = Number.parseInt(matchEpisode, 10);
+    if (!Number.isFinite(ep) || ep < 1) return 0;
+    return ep - rawParsedEpisode;
+  }, [matchEpisode, rawParsedEpisode]);
+
   const openMatcher = () => {
     const suggestedAlias = playbackState
       ? (playbackState.parsedTitle?.trim() || playbackState.rawTitle.trim())
@@ -134,6 +146,7 @@ export function NowPlayingBanner() {
 
     setAliasDraft(suggestedAlias);
     setSaveAlias(suggestedAlias.length > 0);
+    setSaveEpisodeOffset(false);
     setMatchEpisode(String(Math.max(1, suggestedEp)));
     setMatchQuery("");
     setSelectedMatchId(defaultCandidate ? String(defaultCandidate.id) : "");
@@ -162,11 +175,14 @@ export function NowPlayingBanner() {
 
     setIsMatching(true);
     try {
+      const shouldSaveOffset = saveEpisodeOffset && computedOffset !== 0;
       const next = await tauriApi.manualMatchPlayback({
         animeId,
         episode,
         saveAlias: saveAlias && aliasDraft.trim().length > 0,
         alias: saveAlias ? aliasDraft.trim() : null,
+        saveEpisodeOffset: shouldSaveOffset,
+        episodeOffset: shouldSaveOffset ? computedOffset : null,
       });
       if (next) {
         setPlaybackState(next);
@@ -174,12 +190,16 @@ export function NowPlayingBanner() {
       }
       setShowMatcher(false);
       const matchedEntry = animeList.find((e) => e.id === animeId);
+      const notes: string[] = [`Episode ${episode}`];
+      if (saveAlias && aliasDraft.trim()) {
+        notes.push(`saved alias "${aliasDraft.trim()}"`);
+      }
+      if (shouldSaveOffset) {
+        notes.push(`offset ${computedOffset > 0 ? `+${computedOffset}` : computedOffset}`);
+      }
       addToast({
         title: `Matched to ${matchedEntry?.title ?? next?.animeTitle ?? "anime"}`,
-        description:
-          saveAlias && aliasDraft.trim()
-            ? `Episode ${episode} · saved alias "${aliasDraft.trim()}"`
-            : `Tracking Episode ${episode}`,
+        description: notes.join(" · "),
         variant: "success",
       });
     } catch (err) {
@@ -267,6 +287,21 @@ export function NowPlayingBanner() {
                 placeholder="Parsed title alias"
                 className="mineral-input h-7 min-w-[160px] flex-1 max-w-xs px-2 font-mono text-xs"
               />
+            )}
+            {computedOffset !== 0 && rawParsedEpisode !== null && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#8CE6F7]">
+                <input
+                  type="checkbox"
+                  checked={saveEpisodeOffset}
+                  onChange={(e) => setSaveEpisodeOffset(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#67D0E4]"
+                />
+                <span>
+                  Save episode offset (
+                  {computedOffset > 0 ? `+${computedOffset}` : computedOffset}: Ep{" "}
+                  {rawParsedEpisode} → {matchEpisode})
+                </span>
+              </label>
             )}
           </div>
 

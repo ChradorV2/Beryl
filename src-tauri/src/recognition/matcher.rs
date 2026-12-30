@@ -13,6 +13,17 @@ pub struct MatchResult {
     pub confidence: f32,
 }
 
+/// Applies a signed episode offset (e.g. `-12` mapping absolute Ep 13 -> Season 2 Ep 1).
+/// Returns `None` if the resulting episode would be less than `1`.
+pub fn apply_episode_offset(raw_ep: u32, offset: i32) -> Option<u32> {
+    let adjusted = i64::from(raw_ep) + i64::from(offset);
+    if adjusted >= 1 && adjusted <= i64::from(u32::MAX) {
+        Some(adjusted as u32)
+    } else {
+        None
+    }
+}
+
 /// Matches parsed media metadata against the user's anime library, respecting
 /// custom alias overrides and `anime-relations` sequel episode redirects.
 pub fn match_media(
@@ -42,6 +53,17 @@ pub fn match_media(
             }
         }
     };
+
+    if let Some(ov) = overrides.get(&matched_entry.id) {
+        if ov.episode_offset != 0 {
+            let adjusted = apply_episode_offset(raw_ep, ov.episode_offset)?;
+            return Some(MatchResult {
+                anime_id: matched_entry.id,
+                episode: adjusted,
+                confidence,
+            });
+        }
+    }
 
     if let Some(target) = relations.resolve_for_entry(
         matched_entry.service,
@@ -391,6 +413,7 @@ mod tests {
                 anime_id: 10,
                 assigned_folder: None,
                 custom_aliases: vec!["86".to_string()],
+                ..Default::default()
             },
         );
         let relations = RelationTable::bundled();
