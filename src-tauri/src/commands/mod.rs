@@ -15,9 +15,10 @@ use crate::models::{
     AnimeCharacterItem, AnimeEntry, AnimeOverride, AnimeStatus, AppSettings, CatalogAnime,
     CatalogManga, CatalogPage, DiscoverMangaQuery, DiscoverQuery, HistoryEvent, LocalEpisode,
     MangaEntry, MangaPatch, MangaStatus, MissingSequelItem, PendingMangaSyncOp, PendingSyncOp,
-    PlaybackState, QBitTorrentInfo, RecommendedAnime, RecommendedManga, RelatedMediaItem,
-    SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory, TorrentDetail, TorrentItem,
-    TorrentQuery, TorrentSearchResponse, UnmatchedPlayback, UpdateCheckResult, UpdateInstallResult,
+    PlaybackState, QBitTorrentFile, QBitTorrentInfo, RecommendedAnime, RecommendedManga,
+    RelatedMediaItem, SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory, TorrentDetail,
+    TorrentItem, TorrentQuery, TorrentSearchResponse, UnmatchedPlayback, UpdateCheckResult,
+    UpdateInstallResult, WhatsNewInfo,
 };
 use crate::recognition::relations::RelationTable;
 use crate::recognition::PlaybackTracker;
@@ -518,9 +519,29 @@ pub async fn get_anime_characters(
             }
         }
     }
-    let items = mal::fetch_jikan_anime_characters(mal_id)
-        .await
-        .map_err(err_str)?;
+
+    let client = build_http_client();
+    let items = match anilist::fetch_public_anime_characters_by_mal_id(
+        &client,
+        anilist::ANILIST_GRAPHQL_URL,
+        mal_id,
+    )
+    .await
+    {
+        Ok(list) if !list.is_empty() => list,
+        anilist_res => match mal::fetch_jikan_anime_characters(mal_id).await {
+            Ok(list) => list,
+            Err(jikan_err) => match anilist_res {
+                Ok(empty) => empty,
+                Err(anilist_err) => {
+                    return Err(format!(
+                        "Failed to fetch characters (AniList: {anilist_err}; Jikan: {jikan_err})"
+                    ));
+                }
+            },
+        },
+    };
+
     if let Ok(mut guard) = state.rec_cache.lock() {
         guard.characters_by_mal_id.insert(mal_id, (now, items.clone()));
     }
@@ -2068,6 +2089,16 @@ pub async fn get_qbittorrent_downloads(
         )
         .await
         .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn get_qbittorrent_torrent_files(
+    state: State<'_, AppState>,
+    hash: String,
+) -> Result<Vec<QBitTorrentFile>, String> {
+    let settings = state.db.load_settings().map_err(err_str)?;
+    let handler = resolve_qbittorrent_handler(&settings).map_err(err_str)?;
+    handler.list_torrent_files(&hash).await.map_err(err_str)
 }
 
 #[tauri::command]
@@ -4411,6 +4442,7 @@ pub async fn install_update(
 
     if let Ok(data_root) = crate::resolve_data_root(&app) {
         let _ = crate::write_pending_update_focus_marker(&data_root);
+        let _ = crate::write_pending_whats_new_marker(&data_root, env!("CARGO_PKG_VERSION"));
     }
 
     launch_windows_update(&dest_path, &safe_name)
@@ -4427,6 +4459,118 @@ pub async fn install_update(
         asset_name: safe_name,
         launched: true,
     })
+}
+
+/// Returns one-time GitHub Release notes if Beryl just launched after an in-app update.
+#[tauri::command]
+pub async fn get_pending_whats_new(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_override: Option<String>,
+) -> Result<Option<WhatsNewInfo>, String> {
+    let current_version = env!("CARGO_PKG_VERSION").to_string();
+    let Ok(data_root) = crate::resolve_data_root(&app) else {
+        return Ok(None);
+    };
+    let Some(marker) = crate::read_pending_whats_new_marker(
+        &data_root,
+        &current_version,
+        Utc::now().timestamp(),
+    ) else {
+        return Ok(None);
+    };
+
+    let configured_repo = if let Some(override_val) = repo_override
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+    {
+        override_val
+    } else {
+        state
+            .db
+            .load_settings()
+            .ok()
+            .and_then(|s| s.github_repo)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| DEFAULT_GITHUB_REPO.to_string())
+    };
+    let normalized_repo = normalize_github_repo(&configured_repo).map_err(err_str)?;
+
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("Beryl/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(err_str)?;
+
+    let candidate_urls = [
+        format!("https://api.github.com/repos/{normalized_repo}/releases/tags/v{current_version}"),
+        format!("https://api.github.com/repos/{normalized_repo}/releases/tags/{current_version}"),
+        format!("https://api.github.com/repos/{normalized_repo}/releases/latest"),
+    ];
+
+    let mut matched_release: Option<GitHubReleaseResponse> = None;
+    for url in &candidate_urls {
+        let resp = match client
+            .get(url)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        if let Ok(parsed) = resp.json::<GitHubReleaseResponse>().await {
+            matched_release = Some(parsed);
+            break;
+        }
+    }
+
+    let previous_version = Some(marker.previous_version).filter(|s| !s.trim().is_empty());
+
+    if let Some(release) = matched_release {
+        let notes = release
+            .body
+            .map(|b| b.trim().to_string())
+            .filter(|b| !b.is_empty())
+            .unwrap_or_else(|| format!("Updated Beryl to v{current_version}."));
+        return Ok(Some(WhatsNewInfo {
+            version: current_version,
+            previous_version,
+            release_name: release
+                .name
+                .map(|n| n.trim().to_string())
+                .filter(|n| !n.is_empty()),
+            release_notes: notes,
+            release_url: release.html_url,
+            published_at: release.published_at,
+        }));
+    }
+
+    Ok(Some(WhatsNewInfo {
+        version: current_version.clone(),
+        previous_version,
+        release_name: Some(format!("Beryl v{current_version}")),
+        release_notes: format!(
+            "Beryl has been updated to v{current_version}. Open the GitHub release page to view the full changelog."
+        ),
+        release_url: format!(
+            "https://github.com/{normalized_repo}/releases/tag/v{current_version}"
+        ),
+        published_at: None,
+    }))
+}
+
+/// Clears the one-time post-update What's New marker so the recap does not reopen.
+#[tauri::command]
+pub fn dismiss_pending_whats_new(app: AppHandle) -> Result<(), String> {
+    if let Ok(data_root) = crate::resolve_data_root(&app) {
+        crate::clear_pending_whats_new_marker(&data_root);
+    }
+    Ok(())
 }
 
 fn normalize_github_repo(raw: &str) -> Result<String, anyhow::Error> {

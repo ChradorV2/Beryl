@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, Mic2, Users } from "lucide-react";
 import { tauriApi } from "../lib/tauri";
 import type { AnimeCharacterItem } from "../lib/types";
@@ -9,39 +9,54 @@ interface AnimeCharactersSectionProps {
 }
 
 export function AnimeCharactersSection({ malId }: AnimeCharactersSectionProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [characters, setCharacters] = useState<AnimeCharacterItem[] | null>(null);
+  const [expandedMalId, setExpandedMalId] = useState<number | null>(null);
+  const [state, setState] = useState<{
+    malId: number | null;
+    loading: boolean;
+    error: string | null;
+    characters: AnimeCharacterItem[] | null;
+  }>({
+    malId: null,
+    loading: false,
+    error: null,
+    characters: null,
+  });
+  const loadedMalIdRef = useRef<number | null>(null);
+
+  const expanded = malId !== null && expandedMalId === malId;
+  const activeState = state.malId === malId ? state : null;
+  const loading = activeState?.loading ?? false;
+  const error = activeState?.error ?? null;
+  const characters = activeState?.characters ?? null;
 
   useEffect(() => {
-    setExpanded(false);
-    setCharacters(null);
-    setError(null);
-  }, [malId]);
-
-  useEffect(() => {
-    if (!expanded || malId === null || characters !== null) return;
+    if (!expanded || malId === null || loadedMalIdRef.current === malId) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    loadedMalIdRef.current = null;
+    setState({ malId, loading: true, error: null, characters: null });
     void tauriApi
       .getAnimeCharacters(malId)
       .then((items) => {
-        if (!cancelled) setCharacters(items);
+        if (cancelled) return;
+        loadedMalIdRef.current = malId;
+        setState({ malId, loading: false, error: null, characters: items });
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        setState({
+          malId,
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+          characters: null,
+        });
       });
     return () => {
       cancelled = true;
+      setState((prev) =>
+        prev.malId === malId && prev.loading ? { ...prev, loading: false } : prev,
+      );
     };
-  }, [expanded, malId, characters]);
+  }, [expanded, malId]);
 
   if (malId === null) return null;
 
@@ -52,7 +67,7 @@ export function AnimeCharactersSection({ malId }: AnimeCharactersSectionProps) {
     >
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
+        onClick={() => setExpandedMalId((prev) => (prev === malId ? null : malId))}
         aria-expanded={expanded}
         className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-[#142029]/60"
       >

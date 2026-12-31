@@ -30,6 +30,8 @@ const PLAYBACK_POLL_INTERVAL: Duration = Duration::from_secs(3);
 const PENDING_SYNC_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 const PENDING_UPDATE_FOCUS_FILE: &str = "pending-update-focus";
 const PENDING_UPDATE_FOCUS_MAX_AGE_SECS: i64 = 600;
+const PENDING_WHATS_NEW_FILE: &str = "pending-whats-new.json";
+const PENDING_WHATS_NEW_MAX_AGE_SECS: i64 = 7 * 24 * 60 * 60;
 const WINDOW_STATE_FILE: &str = "window-state.json";
 const MIN_WINDOW_WIDTH: u32 = 960;
 const MIN_WINDOW_HEIGHT: u32 = 640;
@@ -367,6 +369,7 @@ pub fn run() {
             commands::search_nyaa_paged,
             commands::handoff_torrent,
             commands::get_qbittorrent_downloads,
+            commands::get_qbittorrent_torrent_files,
             commands::control_qbittorrent_torrent,
             commands::get_history,
             commands::get_entity_history,
@@ -391,6 +394,8 @@ pub fn run() {
             commands::get_app_version,
             commands::check_for_updates,
             commands::install_update,
+            commands::get_pending_whats_new,
+            commands::dismiss_pending_whats_new,
             commands::resolve_anime_synopsis,
             commands::resolve_manga_synopsis,
             commands::discover_manga_catalog,
@@ -446,6 +451,68 @@ pub(crate) fn consume_pending_update_focus_marker(
         .parse::<i64>()
         .ok()
         .is_some_and(|ts| now_secs.saturating_sub(ts) <= PENDING_UPDATE_FOCUS_MAX_AGE_SECS)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PendingWhatsNewMarker {
+    pub previous_version: String,
+    pub created_at: i64,
+}
+
+pub(crate) fn write_pending_whats_new_marker(
+    data_root: &std::path::Path,
+    previous_version: &str,
+) -> std::io::Result<()> {
+    write_pending_whats_new_marker_at(data_root, previous_version, chrono::Utc::now().timestamp())
+}
+
+fn write_pending_whats_new_marker_at(
+    data_root: &std::path::Path,
+    previous_version: &str,
+    now_secs: i64,
+) -> std::io::Result<()> {
+    std::fs::create_dir_all(data_root)?;
+    let marker = PendingWhatsNewMarker {
+        previous_version: previous_version.trim().to_string(),
+        created_at: now_secs,
+    };
+    let serialized = serde_json::to_string(&marker)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+    std::fs::write(data_root.join(PENDING_WHATS_NEW_FILE), serialized)
+}
+
+pub(crate) fn read_pending_whats_new_marker(
+    data_root: &std::path::Path,
+    current_version: &str,
+    now_secs: i64,
+) -> Option<PendingWhatsNewMarker> {
+    let marker_path = data_root.join(PENDING_WHATS_NEW_FILE);
+    let Ok(raw) = std::fs::read_to_string(&marker_path) else {
+        return None;
+    };
+    let Ok(marker) = serde_json::from_str::<PendingWhatsNewMarker>(&raw) else {
+        let _ = std::fs::remove_file(&marker_path);
+        return None;
+    };
+    if now_secs.saturating_sub(marker.created_at) > PENDING_WHATS_NEW_MAX_AGE_SECS {
+        let _ = std::fs::remove_file(&marker_path);
+        return None;
+    }
+    if marker
+        .previous_version
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .eq_ignore_ascii_case(current_version.trim().trim_start_matches(['v', 'V']))
+    {
+        let _ = std::fs::remove_file(&marker_path);
+        return None;
+    }
+    Some(marker)
+}
+
+pub(crate) fn clear_pending_whats_new_marker(data_root: &std::path::Path) {
+    let _ = std::fs::remove_file(data_root.join(PENDING_WHATS_NEW_FILE));
 }
 
 /// Determines whether the main window should be shown on startup.
@@ -949,6 +1016,39 @@ mod tests {
         write_pending_update_focus_marker_at(dir.path(), now).unwrap();
         assert!(!consume_pending_update_focus_marker(dir.path(), now + 601));
         assert!(!dir.path().join(PENDING_UPDATE_FOCUS_FILE).exists());
+    }
+
+    #[test]
+    fn pending_whats_new_marker_triggers_only_after_version_change_and_clears() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = 1_800_000_000i64;
+
+        assert!(read_pending_whats_new_marker(dir.path(), "1.1.13", now).is_none());
+
+        write_pending_whats_new_marker_at(dir.path(), "1.1.12", now).unwrap();
+        let marker = read_pending_whats_new_marker(dir.path(), "1.1.13", now + 120).unwrap();
+        assert_eq!(marker.previous_version, "1.1.12");
+
+        // Reading is non-destructive until explicitly dismissed.
+        assert!(read_pending_whats_new_marker(dir.path(), "1.1.13", now + 121).is_some());
+
+        clear_pending_whats_new_marker(dir.path());
+        assert!(read_pending_whats_new_marker(dir.path(), "1.1.13", now + 122).is_none());
+
+        // Same version relaunch (e.g. cancelled installer) clears marker and returns None.
+        write_pending_whats_new_marker_at(dir.path(), "1.1.12", now).unwrap();
+        assert!(read_pending_whats_new_marker(dir.path(), "1.1.12", now + 60).is_none());
+        assert!(!dir.path().join(PENDING_WHATS_NEW_FILE).exists());
+
+        // Expired marker (> 7 days) is removed and ignored.
+        write_pending_whats_new_marker_at(dir.path(), "1.1.12", now).unwrap();
+        assert!(read_pending_whats_new_marker(
+            dir.path(),
+            "1.1.13",
+            now + PENDING_WHATS_NEW_MAX_AGE_SECS + 1
+        )
+        .is_none());
+        assert!(!dir.path().join(PENDING_WHATS_NEW_FILE).exists());
     }
 
     #[test]

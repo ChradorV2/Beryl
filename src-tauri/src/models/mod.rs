@@ -471,6 +471,20 @@ pub struct QBitTorrentInfo {
     pub tags: Vec<String>,
     #[serde(default)]
     pub is_beryl_managed: bool,
+    #[serde(default)]
+    pub sequential_download: bool,
+    #[serde(default)]
+    pub first_last_piece_prio: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QBitTorrentFile {
+    pub index: usize,
+    pub name: String,
+    pub size: u64,
+    pub progress: f64,
+    pub priority: i32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -733,4 +747,15 @@ pub struct MissingSequelItem {
     pub format: Option<String>,
     pub cover_url: Option<String>,
     pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WhatsNewInfo {
+    pub version: String,
+    pub previous_version: Option<String>,
+    pub release_name: Option<String>,
+    pub release_notes: String,
+    pub release_url: String,
+    pub published_at: Option<String>,
 }

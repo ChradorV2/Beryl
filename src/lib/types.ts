@@ -324,6 +324,15 @@ export interface UpdateInstallResult {
   launched: boolean;
 }
 
+export interface WhatsNewInfo {
+  version: string;
+  previousVersion: string | null;
+  releaseName: string | null;
+  releaseNotes: string;
+  releaseUrl: string;
+  publishedAt: string | null;
+}
+
 export interface PlaybackState {
   animeId: number;
   animeTitle: string;
@@ -412,9 +421,24 @@ export interface QBitTorrentInfo {
   category?: string;
   tags?: string[];
   isBerylManaged?: boolean;
+  sequentialDownload?: boolean;
+  firstLastPiecePrio?: boolean;
 }
 
-export type QBitControlAction = "pause" | "resume" | "remove";
+export interface QBitTorrentFile {
+  index: number;
+  name: string;
+  size: number;
+  progress: number;
+  priority: number;
+}
+
+export type QBitControlAction =
+  | "pause"
+  | "resume"
+  | "remove"
+  | "toggleSequential"
+  | "toggleFirstLastPiece";
 
 export interface SeasonQuery {
   year: number;

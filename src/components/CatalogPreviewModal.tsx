@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, ExternalLink, PlayCircle, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  PlayCircle,
+  X,
+} from "lucide-react";
 import {
   AIRING_BADGE_CLASSES,
   formatMalDateRange,
@@ -146,6 +154,20 @@ export function CatalogPreviewModal() {
       ) ?? null
     );
   }, [mangaList, previewManga]);
+
+  const untrackedPrequels = useMemo(() => {
+    if (!previewAnime || relatedTitles.length === 0) return [];
+    return relatedTitles.filter((item) => {
+      if (item.mediaType !== "anime") return false;
+      if (item.relation.trim().toLowerCase() !== "prequel") return false;
+      const isTracked = animeList.some(
+        (entry) =>
+          (entry.malId !== null && entry.malId === item.malId) ||
+          entry.serviceId === String(item.malId),
+      );
+      return !isTracked;
+    });
+  }, [animeList, previewAnime, relatedTitles]);
 
   if (!activeItem || !mediaType) {
     return null;
@@ -414,6 +436,32 @@ export function CatalogPreviewModal() {
           </div>
 
           <div className="space-y-5 p-6">
+            {previewAnime && untrackedPrequels.length > 0 && (
+              <div
+                data-testid="requires-prequel-warning"
+                className="flex flex-wrap items-center gap-2 rounded border border-[#D9A14A]/35 bg-[#362814]/55 px-3 py-2 text-xs text-[#ECC06D]"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <AlertTriangle strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0" />
+                  <span>Requires prequel</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {untrackedPrequels.map((prequel) => (
+                    <button
+                      key={`prequel-${prequel.malId}`}
+                      type="button"
+                      onClick={() => handleOpenRelated(prequel)}
+                      title={`Jump to prequel: ${prequel.title}`}
+                      className="mineral-clasp inline-flex items-center gap-1 border border-[#D9A14A]/45 bg-[#261B0D] px-2 py-0.5 text-xs font-medium text-[#F5D38E] transition-colors duration-150 hover:border-[#F5D38E]/70 hover:bg-[#3A2913] hover:text-[#FFF1CF]"
+                    >
+                      <span className="max-w-[260px] truncate">{prequel.title}</span>
+                      <ArrowUpRight strokeWidth={1.75} className="h-3 w-3 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
               {previewAnime ? (
                 existingAnime ? (

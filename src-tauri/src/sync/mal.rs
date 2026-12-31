@@ -1710,7 +1710,12 @@ pub fn parse_jikan_relations_json(body: &serde_json::Value) -> Vec<RelatedMediaI
 
 /// Fetches main and top supporting characters with their Japanese voice actors (Seiyuu) via Jikan v4.
 pub async fn fetch_jikan_anime_characters(mal_id: i64) -> Result<Vec<AnimeCharacterItem>> {
-    let client = build_http_client();
+    let client = reqwest::Client::builder()
+        .user_agent("Beryl/1.0")
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap_or_else(|_| build_http_client());
     let url = format!("https://api.jikan.moe/v4/anime/{mal_id}/characters");
     let resp = client
         .get(&url)

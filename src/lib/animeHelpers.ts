@@ -163,10 +163,64 @@ export function findLocalEpisodeGaps(localEpisodes: number[]): number[] {
   return gaps;
 }
 
+const VERBOSE_SEASON_RE =
+  /\b(?:(\d{1,2})(?:st|nd|rd|th)\s+season|season\s+(\d{1,2}))\b/gi;
+const TV_FORMAT_TAG_RE = /\s*\(tv\)/gi;
+const SUBTITLE_SPLIT_RE = /(?::\s+|\s+[–—]\s+)/;
+
+/**
+ * Normalizes verbose anime titles for Nyaa searches (e.g., "2nd Season" -> "S2",
+ * stripping redundant "(TV)" tags and long ": Subtitle" suffixes) while keeping
+ * concise titles and short arc subtitles intact.
+ */
+export function sanitizeAnimeNyaaQuery(rawTitle: string): string {
+  let working = rawTitle.trim().replace(/\s+/g, " ");
+  if (!working) return "";
+
+  working = working.replace(TV_FORMAT_TAG_RE, " ").replace(/\s+/g, " ").trim();
+
+  let extractedSeason: number | null = null;
+  working = working
+    .replace(
+      VERBOSE_SEASON_RE,
+      (_match, ordNum: string | undefined, seqNum: string | undefined) => {
+        const parsed = Number.parseInt(ordNum ?? seqNum ?? "", 10);
+        if (Number.isFinite(parsed) && parsed >= 1 && extractedSeason === null) {
+          extractedSeason = parsed;
+        }
+        return " ";
+      },
+    )
+    .replace(/\s+/g, " ")
+    .replace(/\s*[:\-–—]+\s*$/, "")
+    .trim();
+
+  const splitMatch = SUBTITLE_SPLIT_RE.exec(working);
+  if (splitMatch && splitMatch.index !== undefined) {
+    const prefix = working.slice(0, splitMatch.index).trim();
+    const suffix = working.slice(splitMatch.index + splitMatch[0].length).trim();
+    const suffixWords = suffix.split(/\s+/).filter(Boolean).length;
+    if (
+      prefix.length >= 5 &&
+      (suffix.length >= 20 || (suffix.length >= 14 && suffixWords >= 3))
+    ) {
+      working = prefix;
+    }
+  }
+
+  working = working.replace(/\s*[:\-–—]+\s*$/, "").replace(/\s+/g, " ").trim();
+
+  if (extractedSeason !== null && extractedSeason >= 2 && !/\bS\d{1,2}\b/i.test(working)) {
+    working = `${working} S${extractedSeason}`.trim();
+  }
+
+  return working || rawTitle.trim();
+}
+
 export function formatEpisodeNyaaQuery(title: string, episode: number): string {
   const ep = Math.max(1, Math.floor(episode));
   const padded = String(ep).padStart(2, "0");
-  return `${title.trim()} ${padded}`;
+  return `${sanitizeAnimeNyaaQuery(title)} ${padded}`;
 }
 
 export const AIRING_BADGE_CLASSES: Record<AiringStatus, string> = {
@@ -361,6 +415,78 @@ export function getPtwCountdownBadge(
   if (finale.isFinaleToday) {
     return "Ends today";
   }
+  return null;
+}
+
+/**
+ * Returns a compact premiere countdown badge (e.g. "Airs in 3d", "Airs today",
+ * "Starts Oct 4") for Not Yet Aired entries in Plan to Watch using known start dates.
+ */
+export function getPtwPremiereCountdownBadge(
+  entry: Pick<
+    AnimeEntry,
+    "status" | "airingStatus" | "startDate" | "nextAiringEpisode" | "nextAiringAt"
+  >,
+  nowMs: number = Date.now(),
+): string | null {
+  if (entry.status !== "planToWatch" || entry.airingStatus !== "notYetAired") {
+    return null;
+  }
+
+  const nowDate = new Date(nowMs);
+  const nowYear = nowDate.getUTCFullYear();
+  const nowMonth = nowDate.getUTCMonth() + 1;
+
+  let premiereMs: number | null = null;
+  if (
+    entry.nextAiringAt != null &&
+    entry.nextAiringAt > 0 &&
+    (entry.nextAiringEpisode == null || entry.nextAiringEpisode === 1)
+  ) {
+    premiereMs = entry.nextAiringAt * 1000;
+  } else {
+    const parsedStart = parseIsoUtcDate(entry.startDate);
+    if (parsedStart) {
+      premiereMs = parsedStart.getTime();
+    }
+  }
+
+  if (premiereMs !== null && Number.isFinite(premiereMs)) {
+    const diffMs = premiereMs - nowMs;
+    if (diffMs <= -MS_PER_DAY) {
+      return null;
+    }
+    const premiereDate = new Date(premiereMs);
+    const sameUtcDay =
+      premiereDate.getUTCFullYear() === nowDate.getUTCFullYear() &&
+      premiereDate.getUTCMonth() === nowDate.getUTCMonth() &&
+      premiereDate.getUTCDate() === nowDate.getUTCDate();
+    if (diffMs <= 0 || sameUtcDay) {
+      return "Airs today";
+    }
+    const daysUntil = Math.ceil(diffMs / MS_PER_DAY);
+    if (daysUntil <= 14) {
+      return `Airs in ${daysUntil}d`;
+    }
+    return `Starts ${formatUtcDate(premiereDate, premiereDate.getUTCFullYear() !== nowYear)}`;
+  }
+
+  const trimmed = entry.startDate?.trim() ?? "";
+  const ymMatch = ISO_YEAR_MONTH_RE.exec(trimmed);
+  if (ymMatch) {
+    const year = Number(ymMatch[1]);
+    const month = Number(ymMatch[2]);
+    if (month >= 1 && month <= 12 && (year > nowYear || (year === nowYear && month >= nowMonth))) {
+      const date = new Date(Date.UTC(year, month - 1, 1));
+      const formatted = new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        ...(year !== nowYear ? { year: "numeric" } : {}),
+        timeZone: "UTC",
+      }).format(date);
+      return `Starts ${formatted}`;
+    }
+  }
+
   return null;
 }
 

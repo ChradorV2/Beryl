@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::models::{
-    AiringStatus, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga, CatalogPage,
-    DiscoverMangaQuery, DiscoverQuery, PendingSyncOp, PublishingStatus, RelatedMediaItem,
-    SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory,
+    AiringStatus, AnimeCharacterItem, AnimeEntry, AnimeStatus, CatalogAnime, CatalogManga,
+    CatalogPage, DiscoverMangaQuery, DiscoverQuery, PendingSyncOp, PublishingStatus,
+    RelatedMediaItem, SeasonQuery, ServiceKind, TopAnimeCategory, TopMangaCategory,
 };
 use crate::recommendations::{RichMangaProfile, RichMediaProfile, WeightedTag};
 use crate::sync::{build_http_client, ensure_success, non_empty, SyncProvider, TokenStore};
@@ -674,6 +674,150 @@ pub(crate) async fn fetch_public_relations_by_mal_id(
     .await?;
 
     Ok(parse_anilist_relations_data(&data))
+}
+
+pub(crate) async fn fetch_public_anime_characters_by_mal_id(
+    client: &reqwest::Client,
+    graphql_url: &str,
+    mal_id: i64,
+) -> Result<Vec<AnimeCharacterItem>> {
+    const QUERY: &str = r#"
+        query ($idMal: Int) {
+            Media(idMal: $idMal, type: ANIME) {
+                characters(sort: [ROLE, RELEVANCE, ID], perPage: 20) {
+                    edges {
+                        role
+                        node {
+                            id
+                            name {
+                                full
+                            }
+                            image {
+                                medium
+                                large
+                            }
+                        }
+                        voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) {
+                            id
+                            name {
+                                full
+                            }
+                            image {
+                                medium
+                                large
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    "#;
+
+    let data = execute_graphql(
+        client,
+        graphql_url,
+        None,
+        QUERY,
+        serde_json::json!({ "idMal": mal_id }),
+    )
+    .await?;
+
+    Ok(parse_anilist_characters_data(&data))
+}
+
+pub(crate) fn parse_anilist_characters_data(data: &serde_json::Value) -> Vec<AnimeCharacterItem> {
+    let Some(edges) = data
+        .pointer("/Media/characters/edges")
+        .and_then(|v| v.as_array())
+    else {
+        return Vec::new();
+    };
+
+    let mut seen_ids = HashSet::new();
+    let mut main_chars = Vec::new();
+    let mut supporting_chars = Vec::new();
+
+    for edge in edges {
+        let Some(node) = edge.get("node") else {
+            continue;
+        };
+        let Some(character_id) = node.get("id").and_then(|v| v.as_i64()) else {
+            continue;
+        };
+        if !seen_ids.insert(character_id) {
+            continue;
+        }
+        let Some(name) = node
+            .pointer("/name/full")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let role = match edge
+            .get("role")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .unwrap_or("")
+            .to_ascii_uppercase()
+            .as_str()
+        {
+            "MAIN" => "Main".to_string(),
+            "BACKGROUND" => "Background".to_string(),
+            _ => "Supporting".to_string(),
+        };
+        let image_url = node
+            .pointer("/image/medium")
+            .and_then(|v| v.as_str())
+            .or_else(|| node.pointer("/image/large").and_then(|v| v.as_str()))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+
+        let jp_va = edge
+            .get("voiceActors")
+            .and_then(|v| v.as_array())
+            .and_then(|vas| vas.first());
+
+        let voice_actor_name = jp_va
+            .and_then(|va| va.pointer("/name/full"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let voice_actor_image_url = jp_va
+            .and_then(|va| va.pointer("/image/medium"))
+            .and_then(|v| v.as_str())
+            .or_else(|| {
+                jp_va
+                    .and_then(|va| va.pointer("/image/large"))
+                    .and_then(|v| v.as_str())
+            })
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let voice_actor_mal_id = jp_va.and_then(|va| va.get("id")).and_then(|v| v.as_i64());
+
+        let item = AnimeCharacterItem {
+            character_mal_id: character_id,
+            name: name.to_string(),
+            role: role.clone(),
+            image_url,
+            voice_actor_name,
+            voice_actor_image_url,
+            voice_actor_mal_id,
+        };
+        if role.eq_ignore_ascii_case("Main") {
+            main_chars.push(item);
+        } else {
+            supporting_chars.push(item);
+        }
+    }
+
+    main_chars.extend(supporting_chars);
+    main_chars.truncate(20);
+    main_chars
 }
 
 pub(crate) async fn fetch_public_relations_batch_by_mal_ids(
@@ -2442,5 +2586,116 @@ mod tests {
             })
             .collect();
         assert_eq!(pages, vec![2, 5, 3]);
+    }
+
+    #[test]
+    fn parse_anilist_characters_data_sorts_main_first_and_extracts_seiyuu() {
+        let data = serde_json::json!({
+            "Media": {
+                "characters": {
+                    "edges": [
+                        {
+                            "role": "SUPPORTING",
+                            "node": {
+                                "id": 200,
+                                "name": { "full": "Heiter" },
+                                "image": { "medium": "https://img/heiter.jpg" }
+                            },
+                            "voiceActors": [
+                                {
+                                    "id": 900,
+                                    "name": { "full": "Hiroki Touchi" },
+                                    "image": { "medium": "https://img/touchi.jpg" }
+                                }
+                            ]
+                        },
+                        {
+                            "role": "MAIN",
+                            "node": {
+                                "id": 100,
+                                "name": { "full": "Frieren" },
+                                "image": { "medium": "https://img/frieren.png" }
+                            },
+                            "voiceActors": [
+                                {
+                                    "id": 800,
+                                    "name": { "full": "Atsumi Tanezaki" },
+                                    "image": { "medium": "https://img/tanezaki.jpg" }
+                                }
+                            ]
+                        },
+                        {
+                            "role": "MAIN",
+                            "node": {
+                                "id": 100,
+                                "name": { "full": "Frieren Duplicate" }
+                            },
+                            "voiceActors": []
+                        }
+                    ]
+                }
+            }
+        });
+
+        let items = parse_anilist_characters_data(&data);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].name, "Frieren");
+        assert_eq!(items[0].role, "Main");
+        assert_eq!(items[0].voice_actor_name.as_deref(), Some("Atsumi Tanezaki"));
+        assert_eq!(items[0].voice_actor_mal_id, Some(800));
+        assert_eq!(items[1].name, "Heiter");
+        assert_eq!(items[1].role, "Supporting");
+        assert_eq!(items[1].voice_actor_name.as_deref(), Some("Hiroki Touchi"));
+    }
+
+    #[tokio::test]
+    async fn fetch_public_anime_characters_by_mal_id_queries_graphql_and_parses_edges() {
+        let (endpoint, requests) = spawn_mock_server(|_req| {
+            MockResponse::json(
+                200,
+                serde_json::json!({
+                    "data": {
+                        "Media": {
+                            "characters": {
+                                "edges": [
+                                    {
+                                        "role": "MAIN",
+                                        "node": {
+                                            "id": 176754,
+                                            "name": { "full": "Frieren" },
+                                            "image": { "medium": "https://s4.anilist.co/frieren.png" }
+                                        },
+                                        "voiceActors": [
+                                            {
+                                                "id": 112215,
+                                                "name": { "full": "Atsumi Tanezaki" },
+                                                "image": { "medium": "https://s4.anilist.co/tanezaki.jpg" }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                })
+                .to_string(),
+            )
+        })
+        .await;
+
+        let client = reqwest::Client::new();
+        let items = fetch_public_anime_characters_by_mal_id(&client, &endpoint, 52991)
+            .await
+            .unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].character_mal_id, 176754);
+        assert_eq!(items[0].name, "Frieren");
+        assert_eq!(items[0].role, "Main");
+        assert_eq!(items[0].voice_actor_name.as_deref(), Some("Atsumi Tanezaki"));
+
+        let captured = requests.lock().unwrap();
+        assert_eq!(captured.len(), 1);
+        let body: serde_json::Value = serde_json::from_str(&captured[0].body).unwrap();
+        assert_eq!(body["variables"]["idMal"].as_i64(), Some(52991));
     }
 }

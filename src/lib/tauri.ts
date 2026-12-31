@@ -27,6 +27,7 @@ import type {
   PlaybackState,
   PublicMalImportSummary,
   QBitControlAction,
+  QBitTorrentFile,
   QBitTorrentInfo,
   RecommendedAnime,
   RecommendedManga,
@@ -46,6 +47,7 @@ import type {
   UnmatchedPlayback,
   UpdateCheckResult,
   UpdateInstallResult,
+  WhatsNewInfo,
 } from "./types";
 
 export const TAURI_EVENTS = {
@@ -261,6 +263,10 @@ export const tauriApi = {
     );
   },
 
+  getQbittorrentTorrentFiles(hash: string): Promise<QBitTorrentFile[]> {
+    return invoke<QBitTorrentFile[]>("get_qbittorrent_torrent_files", { hash });
+  },
+
   controlQbittorrentTorrent(
     hash: string,
     action: QBitControlAction,
@@ -384,6 +390,16 @@ export const tauriApi = {
       downloadUrl,
       assetName,
     });
+  },
+
+  getPendingWhatsNew(repoOverride?: string | null): Promise<WhatsNewInfo | null> {
+    return invoke<WhatsNewInfo | null>("get_pending_whats_new", {
+      repoOverride: repoOverride ?? null,
+    });
+  },
+
+  dismissPendingWhatsNew(): Promise<void> {
+    return invoke<void>("dismiss_pending_whats_new");
   },
 
   resolveAnimeSynopsis(animeId: number): Promise<string | null> {

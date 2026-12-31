@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimeDetailModal } from "./components/AnimeDetailModal";
 import { CatalogPreviewModal } from "./components/CatalogPreviewModal";
@@ -6,8 +6,15 @@ import { MangaDetailModal } from "./components/MangaDetailModal";
 import { Sidebar } from "./components/Sidebar";
 import { ToastHost } from "./components/ToastHost";
 import { TopBar } from "./components/TopBar";
+import { WhatsNewModal } from "./components/WhatsNewModal";
 import { tauriApi, tauriEvents } from "./lib/tauri";
-import type { AnimeEntry, AnimePatch, AnimeStatus, PlaybackState } from "./lib/types";
+import type {
+  AnimeEntry,
+  AnimePatch,
+  AnimeStatus,
+  PlaybackState,
+  WhatsNewInfo,
+} from "./lib/types";
 import { AnimeListPage } from "./pages/AnimeListPage";
 import { CurrentlyReadingPage } from "./pages/CurrentlyReadingPage";
 import { CurrentlyWatchingPage } from "./pages/CurrentlyWatchingPage";
@@ -72,10 +79,41 @@ export function App() {
   const loadInitialData = useAppStore((s) => s.loadInitialData);
   const preCommitSnapshotRef = useRef<PreCommitSnapshot | null>(null);
   const startupUpdateCheckedRef = useRef(false);
+  const whatsNewCheckedRef = useRef(false);
+  const [whatsNewInfo, setWhatsNewInfo] = useState<WhatsNewInfo | null>(null);
+
+  const handleDismissWhatsNew = useCallback(() => {
+    setWhatsNewInfo(null);
+    void tauriApi.dismissPendingWhatsNew().catch(() => {
+      // Ignore non-Tauri preview errors
+    });
+  }, []);
 
   useEffect(() => {
     syncPreCommitSnapshot(preCommitSnapshotRef, playbackState, animeList);
   }, [playbackState, animeList]);
+
+  // Show one-time What's New changelog recap on first launch after an in-app update.
+  useEffect(() => {
+    if (!initialLoadDone || whatsNewCheckedRef.current) return;
+    whatsNewCheckedRef.current = true;
+
+    let cancelled = false;
+    void tauriApi
+      .getPendingWhatsNew(useAppStore.getState().settings?.githubRepo ?? null)
+      .then((info) => {
+        if (!cancelled && info) {
+          setWhatsNewInfo(info);
+        }
+      })
+      .catch(() => {
+        // Silent failure if offline or running in browser preview
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialLoadDone]);
 
   // Run one silent GitHub update check on startup; show sidebar banner for 3 minutes if an update exists.
   useEffect(() => {
@@ -568,6 +606,7 @@ export function App() {
       <AnimeDetailModal />
       <MangaDetailModal />
       <CatalogPreviewModal />
+      <WhatsNewModal info={whatsNewInfo} onDismiss={handleDismissWhatsNew} />
       <ToastHost />
     </div>
   );

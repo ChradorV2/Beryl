@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Download, Play, Plus, RotateCcw } from "lucide-react";
+import { CalendarClock, Download, Play, Plus, RotateCcw } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
   formatEpisodeNyaaQuery,
   formatRemainingWatchTime,
   formatRewatchBadgeLabel,
   formatSeasonLabel,
+  getPtwPremiereCountdownBadge,
 } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeEntry } from "../lib/types";
@@ -258,6 +259,7 @@ export function AnimeCompactTable({
                 entry.episodesTotal === null || entry.episodesWatched < entry.episodesTotal;
               const isBusy = busyId === entry.id;
               const rewatchBadgeLabel = formatRewatchBadgeLabel(entry);
+              const ptwPremiereBadge = getPtwPremiereCountdownBadge(entry);
 
               return (
                 <tr
@@ -286,6 +288,15 @@ export function AnimeCompactTable({
                         >
                           <RotateCcw strokeWidth={1.75} className="h-2.5 w-2.5" />
                           {rewatchBadgeLabel}
+                        </span>
+                      )}
+                      {ptwPremiereBadge && (
+                        <span
+                          data-testid="ptw-premiere-badge"
+                          className="mineral-clasp inline-flex shrink-0 items-center gap-1 border border-[#D9A14A]/50 bg-[#362814] px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap tabular-nums text-[#F2CA78]"
+                        >
+                          <CalendarClock strokeWidth={1.5} className="h-2.5 w-2.5" />
+                          {ptwPremiereBadge}
                         </span>
                       )}
                     </div>

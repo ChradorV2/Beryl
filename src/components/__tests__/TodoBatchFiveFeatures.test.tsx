@@ -331,6 +331,56 @@ describe("Todo Batch Five Features", () => {
     });
   });
 
+  it("clears Seiyuu loading state when collapsing or switching malId mid-fetch", async () => {
+    let resolveFirst!: (items: Array<{
+      characterMalId: number;
+      name: string;
+      role: string;
+      imageUrl: string | null;
+      voiceActorName: string | null;
+      voiceActorImageUrl: string | null;
+      voiceActorMalId: number | null;
+    }>) => void;
+    mockTauriApi.getAnimeCharacters.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    const { rerender } = render(<AnimeCharactersSection malId={52991} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Characters & Voice Actors/i }));
+    expect(screen.getByText(/Fetching characters & Japanese voice actors/i)).toBeInTheDocument();
+
+    // Switching to another title while in flight must reset loading state without a wasted fetch.
+    mockTauriApi.getAnimeCharacters.mockResolvedValueOnce([]);
+    rerender(<AnimeCharactersSection malId={5114} />);
+    expect(mockTauriApi.getAnimeCharacters).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Characters & Voice Actors/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/No character information found/i)).toBeInTheDocument();
+    });
+    expect(mockTauriApi.getAnimeCharacters).toHaveBeenCalledTimes(2);
+
+    // Late resolution of the superseded first request must not overwrite or hang state.
+    resolveFirst([
+      {
+        characterMalId: 999,
+        name: "Stale Character",
+        role: "Main",
+        imageUrl: null,
+        voiceActorName: null,
+        voiceActorImageUrl: null,
+        voiceActorMalId: null,
+      },
+    ]);
+    await waitFor(() => {
+      expect(screen.queryByText("Stale Character")).not.toBeInTheDocument();
+    });
+  });
+
   it("supports episode-length filter, Completed score-tier view, and Missing Sequels audit", async () => {
     const completed10 = makeAnime({
       id: 1,

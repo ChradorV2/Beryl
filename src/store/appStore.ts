@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { normalizeDroppedFolderPath } from "../lib/animeHelpers";
+import { normalizeDroppedFolderPath, sanitizeAnimeNyaaQuery } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import type {
   AnimeEntry,
@@ -560,6 +560,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   dismissUpdateBanner: () => set({ updateBannerVisible: false }),
   openTorrentsSearch: (query, category = null) =>
     set((state) => {
+      const sanitizedQuery =
+        category === "3_1" ? query.trim() : sanitizeAnimeNyaaQuery(query);
       const prev = captureNavSnapshot(state);
       const next: NavSnapshot = {
         ...prev,
@@ -571,7 +573,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       };
       const pushHistory = !navSnapshotsEqual(prev, next);
       return {
-        pendingNyaaQuery: query,
+        pendingNyaaQuery: sanitizedQuery,
         pendingNyaaCategory: category,
         activeTab: "torrents",
         selectedAnimeId: null,

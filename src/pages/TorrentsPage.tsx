@@ -1,11 +1,13 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   FileDown,
   FileText,
   HardDrive,
+  ListOrdered,
   Magnet,
   Pause,
   Play,
@@ -14,6 +16,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  SkipForward,
   Trash2,
   X,
 } from "lucide-react";
@@ -44,6 +47,7 @@ import {
 } from "../lib/torrentHelpers";
 import type {
   QBitControlAction,
+  QBitTorrentFile,
   QBitTorrentInfo,
   TorrentDetail,
   TorrentItem,
@@ -199,6 +203,12 @@ export function TorrentsPage() {
   const [isLoadingDownloads, setIsLoadingDownloads] = useState(false);
   const [downloadsError, setDownloadsError] = useState<string | null>(null);
   const [busyControlKey, setBusyControlKey] = useState<string | null>(null);
+  const [expandedHashes, setExpandedHashes] = useState<Record<string, boolean>>({});
+  const [torrentFilesByHash, setTorrentFilesByHash] = useState<Record<string, QBitTorrentFile[]>>(
+    {},
+  );
+  const [loadingFilesByHash, setLoadingFilesByHash] = useState<Record<string, boolean>>({});
+  const [filesErrorByHash, setFilesErrorByHash] = useState<Record<string, string | null>>({});
 
   const requestSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
@@ -859,6 +869,30 @@ export function TorrentsPage() {
     }
   };
 
+  const loadTorrentFiles = useCallback(async (hash: string) => {
+    setLoadingFilesByHash((prev) => ({ ...prev, [hash]: true }));
+    setFilesErrorByHash((prev) => ({ ...prev, [hash]: null }));
+    try {
+      const files = await tauriApi.getQbittorrentTorrentFiles(hash);
+      setTorrentFilesByHash((prev) => ({ ...prev, [hash]: files }));
+    } catch (err) {
+      setFilesErrorByHash((prev) => ({
+        ...prev,
+        [hash]: err instanceof Error ? err.message : String(err),
+      }));
+    } finally {
+      setLoadingFilesByHash((prev) => ({ ...prev, [hash]: false }));
+    }
+  }, []);
+
+  const handleToggleExpandTorrent = (hash: string) => {
+    const nextOpen = !expandedHashes[hash];
+    setExpandedHashes((prev) => ({ ...prev, [hash]: nextOpen }));
+    if (nextOpen) {
+      void loadTorrentFiles(hash);
+    }
+  };
+
   const handleControlTorrent = async (
     torrent: QBitTorrentInfo,
     action: QBitControlAction,
@@ -877,8 +911,14 @@ export function TorrentsPage() {
         });
       }
     } catch (err) {
+      const actionLabel =
+        action === "toggleSequential"
+          ? "toggle sequential download for"
+          : action === "toggleFirstLastPiece"
+            ? "toggle first/last piece priority for"
+            : action;
       addToast({
-        title: `Failed to ${action} torrent`,
+        title: `Failed to ${actionLabel} torrent`,
         description: err instanceof Error ? err.message : String(err),
         variant: "error",
       });
@@ -1095,110 +1135,261 @@ export function TorrentsPage() {
                   const stateLabel = formatQBitState(torrent.state);
                   const busy =
                     isClearingCompleted || (busyControlKey?.startsWith(`${torrent.hash}:`) ?? false);
+                  const isExpanded = Boolean(expandedHashes[torrent.hash]);
+                  const files = torrentFilesByHash[torrent.hash] ?? [];
+                  const isLoadingFiles = Boolean(loadingFilesByHash[torrent.hash]);
+                  const filesError = filesErrorByHash[torrent.hash] ?? null;
+                  const sequentialActive = Boolean(torrent.sequentialDownload);
+                  const firstLastActive = Boolean(torrent.firstLastPiecePrio);
 
                   return (
                     <div
                       key={torrent.hash}
                       data-testid={`qbit-row-${torrent.hash}`}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col"
                     >
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display truncate text-sm font-semibold text-[#EDF4F7]">
-                            {torrent.name}
-                          </span>
-                          <span
-                            className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${
-                              completed
-                                ? "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]"
-                                : paused
-                                  ? "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]"
-                                  : "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]"
-                            }`}
-                          >
-                            {stateLabel}
-                          </span>
-                          {torrent.category && (
-                            <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-2 py-0.5 font-mono text-[11px] text-[#B7C7FA]">
-                              {torrent.category}
+                      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleExpandTorrent(torrent.hash)}
+                              aria-expanded={isExpanded}
+                              aria-label={`Toggle files for ${torrent.name}`}
+                              data-testid={`qbit-expand-${torrent.hash}`}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#76C6D8]/20 bg-[#0B1217] text-[#9BB0BE] transition-colors duration-150 hover:border-[#5CC2D6]/55 hover:text-[#EDF4F7]"
+                              title={isExpanded ? "Hide files & stream controls" : "Show files & sequential controls"}
+                            >
+                              {isExpanded ? (
+                                <ChevronDown strokeWidth={1.75} className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight strokeWidth={1.75} className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <span className="font-display truncate text-sm font-semibold text-[#EDF4F7]">
+                              {torrent.name}
                             </span>
-                          )}
-                          {(torrent.tags ?? [])
-                            .filter((t) => t.toLowerCase() !== "beryl")
-                            .map((tag) => (
-                              <span
-                                key={tag}
-                                className="mineral-clasp border border-[#76C6D8]/25 bg-[#0B1217] px-2 py-0.5 font-mono text-[11px] text-[#9BB0BE]"
-                              >
-                                #{tag}
-                              </span>
-                            ))}
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="mineral-well h-2 flex-1 overflow-hidden rounded-xs">
-                            <div
-                              className={`h-full ${
+                            <span
+                              className={`mineral-clasp border px-2 py-0.5 text-xs font-medium ${
                                 completed
-                                  ? "bg-gradient-to-r from-[#2D9E6C] to-[#72E3AD]"
-                                  : "bg-gradient-to-r from-[#2D889C] to-[#5CC2D6]"
+                                  ? "border-[#4CC38A]/40 bg-[#14392C] text-[#7BE8B4]"
+                                  : paused
+                                    ? "border-[#D9A14A]/40 bg-[#362814] text-[#ECC06D]"
+                                    : "border-[#38A3B8]/40 bg-[#143641] text-[#8CE6F7]"
                               }`}
-                              style={{ width: `${pct}%` }}
-                            />
+                            >
+                              {stateLabel}
+                            </span>
+                            {sequentialActive && (
+                              <span className="mineral-clasp border border-[#38A3B8]/45 bg-[#12333E] px-2 py-0.5 font-mono text-[11px] text-[#8CE6F7]">
+                                Sequential
+                              </span>
+                            )}
+                            {firstLastActive && (
+                              <span className="mineral-clasp border border-[#4CC38A]/40 bg-[#133528] px-2 py-0.5 font-mono text-[11px] text-[#7BE8B4]">
+                                First/Last
+                              </span>
+                            )}
+                            {torrent.category && (
+                              <span className="mineral-clasp border border-[#7289DA]/35 bg-[#1F2849] px-2 py-0.5 font-mono text-[11px] text-[#B7C7FA]">
+                                {torrent.category}
+                              </span>
+                            )}
+                            {(torrent.tags ?? [])
+                              .filter((t) => t.toLowerCase() !== "beryl")
+                              .map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="mineral-clasp border border-[#76C6D8]/25 bg-[#0B1217] px-2 py-0.5 font-mono text-[11px] text-[#9BB0BE]"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
                           </div>
-                          <span className="w-12 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-[#EDF4F7]">
-                            {pct.toFixed(1)}%
-                          </span>
+
+                          <div className="flex items-center gap-3">
+                            <div className="mineral-well h-2 flex-1 overflow-hidden rounded-xs">
+                              <div
+                                className={`h-full ${
+                                  completed
+                                    ? "bg-gradient-to-r from-[#2D9E6C] to-[#72E3AD]"
+                                    : "bg-gradient-to-r from-[#2D889C] to-[#5CC2D6]"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="w-12 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-[#EDF4F7]">
+                              {pct.toFixed(1)}%
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#758D9D]">
+                            <span>{formatFileSize(torrent.size)}</span>
+                            <span className="text-[#67D0E4]">
+                              DL {formatSpeed(torrent.dlspeed)}
+                            </span>
+                            <span>ETA {formatEta(torrent.eta)}</span>
+                            <span>
+                              Peers{" "}
+                              <span className="text-[#72E3AD]">{torrent.numSeeds}</span> /{" "}
+                              <span className="text-[#FCA5A9]">{torrent.numLeechs}</span>
+                            </span>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-[#758D9D]">
-                          <span>{formatFileSize(torrent.size)}</span>
-                          <span className="text-[#67D0E4]">
-                            DL {formatSpeed(torrent.dlspeed)}
-                          </span>
-                          <span>ETA {formatEta(torrent.eta)}</span>
-                          <span>
-                            Peers{" "}
-                            <span className="text-[#72E3AD]">{torrent.numSeeds}</span> /{" "}
-                            <span className="text-[#FCA5A9]">{torrent.numLeechs}</span>
-                          </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleExpandTorrent(torrent.hash)}
+                            aria-expanded={isExpanded}
+                            className="gem-btn gem-btn-sm h-8 gap-1.5 px-2.5 text-xs"
+                          >
+                            <FileText strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
+                            <span>Files</span>
+                          </button>
+
+                          {paused ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleControlTorrent(torrent, "resume")}
+                              className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                            >
+                              <Play strokeWidth={1.5} className="h-3.5 w-3.5" />
+                              <span>Resume</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleControlTorrent(torrent, "pause")}
+                              className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                            >
+                              <Pause strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
+                              <span>Pause</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleControlTorrent(torrent, "remove")}
+                            aria-label={`Remove ${torrent.name}`}
+                            className="gem-btn gem-btn-garnet gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                          >
+                            <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                            <span>Remove</span>
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        {paused ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleControlTorrent(torrent, "resume")}
-                            className="gem-btn gem-btn-beryl gem-btn-sm h-8 gap-1.5 px-3 text-xs"
-                          >
-                            <Play strokeWidth={1.5} className="h-3.5 w-3.5" />
-                            <span>Resume</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleControlTorrent(torrent, "pause")}
-                            className="gem-btn gem-btn-sm h-8 gap-1.5 px-3 text-xs"
-                          >
-                            <Pause strokeWidth={1.5} className="h-3.5 w-3.5 text-[#9BB0BE]" />
-                            <span>Pause</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleControlTorrent(torrent, "remove")}
-                          aria-label={`Remove ${torrent.name}`}
-                          className="gem-btn gem-btn-garnet gem-btn-sm h-8 gap-1.5 px-3 text-xs"
+                      {isExpanded && (
+                        <div
+                          data-testid={`qbit-files-panel-${torrent.hash}`}
+                          className="border-t border-[#76C6D8]/[0.1] bg-[#0B1319]/85 px-4 py-3 space-y-3"
                         >
-                          <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
-                          <span>Remove</span>
-                        </button>
-                      </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-pressed={sequentialActive}
+                                data-testid={`qbit-seq-toggle-${torrent.hash}`}
+                                onClick={() =>
+                                  void handleControlTorrent(torrent, "toggleSequential")
+                                }
+                                className={`gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs ${
+                                  sequentialActive ? "gem-btn-beryl" : ""
+                                }`}
+                              >
+                                <ListOrdered strokeWidth={1.5} className="h-3.5 w-3.5" />
+                                <span>Sequential download</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-pressed={firstLastActive}
+                                data-testid={`qbit-fl-toggle-${torrent.hash}`}
+                                onClick={() =>
+                                  void handleControlTorrent(torrent, "toggleFirstLastPiece")
+                                }
+                                className={`gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs ${
+                                  firstLastActive ? "gem-btn-emerald" : ""
+                                }`}
+                              >
+                                <SkipForward strokeWidth={1.5} className="h-3.5 w-3.5" />
+                                <span>First/last piece first</span>
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={isLoadingFiles}
+                              onClick={() => void loadTorrentFiles(torrent.hash)}
+                              className="gem-btn gem-btn-sm h-7 gap-1.5 px-2.5 text-xs"
+                            >
+                              <RefreshCw
+                                strokeWidth={1.5}
+                                className={`h-3 w-3 ${isLoadingFiles ? "animate-spin" : ""}`}
+                              />
+                              <span>Refresh files</span>
+                            </button>
+                          </div>
+
+                          {filesError ? (
+                            <p className="text-xs text-[#FCA5A9]">{filesError}</p>
+                          ) : isLoadingFiles && files.length === 0 ? (
+                            <p className="text-xs text-[#758D9D]">Loading torrent files...</p>
+                          ) : files.length === 0 ? (
+                            <p className="text-xs text-[#758D9D]">
+                              No file list available yet (metadata may still be loading).
+                            </p>
+                          ) : (
+                            <div className="max-h-60 divide-y divide-[#76C6D8]/[0.08] overflow-y-auto rounded border border-[#76C6D8]/[0.12] bg-[#091015]/90">
+                              {files.map((file) => {
+                                const filePct = Math.min(100, Math.max(0, file.progress * 100));
+                                const fileReady = file.progress >= 0.9999;
+                                return (
+                                  <div
+                                    key={`${torrent.hash}-${file.index}`}
+                                    className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
+                                  >
+                                    <span
+                                      className={`min-w-0 flex-1 truncate font-mono text-[11px] ${
+                                        fileReady ? "text-[#7BE8B4]" : "text-[#D4E4EC]"
+                                      }`}
+                                      title={file.name}
+                                    >
+                                      {file.name}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#758D9D]">
+                                      {formatFileSize(file.size)}
+                                    </span>
+                                    <div className="flex w-28 shrink-0 items-center gap-2">
+                                      <div className="mineral-well h-1.5 flex-1 overflow-hidden rounded-xs">
+                                        <div
+                                          className={`h-full ${
+                                            fileReady ? "bg-[#4CC38A]" : "bg-[#5CC2D6]"
+                                          }`}
+                                          style={{ width: `${filePct}%` }}
+                                        />
+                                      </div>
+                                      <span
+                                        className={`w-10 text-right font-mono text-[11px] tabular-nums ${
+                                          fileReady ? "text-[#7BE8B4]" : "text-[#9BB0BE]"
+                                        }`}
+                                      >
+                                        {filePct.toFixed(0)}%
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

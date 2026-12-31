@@ -13,6 +13,7 @@ import {
   getLocalBroadcastSchedule,
   getNextPlayableEpisode,
   getPtwCountdownBadge,
+  getPtwPremiereCountdownBadge,
 } from "../lib/animeHelpers";
 import { tauriApi } from "../lib/tauri";
 import { ANIME_STATUS_LABELS, type AnimeEntry } from "../lib/types";
@@ -66,6 +67,7 @@ export function AnimeCard({
   const seasonLabel = formatSeasonLabel(entry.season, entry.seasonYear);
   const airingFinale = estimateAiringFinale(entry);
   const ptwCountdownBadge = getPtwCountdownBadge(entry);
+  const ptwPremiereBadge = getPtwPremiereCountdownBadge(entry);
   const rewatchBadgeLabel = formatRewatchBadgeLabel(entry);
   const broadcastSchedule =
     entry.status === "watching" ? getLocalBroadcastSchedule(entry) : null;
@@ -509,6 +511,15 @@ export function AnimeCard({
                 {ptwCountdownBadge}
               </span>
             )}
+            {ptwPremiereBadge && (
+              <span
+                data-testid="ptw-premiere-badge"
+                className="mineral-clasp inline-flex items-center gap-1 border border-[#D9A14A]/50 bg-[#362814] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#F2CA78]"
+              >
+                <CalendarClock strokeWidth={1.5} className="h-3 w-3" />
+                {ptwPremiereBadge}
+              </span>
+            )}
             {entry.score > 0 && (
               <span
                 className={`inline-flex items-center gap-1 font-mono text-[13px] font-semibold tabular-nums ${getScoreColorClass(entry.score)}`}
@@ -636,6 +647,14 @@ export function AnimeCard({
             className="mineral-clasp pointer-events-none absolute bottom-2 left-2 z-20 border border-[#4CC38A]/50 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#7BE8B4]"
           >
             {ptwCountdownBadge}
+          </span>
+        ) : ptwPremiereBadge ? (
+          <span
+            data-testid="ptw-premiere-badge"
+            className="mineral-clasp pointer-events-none absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 border border-[#D9A14A]/55 bg-[#0A1014]/92 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#F2CA78]"
+          >
+            <CalendarClock strokeWidth={1.5} className="h-3 w-3" />
+            {ptwPremiereBadge}
           </span>
         ) : broadcastSchedule ? (
           <span

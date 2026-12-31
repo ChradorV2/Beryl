@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use reqwest::multipart::Form;
 use serde::Deserialize;
 
-use crate::models::QBitTorrentInfo;
+use crate::models::{QBitTorrentFile, QBitTorrentInfo};
 
 use super::system::{validate_magnet_uri, validate_torrent_url};
 use super::{TorrentCapabilities, TorrentHandler};
@@ -355,9 +355,61 @@ impl QBittorrentHandler {
                     category: t.category,
                     tags: parsed_tags,
                     is_beryl_managed: is_managed,
+                    sequential_download: t.seq_dl,
+                    first_last_piece_prio: t.f_l_piece_prio,
                 }
             })
             .filter(|t| !beryl_only || t.is_beryl_managed)
+            .collect())
+    }
+
+    /// Lists individual files inside a qBittorrent torrent (`/api/v2/torrents/files`).
+    pub async fn list_torrent_files(&self, hash: &str) -> Result<Vec<QBitTorrentFile>> {
+        if self.base_url.is_empty() {
+            bail!("qBittorrent base URL is not configured");
+        }
+        let clean_hash = hash.trim();
+        if clean_hash.is_empty() {
+            bail!("torrent hash cannot be empty");
+        }
+        self.authenticate().await?;
+
+        let url = format!("{}/api/v2/torrents/files", self.base_url);
+        let resp = self
+            .client
+            .get(&url)
+            .query(&[("hash", clean_hash)])
+            .send()
+            .await
+            .context("qBittorrent torrents/files request failed")?;
+
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            bail!(
+                "qBittorrent torrents/files failed with HTTP {status}: {}",
+                body.trim()
+            );
+        }
+
+        let raw: Vec<RawQBitTorrentFile> = resp
+            .json()
+            .await
+            .context("failed to parse qBittorrent torrents/files JSON")?;
+
+        Ok(raw
+            .into_iter()
+            .enumerate()
+            .map(|(fallback_idx, f)| QBitTorrentFile {
+                index: f
+                    .index
+                    .and_then(|idx| usize::try_from(idx).ok())
+                    .unwrap_or(fallback_idx),
+                name: f.name,
+                size: f.size.max(0) as u64,
+                progress: f.progress.clamp(0.0, 1.0),
+                priority: f.priority,
+            })
             .collect())
     }
 
@@ -423,8 +475,38 @@ impl QBittorrentHandler {
                 }
                 Ok(())
             }
+            "togglesequential" | "toggle_sequential" | "togglesequentialdownload" => {
+                self.post_simple("toggleSequentialDownload", &[("hashes", clean_hash)])
+                    .await
+            }
+            "togglefirstlastpiece"
+            | "toggle_first_last_piece"
+            | "togglefirstlastpieceprio" => {
+                self.post_simple("toggleFirstLastPiecePrio", &[("hashes", clean_hash)])
+                    .await
+            }
             other => bail!("unsupported qBittorrent action: {other}"),
         }
+    }
+
+    async fn post_simple(&self, endpoint: &str, form: &[(&str, &str)]) -> Result<()> {
+        let url = format!("{}/api/v2/torrents/{endpoint}", self.base_url);
+        let resp = self
+            .client
+            .post(&url)
+            .form(form)
+            .send()
+            .await
+            .with_context(|| format!("qBittorrent torrents/{endpoint} request failed"))?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            bail!(
+                "qBittorrent torrents/{endpoint} failed with HTTP {status}: {}",
+                body.trim()
+            );
+        }
+        Ok(())
     }
 
     async fn post_with_v4_fallback(
@@ -500,6 +582,24 @@ struct RawQBitTorrent {
     category: String,
     #[serde(default)]
     tags: String,
+    #[serde(default)]
+    seq_dl: bool,
+    #[serde(default)]
+    f_l_piece_prio: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawQBitTorrentFile {
+    #[serde(default)]
+    index: Option<i64>,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    size: i64,
+    #[serde(default)]
+    progress: f64,
+    #[serde(default)]
+    priority: i32,
 }
 
 /// Returns `true` if a torrent belongs to Beryl via the `beryl` tag or any configured category/tag.
@@ -1133,5 +1233,53 @@ mod tests {
             &["beryl-anime".into()],
             &["beryl-manga".into()]
         ));
+    }
+
+    #[tokio::test]
+    async fn lists_torrent_files_and_toggles_sequential_and_first_last_piece() {
+        let (base_url, log) = spawn_qbt_mock(|req| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", "/api/v2/torrents/info") => (
+                200,
+                vec![("Content-Type", "application/json")],
+                r#"[{"hash":"batch01","name":"[SubsPlease] Frieren Batch","size":12000000000,"progress":0.25,"dlspeed":2048000,"upspeed":0,"eta":3600,"state":"downloading","num_seeds":15,"num_leechs":3,"save_path":"D:/Anime","category":"beryl-anime","tags":"beryl","seq_dl":true,"f_l_piece_prio":true}]"#.to_string(),
+            ),
+            ("GET", "/api/v2/torrents/files?hash=batch01") => (
+                200,
+                vec![("Content-Type", "application/json")],
+                r#"[{"index":0,"name":"Frieren/Episode 01.mkv","size":500000000,"progress":1.0,"priority":1},{"index":1,"name":"Frieren/Episode 02.mkv","size":500000000,"progress":0.42,"priority":1}]"#.to_string(),
+            ),
+            ("POST", "/api/v2/torrents/toggleSequentialDownload") => (200, vec![], String::new()),
+            ("POST", "/api/v2/torrents/toggleFirstLastPiecePrio") => (200, vec![], String::new()),
+            _ => (404, vec![], "Not Found".to_string()),
+        })
+        .await;
+
+        let handler = QBittorrentHandler::new(base_url, None, None);
+        let list = handler.list_torrents(true, &[], &[]).await.unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].sequential_download);
+        assert!(list[0].first_last_piece_prio);
+
+        let files = handler.list_torrent_files("batch01").await.unwrap();
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].index, 0);
+        assert_eq!(files[0].name, "Frieren/Episode 01.mkv");
+        assert_eq!(files[0].progress, 1.0);
+        assert_eq!(files[1].progress, 0.42);
+
+        handler
+            .control_torrent("batch01", "toggleSequential", false)
+            .await
+            .unwrap();
+        handler
+            .control_torrent("batch01", "toggleFirstLastPiece", false)
+            .await
+            .unwrap();
+
+        let recorded = log.lock().unwrap();
+        assert!(recorded.iter().any(|r| r.target == "/api/v2/torrents/toggleSequentialDownload"
+            && r.body.contains("hashes=batch01")));
+        assert!(recorded.iter().any(|r| r.target == "/api/v2/torrents/toggleFirstLastPiecePrio"
+            && r.body.contains("hashes=batch01")));
     }
 }
