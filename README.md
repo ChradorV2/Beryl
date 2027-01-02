@@ -15,7 +15,7 @@ Windows desktop anime and manga tracker with automatic media player detection, l
 
 <br />
 
-<img src="docs/screenshots/currently-watching.jpg" alt="Beryl Currently Watching view showing Now Playing detection, dual watched and local progress bars, and Play Ep buttons" width="100%" />
+<img src=".github/screenshots/currently-watching.jpg" alt="Beryl Currently Watching view showing Now Playing detection, dual watched and local progress bars, and Play Ep buttons" width="100%" />
 
 <sub>Currently Watching with live media player status, dual watched/local progress bars, quick episode steppers, and Grid / List / Table views</sub>
 
@@ -40,7 +40,7 @@ Beryl runs natively on Windows via Tauri v2 and Rust with system tray support, w
 </ul>
 </td>
 <td width="240" align="center" valign="top">
-<img src="docs/screenshots/airing-card.jpg" alt="Anime card showing Episode 13/25 aired, Est. final Mar 23, 12 weeks left, and Grab Ep 1 button" width="225" />
+<img src=".github/screenshots/airing-card.jpg" alt="Anime card showing Episode 13/25 aired, Est. final Mar 23, 12 weeks left, and Grab Ep 1 button" width="225" />
 <br />
 <sub>Airing countdown and one-click <code>Grab Ep 1</code></sub>
 </td>
@@ -48,7 +48,7 @@ Beryl runs natively on Windows via Tauri v2 and Rust with system tray support, w
 </table>
 
 <p align="center">
-<img src="docs/screenshots/recognition-settings.jpg" alt="Settings Recognition screen showing 16 video players, countdown slider, silent auto-update with Undo toast, and in-app updater" width="100%" />
+<img src=".github/screenshots/recognition-settings.jpg" alt="Settings Recognition screen showing 16 video players, countdown slider, silent auto-update with Undo toast, and in-app updater" width="100%" />
 <br />
 <sub>Settings &rarr; Recognition with player toggles, custom process filters, countdown controls, and in-app GitHub Releases updater</sub>
 </p>
@@ -67,12 +67,12 @@ Opening any title in your library brings up auto-saving tracking controls alongs
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<img src="docs/screenshots/detail-tracking.jpg" alt="Title detail modal showing auto-saving progress, remaining time, rewatch counter, notes, and Local Tags and Shortlists" width="100%" />
+<img src=".github/screenshots/detail-tracking.jpg" alt="Title detail modal showing auto-saving progress, remaining time, rewatch counter, notes, and Local Tags and Shortlists" width="100%" />
 <br />
 <sub>Auto-saving progress, remaining watch time, notes, and Local Tags &amp; Shortlists</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<img src="docs/screenshots/detail-overrides.jpg" alt="Title detail modal showing Related Entries, Characters and Seiyuu, Manual Matching Overrides, Local Episodes, and Similar by theme and synopsis" width="100%" />
+<img src=".github/screenshots/detail-overrides.jpg" alt="Title detail modal showing Related Entries, Characters and Seiyuu, Manual Matching Overrides, Local Episodes, and Similar by theme and synopsis" width="100%" />
 <br />
 <sub>Related entries, Manual Matching Overrides, local files, and Similar by theme &amp; synopsis</sub>
 </td>
@@ -90,7 +90,7 @@ Beryl computes content-based recommendations for both **Anime** and **Manga** lo
 - Completed and dropped titles are filtered out automatically.
 
 <p align="center">
-<img src="docs/screenshots/for-you.jpg" alt="For You page showing local content-based anime recommendations with percentage match scores, theme tags, and Because you liked explanations" width="100%" />
+<img src=".github/screenshots/for-you.jpg" alt="For You page showing local content-based anime recommendations with percentage match scores, theme tags, and Because you liked explanations" width="100%" />
 <br />
 <sub>Offline content-based recommendations with match percentages and per-title reasoning</sub>
 </p>
@@ -109,12 +109,12 @@ Browse seasonal charts, top rankings, and multi-filter catalog search for both a
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<img src="docs/screenshots/discover-seasons.jpg" alt="Discover Seasons view with season tabs, year stepper, Upcoming, My Season Lineup, and Hide on list toggle" width="100%" />
+<img src=".github/screenshots/discover-seasons.jpg" alt="Discover Seasons view with season tabs, year stepper, Upcoming, My Season Lineup, and Hide on list toggle" width="100%" />
 <br />
 <sub>Seasonal browser with Upcoming, My Season Lineup, and Hide on list</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<img src="docs/screenshots/discover-search.jpg" alt="Discover Anime Search with format, length, season, year, airing status, and genre filters" width="100%" />
+<img src=".github/screenshots/discover-search.jpg" alt="Discover Anime Search with format, length, season, year, airing status, and genre filters" width="100%" />
 <br />
 <sub>Multi-filter Anime Search with inline In List badges</sub>
 </td>
@@ -122,7 +122,7 @@ Browse seasonal charts, top rankings, and multi-filter catalog search for both a
 </table>
 
 <p align="center">
-<img src="docs/screenshots/discover-prequel-modal.jpg" alt="Discover modal for Black Clover 2nd Season showing Requires prequel warning, Trailer PV, Find on Nyaa, and Related Entries" width="100%" />
+<img src=".github/screenshots/discover-prequel-modal.jpg" alt="Discover modal for Black Clover 2nd Season showing Requires prequel warning, Trailer PV, Find on Nyaa, and Related Entries" width="100%" />
 <br />
 <sub>Discover detail modal with Requires prequel warning, Trailer / PV, Find on Nyaa, and related entries</sub>
 </p>
@@ -137,7 +137,7 @@ Every manual edit, automatic playback update, and sync event is logged to **Hist
 - Side-by-side anime and manga panels break down total titles, episodes watched, days watched, mean score, status distribution, 1–10 score counts, and top genres.
 
 <p align="center">
-<img src="docs/screenshots/statistics.jpg" alt="Statistics page showing 12-month Watch and Read Activity heatmap, streaks, KPI cards, status distribution bar, score chart, and top genres" width="100%" />
+<img src=".github/screenshots/statistics.jpg" alt="Statistics page showing 12-month Watch and Read Activity heatmap, streaks, KPI cards, status distribution bar, score chart, and top genres" width="100%" />
 <br />
 <sub>12-month activity heatmap, streak metrics, status breakdown, score distribution, and top genres</sub>
 </p>
